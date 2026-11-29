@@ -22,7 +22,14 @@ RECHARGE_MIN = 0.12        # s
 REACTION = 0.40            # s, used for min wall spacing
 TOO_LATE = 0.12            # s, smash threshold (never changes)
 SAFETY_MIN = 0.40          # s, latest safe early throw must be >= this
-SNAP_SHRINK = 0.25         # s, visible shrink at end of hole life
+SNAP_SHRINK = 0.25         # s, hole height shrinks 1.4 m -> 0 over this, bottom stays on floor
+HOLE_H = 1.4               # m
+HITBOX_H = 0.86            # m
+# The shrinking hole crushes for real: contact happens when hole height < hitbox height.
+CRUSH_INTO_SHRINK = SNAP_SHRINK * (1 - HITBOX_H / HOLE_H)   # s after shrink starts
+CRUSH_EARLY_BY = SNAP_SHRINK - CRUSH_INTO_SHRINK            # s before the final snap
+# Survival tiers: width of the window between "too late" and "latest safe" (ms).
+TIERS = [(900, "T1 slow"), (600, "T2 good"), (450, "T3 average"), (330, "T4 above avg"), (0, "T5 perfect")]
 PHYSICS_HZ = 120
 
 JUMP_V = 8.5
@@ -78,6 +85,8 @@ def jump():
 
 def main():
     j = jump()
+    print(f"shrink crush: contact {CRUSH_INTO_SHRINK*1000:.0f} ms into shrink, "
+          f"{CRUSH_EARLY_BY*1000:.0f} ms before final snap\n")
     print("== Jump ==")
     print(f"high jump {j['high_h']:.3f} m, air {j['high_air']*1000:.0f} ms | "
           f"hop {j['hop_h']:.3f} m, air {j['hop_air']*1000:.0f} ms")
@@ -104,8 +113,10 @@ def main():
                 continue
             open_t = open_m / v
             cross = (thick + HITBOX_W) / v
-            safe = open_t - cross              # latest early throw that still exits
-            safe_shrink = safe - SNAP_SHRINK   # if the shrink itself can crush
+            safe = open_t - cross - CRUSH_EARLY_BY   # latest early throw that still exits (real crush)
+            safe_shrink = safe
+            win = (safe - TOO_LATE) * 1000
+            tier = next(n for lim, n in TIERS if win >= lim)
             verdict = []
             if safe < SAFETY_MIN:
                 verdict.append("FAILS 0.40 rule")
@@ -114,9 +125,9 @@ def main():
             if safe < rng_t:
                 verdict.append("early-in-range can crush")
             if safe_shrink < p_hi:
-                verdict.append("PERFECT unsafe if shrink crushes")
+                verdict.append("PERFECT unsafe")
             print(f"   {name:5} open {open_t*1000:5.0f} cross {cross*1000:4.0f} "
-                  f"latest-safe {safe*1000:4.0f} (with shrink {safe_shrink*1000:4.0f})  "
+                  f"latest-safe {safe*1000:4.0f} survive-window {win:4.0f} {tier:13}  "
                   + ("; ".join(verdict) or "ok"))
             if safe < SAFETY_MIN:
                 problems.append((m, name, safe))

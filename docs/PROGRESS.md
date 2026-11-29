@@ -2,6 +2,25 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 2 — 2026-11-29
+
+**Owner answers recorded:** D07 jump hold/release, D08 movable buttons + middle dead zone, D09 real shrink crush, D10 slow 10k pacing, D11 scoring windows (left to us), D12 upgrades secondary.
+
+**Done**
+- `tools/chain_check.py`: the shrink now crushes for real (contact 96 ms into the shrink); prints each wall's survive window and skill tier.
+- `docs/PACING.md`: draft stage plan to ~10,000 m.
+
+**Analysed**
+- With the real crush, the GDD numbers need expert timing (271 ms window) on wood and red brick by 800 m. This confirms the pacing was far too fast.
+
+**Errors and how they were handled**
+- My earlier suggestion (shrink = visual only) went against the core of the game. Owner rejected it; D09 replaces it.
+
+**Next**
+- Owner confirms the stage order and the open doubts.
+- Make the checker stage-aware (open metres per stage, stretched speed curve) and tune until every stage hits its tier.
+- Then Godot week 1.
+
 ## Session 1 — 2026-11-29
 
 **Done**

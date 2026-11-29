@@ -27,3 +27,28 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 
 ## D06 — Commit authorship (2026-11-29)
 - **Decision:** commit messages carry no AI tool names or co-author lines.
+
+## D07 — Jump = hold to rise, release to fall, at any moment (2026-11-29, owner)
+- **Decision:** holding the jump touch keeps rising (up to the high-jump limit). Releasing at any instant starts the fall right away. Each finger is tracked by its own id, so lifting the throw finger never affects the jump.
+- **Fixes:** the sample's two-finger bug (`docs/analysis/sample_review.md` #1).
+
+## D08 — Mode B buttons movable and resizable; Mode A has a middle dead zone (2026-11-29, owner)
+- **Mode B:** player can drag and resize the jump and throw buttons (saved per device).
+- **Mode A:** the middle ~12% of the screen width (range 10–15%, to tune) ignores touches.
+- Extends D03.
+
+## D09 — The snap shrink crushes for real (2026-11-29, owner; replaces TIMING_CHAIN finding 4)
+- **Decision:** the hole shrinks with its bottom staying on the floor and its top coming down. When its height drops below the 0.86 m hitbox while you are inside, you are crushed. A millisecond late = crushed. That is the game.
+- **Math:** contact happens 96 ms into the 0.25 s shrink, so 154 ms before the final snap. `tools/chain_check.py` now uses this.
+- **Rejected:** shrink as a visual-only warning (my earlier suggestion). It removes the tension the game is about.
+
+## D10 — Slow pacing over ~10,000 m: introduce → hold → tighten → next (2026-11-29, owner)
+- **Decision:** replace the GDD zone plan (everything by ~1,600 m) with `docs/PACING.md`. One new thing at a time, held constant, then tightened, then the next.
+- **Evidence:** with the real crush, the GDD numbers demand expert timing on wood and red brick by 800 m (survive window 271 ms).
+
+## D11 — Scoring windows follow the stages, and Perfect never kills (2026-11-29, owner left this to us)
+- **Decision:** Perfect / Good windows change only on "tighten" steps, never while something is being introduced. The Perfect window always sits fully inside the survive window, so a Perfect throw can never crush. The checker enforces this.
+- **Combos:** asked for only once the player reaches the T5 stage (owner: "combinations are good once you hit it").
+
+## D12 — Upgrades are secondary (2026-11-29, owner)
+- **Decision:** first fix the rules so a player of each skill tier reaches a known distance. Only after that, decide if upgrades should change any timing.

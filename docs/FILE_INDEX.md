@@ -8,9 +8,10 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `docs/PROGRESS.md` | Session-by-session log: done, analysed, in progress, not done, errors and how they were handled, open questions, next steps. Read this first when coming back. |
 | `docs/DECISIONS.md` | Every design/tech choice with the options not taken and why (D01, D02…). Includes the two touch-control modes. Never delete entries; mark them replaced. |
 | `docs/TIMING_CHAIN.md` | How speed drives hole time, crossing time, recharge, spacing, windows. Tables of computed values and the problems they reveal. Regenerate from `tools/chain_check.py`. |
+| `docs/PACING.md` | Draft stage plan over ~10,000 m: introduce → hold → tighten → next. Defines skill tiers T1–T5 by survive-window width in ms. Replaces the GDD zone order. |
 | `docs/FILE_INDEX.md` | This file. |
 | `docs/design/v1.0_Base.md` | The original game design doc (12 parts, v1 base). Reference values only; we change them freely. Owner's patch notes table lives inside. |
 | `docs/research/ALL_FINDINGS.md` | Study of Subway Surfers, Temple Run 2 and Cat Runner: speed models, difficulty tables, chunk scheduling, power-ups. For learning patterns only, not copying. |
 | `docs/analysis/sample_review.md` | Review of the 2D HTML sample: ideas to keep, parts that break the GDD (drones, hearts, charges), and bugs found (two-finger release, frame-based judging, dt clamp). |
 | `reference/hole-runner-sample/index.html` | Owner's earlier 2D canvas prototype "Hole Runner". Single file: platform layer, seeded runs, hole mechanic, shop. Kept as reference, not shipped. |
-| `tools/chain_check.py` | Python calculator for all speed-linked numbers. Edit constants at the top, run `python3 tools/chain_check.py`, read the safety checks. Will mirror the Godot config. |
+| `tools/chain_check.py` | Python calculator for all speed-linked numbers. Edit constants at the top, run `python3 tools/chain_check.py`, read the safety checks. Models the real shrink crush and prints each wall's survive window and tier. Will mirror the Godot config. |

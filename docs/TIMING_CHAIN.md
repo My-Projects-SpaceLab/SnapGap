@@ -29,7 +29,7 @@ metres run ──► timing windows (Perfect / Good get tighter; Too late stays 
 | 2400 | 11.19 | 262 s | 715 ms | 188 ms | 6.58 m | 120–210 | 400 |
 | cap | 12.00 | never | 667 ms | 175 ms | 6.90 m | 120–210 | 400 |
 
-Latest safe early throw (ms) — if you throw earlier than this, the hole snaps while you are inside:
+Latest safe early throw (ms), **before D09** (snap-instant crush). If you throw earlier than this, the hole snaps while you are inside:
 
 | Speed | Brick | Wood | Red brick |
 | --- | --- | --- | --- |
@@ -42,10 +42,10 @@ Jump: high jump 2.007 m / 781 ms in the air. Hop 1.003 m / 455 ms. One physics t
 
 ## What the numbers tell us (findings)
 
-1. **The 0.40 s safety rule holds, but only by 5 ms at the cap** (405 ms for wood and red). Any tuning that lowers wood/red open metres, raises thickness, or raises the cap breaks it. Run the checker after every change.
+1. **(Before D09)** The 0.40 s safety rule held, but only by 5 ms at the cap (405 ms for wood and red). Any tuning that lowers wood/red open metres, raises thickness, or raises the cap breaks it. Run the checker after every change.
 2. **Wood and red brick have exactly the same latest-safe time** at every speed (6.8 − 1.94 = 5.8 − 0.94 = 4.86 m). They feel different (long cross vs fast snap) but punish the same throw. Could be intended; worth deciding.
 3. **Good throws are always safe** on every wall at every speed (latest-safe stays above the Good limit). Only Early throws on wood/red can crush. This matches the design.
-4. **The snap shrink (last 0.25 s) must NOT crush.** If the shrinking disc counted as a crush, Perfect throws on wood/red become deadly from about 1,600 m. Rule to build: the crush test happens only at the snap instant; the shrink is visual warning only.
+4. ~~Shrink should be visual only~~ → **replaced by D09: the shrink crushes for real.** Contact is 96 ms into the shrink (154 ms before the snap). With that, the GDD numbers fail the 0.40 s rule from 800 m on wood/red (survive window 271 ms = expert). That is why pacing moved to `docs/PACING.md`.
 5. **Too late = 0.12 s needs a physical reason.** Proposal: the hole takes 0.12 s to open (ripple). Contact before it is fully open = smash. That ties the rule to something the player can see.
 6. **Timing windows tighten in steps** (at 400, 1200, 2400 m) while speed is smooth. To keep "everything is a chain", windows could be a smooth function of speed too. Open question.
 7. **Freeze frame (0.05 / 0.08 s) must pause every game timer equally**, including hole timers and recharge, or it silently steals safety margin. All timers run on game time, never wall-clock.

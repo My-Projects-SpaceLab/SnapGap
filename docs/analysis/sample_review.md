@@ -8,6 +8,7 @@ Read on 2026-11-29. Single HTML file, canvas 900×500, about 300 lines of JS. Wo
 - **Jump buffer (0.12 s) and coyote time (0.08 s)**, variable jump by release.
 - **Hole timer ring** over the wall and the shrink in the last 0.3 s.
 - **Pause on tab hidden.**
+- **Low barrier / hurdle** (yellow, 40 px tall, jump over it) with a coin arc over it, and **ground gaps** with coin arcs. Not in the GDD's v1 list; proposed for the 800–1,500 m stage in `docs/PACING.md` (awaiting owner OK).
 
 ## Against the GDD (remove or change)
 | Sample has | GDD says | Action |
