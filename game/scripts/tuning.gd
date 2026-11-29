@@ -30,6 +30,11 @@ const JUMP_CUT_V := 2.0           # on release, upward speed is cut to this
 # That flat moment is the window for an air hole.
 const APEX_VY := 1.0              # |vertical speed| below this = "at the top"
 const APEX_GRAV_MUL := 0.35       # gravity x this while at the top and holding
+const DT := 1.0 / 120.0           # physics tick (project setting physics_ticks_per_second = 120)
+# D35: air walls are placed from the real jump path: you touch the wall this long after the top
+# of a held jump, and the hurdle in front is reached this long after take-off.
+const AIR_CONTACT_AFTER_PEAK := 0.10
+const AIR_HURDLE_AT_S := 0.15
 const COYOTE := 0.10
 const JUMP_BUFFER := 0.12
 
@@ -157,15 +162,48 @@ static func stage_at(m: float) -> Dictionary:
 	return STAGES[stage_index(m)]
 
 
-static func jump_len(v: float) -> float:
-	## horizontal length of a full (held) jump at speed v
-	return v * full_jump_air()
+# ---- the real jump path (D35) ----
+# Feet height for every physics tick of a fully HELD jump, integrated EXACTLY like
+# main.gd runner_physics(). Index k = k-th tick after take-off (k = 0 is the take-off tick).
+# During tick k the runner also moves forward, so its left edge is at take_x + v * DT * (k + 1).
+# Coins, air walls, bridges and jump lengths all come from this one array.
+static var _held: PackedFloat32Array = PackedFloat32Array()
+
+
+static func held_path() -> PackedFloat32Array:
+	if _held.size() > 0:
+		return _held
+	var y := 0.0
+	var vy := JUMP_V
+	var arr := PackedFloat32Array()
+	for i in 2000:
+		var g := G_HOLD if vy > 0.0 else G_FALL
+		if vy > 0.0 and vy < APEX_VY:
+			g *= APEX_GRAV_MUL
+		elif vy <= 0.0 and vy > -APEX_VY:
+			g *= APEX_GRAV_MUL
+		vy = maxf(vy - g * DT, -MAX_FALL)
+		y += vy * DT
+		if y <= 0.0:
+			break
+		arr.append(y)
+	_held = arr
+	return arr
+
+
+static func peak_tick() -> int:
+	var path := held_path()
+	var best := 0
+	for k in path.size():
+		if path[k] > path[best]:
+			best = k
+	return best
 
 
 static func full_jump_air() -> float:
-	## held jump, including the apex hang (matches chain_check.py)
-	var hang := APEX_VY / (G_HOLD * APEX_GRAV_MUL) + APEX_VY / (G_FALL * APEX_GRAV_MUL)
-	var rise := (JUMP_V - APEX_VY) / G_HOLD
-	var h := (JUMP_V * JUMP_V - APEX_VY * APEX_VY) / (2.0 * G_HOLD) + APEX_VY * APEX_VY / (2.0 * G_HOLD * APEX_GRAV_MUL)
-	var fall := sqrt(2.0 * h / G_FALL)
-	return rise + hang + fall
+	return (held_path().size() + 1) * DT
+
+
+static func jump_len(v: float) -> float:
+	## horizontal length of a full (held) jump at speed v
+	return v * full_jump_air()

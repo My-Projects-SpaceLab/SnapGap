@@ -309,33 +309,39 @@ func place_piece(kind: String, x: float, st: Dictionary, v: float) -> float:
 			objs.append(make_wall(x, "glass", -1.0))
 			return x + Tuning.WALLS["glass"]["thick"]
 		"hurdle":
+			# coins trace a HELD jump whose top is right over the hurdle (D35)
+			var hc := x + Tuning.HURDLE_W * 0.5 - Tuning.HITBOX_W * 0.5
+			var take := hc - v * Tuning.DT * (Tuning.peak_tick() + 1)
 			objs.append(make_hurdle(x))
-			coin_arc(x - 0.3 * jl, x + 0.3 * jl, 1.9)   # coins trace the jump
+			coin_path(take, v)
 			return x + Tuning.HURDLE_W
 		"pit":
 			var pw := minf(rng.randf_range(st["pit"][0], st["pit"][1]), Tuning.LAND_FRAC * jl)
 			objs.append({"t": "pit", "x": x, "w": pw})
-			coin_arc(x - 0.25 * jl, x + pw + 0.25 * jl, 1.8)
+			# coins trace a held jump taken when your front reaches the edge
+			coin_path(x - Tuning.HITBOX_W, v)
 			return x + pw
-		"hurdle_wall":
-			# hurdle, then a wall where you are still at the top of the jump -> air hole
-			objs.append(make_hurdle(x))
-			var wx := x + Tuning.HURDLE_W + 0.18 * v
+		"hurdle_wall", "bridge":
+			# D35: x = the take-off spot. Everything is placed on the real held-jump path:
+			#   hurdle  -> reached AIR_HURDLE_AT_S after take-off (forces the jump, natural timing)
+			#   wall    -> touched AIR_CONTACT_AFTER_PEAK after the top (you are floating flat)
+			var take := x
+			var kc := Tuning.peak_tick() + int(round(Tuning.AIR_CONTACT_AFTER_PEAK / Tuning.DT))
+			var wx := take + Tuning.HITBOX_W + v * Tuning.DT * (kc + 1)
+			var thick: float = Tuning.WALLS["brick"]["thick"]
+			if kind == "hurdle_wall":
+				objs.append(make_hurdle(take + Tuning.HITBOX_W + v * Tuning.AIR_HURDLE_AT_S))
+			else:
+				var p0 := take + Tuning.HITBOX_W + v * 0.04
+				var p1 := wx + thick + v * 0.15
+				objs.append({"t": "pit", "x": p0, "w": p1 - p0})
 			var w := make_wall(wx, "brick", st["brick_open_m"])
 			w["air"] = true
+			w["take"] = take
+			w["deep"] = kind == "bridge"
 			objs.append(w)
-			coin_line_air(x - 0.1 * jl, wx + 1.5, 2.45)  # coins at the height to be at
-			return wx + Tuning.WALLS["brick"]["thick"]
-		"bridge":
-			# a wall standing in the middle of a gap: jump the gap, hole the wall mid-air
-			var bw := 0.45 * jl
-			objs.append({"t": "pit", "x": x, "w": bw})
-			var w2 := make_wall(x + bw * 0.5 - 0.25, "brick", st["brick_open_m"])
-			w2["air"] = true
-			w2["deep"] = true
-			objs.append(w2)
-			coin_line_air(x - 0.15 * jl, x + bw + 0.5, 2.45)
-			return x + bw
+			coin_path(take, v)
+			return wx + thick
 	return x
 
 
@@ -348,18 +354,16 @@ func coin_line(x: float, n: int, y: float) -> void:
 		add_coin(x + i * 0.7, y)
 
 
-func coin_line_air(x0: float, x1: float, y: float) -> void:
-	var x := x0
-	while x <= x1:
-		add_coin(x, y)
-		x += 0.8
-
-
-func coin_arc(x0: float, x1: float, peak: float) -> void:
-	var n := maxi(int((x1 - x0) / 0.8), 3)
-	for i in n + 1:
-		var k := float(i) / float(n)
-		add_coin(lerpf(x0, x1, k), 0.45 + sin(k * PI) * (peak - 0.45))
+func coin_path(take: float, v: float) -> void:
+	## Coins exactly on the path of a held jump taken at x = take (runner left edge).
+	## A coin is collected if it touches the hitbox, so following the jump collects all of them.
+	var path := Tuning.held_path()
+	var last := -INF
+	for k in path.size():
+		var cx := take + v * Tuning.DT * (k + 1) + Tuning.HITBOX_W * 0.5
+		if cx - last >= 0.8:
+			add_coin(cx, path[k] + Tuning.HITBOX_H * 0.5)
+			last = cx
 
 
 # ================= input =================
@@ -371,6 +375,10 @@ func _input(event: InputEvent) -> void:
 		else:
 			touch_up(st.index)
 		get_viewport().set_input_as_handled()
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and state == "play":
+			pending.append("throw")
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
 		if state == "edit":
@@ -1403,29 +1411,32 @@ func draw_hud(v: Dictionary) -> void:
 
 
 func coach_hint(v: Dictionary) -> void:
-	## Air-hole coach: shows until you have passed 3 air holes (saved).
+	## Air-hole coach (until 3 air holes are passed, saved):
+	## "JUMP + HOLD" when you are 0.25 s from the take-off spot, "THROW!" when the wall is in the Perfect window.
 	if air_learned >= 3:
 		return
 	var size: Vector2 = v["size"]
 	var front := px + Tuning.HITBOX_W
+	var sp := maxf(speed, 1.0)
 	for o in objs:
 		if o["t"] != "wall" or not o.get("air", false) or o["passed"]:
 			continue
-		var ttc: float = (o["x"] - front) / maxf(speed, 1.0)
-		if ttc < 0.0 or ttc > 1.8:
-			return
 		var jpos := Vector2(size.x * 0.18, size.y * 0.55)
 		var tpos := Vector2(size.x * 0.82, size.y * 0.55)
 		if control_mode == "buttons":
 			jpos = frac_rect(btn_jump).get_center()
 			tpos = frac_rect(btn_throw).get_center()
-		if o["hole"] == null:
-			if on_ground:
-				text("HOLD JUMP", jpos, 28, Color(1.0, 0.85, 0.3))
-			else:
-				var top := absf(vy) < 1.5
-				draw_arc(tpos, 70.0, 0, TAU, 48, Color(0.8, 0.5, 1.0, 0.9 if top else 0.3), 5)
-				text("THROW NOW!" if top else "AT THE TOP...", tpos, 28 if top else 20, Color.WHITE)
+		var to_take: float = (o["take"] - px) / sp
+		var ttc: float = (o["x"] - front) / sp
+		var st: Dictionary = Tuning.stage_at(run_m())
+		if on_ground and to_take > -0.1 and to_take < 0.6:
+			var now := to_take < 0.2
+			draw_arc(jpos, 50.0 + to_take * 120.0, 0, TAU, 48, Color(1.0, 0.8, 0.3, 0.9), 5)
+			text("JUMP + HOLD!" if now else "JUMP + HOLD", jpos, 28 if now else 20, Color.WHITE)
+		elif not on_ground and o["hole"] == null and ttc > 0.0 and ttc < 0.8:
+			var now2: bool = ttc <= st["perfect"] and ttc >= Tuning.HOLE_OPEN_S
+			draw_arc(tpos, 50.0 + ttc * 120.0, 0, TAU, 48, Color(0.8, 0.5, 1.0, 0.9), 5)
+			text("THROW!" if now2 else "THROW", tpos, 30 if now2 else 20, Color.WHITE)
 		return
 
 

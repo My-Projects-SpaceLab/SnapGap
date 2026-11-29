@@ -5,8 +5,8 @@ Open this `game/` folder in **Godot 4.7 or newer** (owner uses 4.7.2) (Project M
 ## Controls
 | Action | Touch, Mode A (split, default) | Touch, Mode B (buttons) | Keyboard / mouse |
 | --- | --- | --- | --- |
-| Jump (hold = higher, release = fall) | Left side | JUMP button | Space / W / ↑ (mouse click = touch) |
-| Throw hole | Right side | THROW button | D / → / Enter |
+| Jump (hold = higher, release = fall) | Left side | JUMP button | Space / W / ↑, or hold left mouse button on the left half |
+| Throw hole | Right side | THROW button | D / → / Enter, or **right mouse button** (works while holding left = jump) |
 | Pause / settings | II button top-right | same | Esc |
 | Retry | Tap after death | same | R |
 | Debug numbers on/off | Pause menu | same | F3 |
@@ -22,6 +22,7 @@ Mode B: pause menu → MOVE / RESIZE BUTTONS → drag a button to move it, drag 
 - Track built from 15 authored patterns (double, triple, slalom, hop→hole, leap→hole, air hole, bridge…) with variety rules: no repeats, no long wall-only streaks, rest alternates short/long.
 - Stages: Warm-up (0) → Leaps (150) → Rhythm (350) → Air holes (600) → Bridges (900) → Faster (1,300) → Expert (2,000).
 - Jump: hold to rise, float flat at the top (~0.3 s), release to fall.
+- Air holes: jump at the coach's "JUMP + HOLD", keep holding, throw at "THROW!". Every piece is checked by `tools/sim.py`.
 - Air holes: hold jump, throw at the top. Extra room shrinks per stage (0.8 → 0.45 m). Coins show the height; coach until you pass 3; BULLSEYE +10 for dead centre.
 - Coins, generated sound effects, particles, squash/stretch, speed lines, screen shake on death.
 - First-run tutorial: 3 walls, 3 hurdles. Each piece has its own 3 s run-up; a fail rewinds to that run-up only. After "YOU'RE READY!" the run carries on with no reset. Replay from the pause menu.

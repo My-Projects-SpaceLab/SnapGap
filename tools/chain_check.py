@@ -69,19 +69,18 @@ def windows_at(m):
 
 
 def jump():
-    rise_hold = JUMP_V / G_HOLD
-    h_hold = JUMP_V ** 2 / (2 * G_HOLD)
-    h_tap = JUMP_V ** 2 / (2 * G_RELEASE)
-    def fall_time(h):
-        t_cap = MAX_FALL / G_FALL
-        h_cap = 0.5 * G_FALL * t_cap ** 2
-        if h <= h_cap:
-            return math.sqrt(2 * h / G_FALL)
-        return t_cap + (h - h_cap) / MAX_FALL
-    return {
-        "high_h": h_hold, "high_air": rise_hold + fall_time(h_hold),
-        "hop_h": h_tap, "hop_air": JUMP_V / G_RELEASE + fall_time(h_tap),
-    }
+    """Measured from the tick simulation (jump_y), so it includes the apex hang."""
+    def measure(hold):
+        t, top = 0.0, 0.0
+        while True:
+            y = jump_y(t, hold)
+            if y is None:
+                return top, t
+            top = max(top, y)
+            t += 0.002
+    hh, ha = measure(True)
+    th, ta = measure(False)
+    return {"high_h": hh, "high_air": ha, "hop_h": th, "hop_air": ta}
 
 
 def main():
@@ -136,8 +135,6 @@ def main():
     print("Safety rule failures:", problems or "none")
 
 
-if __name__ == "__main__":
-    main()
 
 
 # ---------------- jump holes (D14) ----------------
@@ -187,4 +184,5 @@ def air_hole_report():
 
 
 if __name__ == "__main__":
+    main()
     air_hole_report()

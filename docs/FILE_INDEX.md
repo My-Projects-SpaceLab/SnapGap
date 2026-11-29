@@ -22,3 +22,4 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `game/scripts/tuning.gd` | Every number the game plays by: speed curve, jump, hole, walls, breathers, stage table. Mirrors `tools/chain_check.py`; change numbers here. |
 | `game/scripts/main.gd` | The whole prototype: input (two control modes, per-finger jump), runner physics, hole / jump hole / crush, collisions, stages, tutorial rewind, pause and layout editor, drawing and HUD. |
 | `game/README.md` | How to open and run the project, controls, what is in this build, and what to test and report back. |
+| `tools/sim.py` | Playtest bot. Reads `tuning.gd`, replays the game's exact 120 Hz rules for each piece (wall, hurdle, gap, air hole, bridge), tries every take-off and throw tick, and prints the windows in ms and coins collected. Run before shipping any tuning change. |

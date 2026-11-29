@@ -2,6 +2,28 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 7 — 2026-11-29
+
+**Owner test feedback:** coins in wrong places (even a held jump misses them), not one air hole passed, asked where speed comes from, "failing math and physics".
+
+**Root causes found**
+- Coins on a hand-drawn curve, not the real jump (D35).
+- Air wall at a fixed distance behind the hurdle: a natural jump reaches the wall while still rising, before "the top" (D35).
+- With a mouse, hold-jump + throw at the same time was impossible (D37).
+- No test ever proved a piece was passable.
+
+**Done**
+- D35 exact held-jump path used for all coins and air pieces; D36 playtest bot `tools/sim.py`; D37 right-click throw; air coach now cues "JUMP + HOLD" at the take-off spot and "THROW!" when the wall is in the Perfect window.
+- Bot results: every piece passable at every speed; ideal held jump collects every coin.
+
+**Speed source (answer to owner)**
+- Start 7.5 m/s = the 2D sample: 330 px/s with a 44 px-tall runner = 7.5 runner-heights per second. Our 1 m = runner height.
+- The sample's HUD counted "metres" as 10 px (0.23 runner heights), so the sample's counter ran ~4.4× faster than ours for the same on-screen speed.
+
+**Errors and how they were handled**
+- Bot first reported only 7/11 coins on gaps: the bot stopped 3 m after the gap, before the last coins. Bot bug, fixed; game was correct.
+- chain_check crashed (main() ran before jump_y was defined): moved the entry point to the end of the file.
+
 ## Session 6 — 2026-11-29
 
 **Owner test feedback:** walls every 20–30 m with the same rhythm, once 7 walls in a row; no air hole could be passed; jump should rise, hang flat, then fall; asked for a top-designer, creative pass.

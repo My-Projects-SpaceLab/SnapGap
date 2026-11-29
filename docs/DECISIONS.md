@@ -146,3 +146,18 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Sound for every action, generated in code (jump, land, throw, good, perfect rising one step per combo, snap, coin, bonk, shatter, fizz, close-call whoosh, bullseye).
 - Squash on landing, stretch on take-off, running legs, dust, purple ripple when a hole opens, glass shards, red burst + small screen shake on death, speed lines above 8 m/s, grade pop-ups at the wall instead of the middle of the screen.
 - No camera zoom (GDD "never" list).
+
+## D35 — One exact jump path drives coins and air pieces (2026-11-29, owner: "you are failing math and physics")
+- **Problem (my mistake):** coins sat on a hand-drawn sine curve, not on the real jump, so even a held jump missed them. The air-hole wall was placed at a fixed 0.18 × speed behind the hurdle, so a natural jump was still rising fast at the wall and "throw at the top" came too late. Nothing was tested against the real physics.
+- **Decision:** `Tuning.held_path()` integrates a held jump tick by tick (120 Hz, same code order as `runner_physics`). Every placement uses it:
+  - hurdle coins: a held jump whose top is over the hurdle
+  - gap coins: a held jump taken when your front reaches the edge
+  - air hole (hurdle + wall) and bridge: x = take-off spot; hurdle reached 0.15 s after take-off; wall touched 0.10 s after the top of the jump, while you float flat
+- **Numbers (120 Hz):** held jump peak 2.20 m at 617 ms, air 1,033 ms.
+
+## D36 — Playtest bot proves every piece before it ships (2026-11-29)
+- **Decision:** `tools/sim.py` reads `tuning.gd`, replays the game's exact tick rules for each piece, tries every take-off and throw tick, and reports the windows in ms plus coins collected by the ideal jump. A piece that reports IMPOSSIBLE must be fixed.
+- **Result now:** all pieces pass at 7.5–13 m/s. Air hole: take-off window 683 → 367 ms, throw window 458 → 383 ms. Bridge: take-off 317 ms, throw 458 → 383 ms. Ideal held jump collects 100% of coins on every piece.
+
+## D37 — Mouse: right click throws (2026-11-29)
+- **Why:** with a mouse you cannot hold the left button (jump) and click the right half (throw) at once, so air holes were impossible on PC with a mouse. Keyboard (Space hold + D) and two-finger touch already worked.
