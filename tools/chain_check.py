@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""SnapGap timing chain calculator.
+
+One place for every number that depends on speed. Change a constant at the top,
+run `python3 tools/chain_check.py`, and every derived time, distance and safety
+check is recomputed. Later these same constants move into the Godot project
+(one config resource) so the game and this checker never disagree.
+
+Units: metres and seconds. Runner is 1.0 m tall.
+"""
+import math
+
+# ---------------- base constants (tune here) ----------------
+SPEED_START = 6.0          # m/s
+SPEED_GAIN = 6.0           # m/s added at infinity (cap = start + gain)
+SPEED_SCALE = 1200.0       # metres; bigger = slower ramp
+HITBOX_W = 0.44            # m
+THROW_RANGE = 8.0          # m
+RECHARGE_M = 2.1           # m of running
+RECHARGE_MAX_FRAC = 0.45   # never more than 45% of time to next wall
+RECHARGE_MIN = 0.12        # s
+REACTION = 0.40            # s, used for min wall spacing
+TOO_LATE = 0.12            # s, smash threshold (never changes)
+SAFETY_MIN = 0.40          # s, latest safe early throw must be >= this
+SNAP_SHRINK = 0.25         # s, visible shrink at end of hole life
+PHYSICS_HZ = 120
+
+JUMP_V = 8.5
+G_HOLD, G_RELEASE, G_FALL = 18.0, 36.0, 42.0
+MAX_FALL = 18.0
+
+WALLS = {  # name: (thickness m, open distance m or None = never snaps)
+    "brick": (0.5, 9.6),
+    "glass": (0.3, None),
+    "wood":  (1.5, 6.8),
+    "red":   (0.5, 5.8),
+    "steel": (0.5, None),   # holes bounce; ready-made gap
+}
+# metres band start: (perfect_hi, good_hi)  -- perfect_lo is always TOO_LATE
+WINDOWS = [(0, 0.30, 0.55), (400, 0.27, 0.50), (1200, 0.24, 0.45), (2400, 0.21, 0.40)]
+
+
+def speed_at(m):
+    return SPEED_START + SPEED_GAIN * (1 - math.exp(-m / SPEED_SCALE))
+
+
+def time_to(m, step=0.5):
+    t, x = 0.0, 0.0
+    while x < m:
+        t += step / speed_at(x + step / 2)
+        x += step
+    return t
+
+
+def windows_at(m):
+    cur = WINDOWS[0]
+    for w in WINDOWS:
+        if m >= w[0]:
+            cur = w
+    return cur[1], cur[2]
+
+
+def jump():
+    rise_hold = JUMP_V / G_HOLD
+    h_hold = JUMP_V ** 2 / (2 * G_HOLD)
+    h_tap = JUMP_V ** 2 / (2 * G_RELEASE)
+    def fall_time(h):
+        t_cap = MAX_FALL / G_FALL
+        h_cap = 0.5 * G_FALL * t_cap ** 2
+        if h <= h_cap:
+            return math.sqrt(2 * h / G_FALL)
+        return t_cap + (h - h_cap) / MAX_FALL
+    return {
+        "high_h": h_hold, "high_air": rise_hold + fall_time(h_hold),
+        "hop_h": h_tap, "hop_air": JUMP_V / G_RELEASE + fall_time(h_tap),
+    }
+
+
+def main():
+    j = jump()
+    print("== Jump ==")
+    print(f"high jump {j['high_h']:.3f} m, air {j['high_air']*1000:.0f} ms | "
+          f"hop {j['hop_h']:.3f} m, air {j['hop_air']*1000:.0f} ms")
+    print(f"physics tick {1000/PHYSICS_HZ:.2f} ms\n")
+
+    print("== Speed and time ==")
+    for m in [0, 150, 400, 800, 1200, 1600, 2400, 3600]:
+        print(f"{m:>5} m  speed {speed_at(m):6.3f} m/s  reached at {time_to(m):6.1f} s  "
+              f"tick moves {speed_at(m)/PHYSICS_HZ*100:5.2f} cm")
+    print()
+
+    problems = []
+    print("== Per-wall chain (times in ms) ==")
+    for m in [0, 400, 800, 1200, 1600, 2400, 3600, 10**6]:
+        v = speed_at(m)
+        p_hi, g_hi = windows_at(m)
+        rng_t = THROW_RANGE / v
+        rech = max(RECHARGE_MIN, RECHARGE_M / v)
+        print(f"-- {m} m, {v:.2f} m/s: range {rng_t*1000:.0f}, recharge {rech*1000:.0f}, "
+              f"min wall gap {RECHARGE_M + REACTION*v:.2f} m, "
+              f"perfect {TOO_LATE*1000:.0f}-{p_hi*1000:.0f}, good -{g_hi*1000:.0f}")
+        for name, (thick, open_m) in WALLS.items():
+            if open_m is None:
+                continue
+            open_t = open_m / v
+            cross = (thick + HITBOX_W) / v
+            safe = open_t - cross              # latest early throw that still exits
+            safe_shrink = safe - SNAP_SHRINK   # if the shrink itself can crush
+            verdict = []
+            if safe < SAFETY_MIN:
+                verdict.append("FAILS 0.40 rule")
+            if safe < g_hi:
+                verdict.append(f"GOOD throws > {safe*1000:.0f} ms crush")
+            if safe < rng_t:
+                verdict.append("early-in-range can crush")
+            if safe_shrink < p_hi:
+                verdict.append("PERFECT unsafe if shrink crushes")
+            print(f"   {name:5} open {open_t*1000:5.0f} cross {cross*1000:4.0f} "
+                  f"latest-safe {safe*1000:4.0f} (with shrink {safe_shrink*1000:4.0f})  "
+                  + ("; ".join(verdict) or "ok"))
+            if safe < SAFETY_MIN:
+                problems.append((m, name, safe))
+    print()
+    print("Safety rule failures:", problems or "none")
+
+
+if __name__ == "__main__":
+    main()

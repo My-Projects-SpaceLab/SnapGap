@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Hole Runner — demo</title>
+<style>html,body{margin:0;height:100%;background:#05070d;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+body{display:flex;align-items:center;justify-content:center}canvas{display:block;touch-action:none}</style>
+</head><body><canvas id="c"></canvas>
+<script>
+// ================= PLATFORM LAYER (same code in every game) =================
+// One game file, many stores. This block detects where the game is running
+// and switches ads / saving to match. The game itself only calls Platform.*
+// Check each portal's current SDK docs before submitting there.
+const Platform = (() => {
+  const host = location.hostname;
+  let name = 'web';
+  if (window.PokiSDK) name = 'poki';
+  else if (window.CrazyGames && window.CrazyGames.SDK) name = 'crazygames';
+  else if (/itch\.io|itch\.zone|hwcdn\.net/.test(host)) name = 'itch';
+  else if (window.AndroidAds) name = 'android'; // your Godot/Android wrapper would set this
+
+  function placeholderAd(onReward) {
+    // itch.io / local test: no real ad network, so show a 2-second fake ad
+    const d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.88);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font:bold 20px sans-serif;z-index:99;text-align:center;padding:20px';
+    let t = 2;
+    d.innerHTML = 'AD PLACEHOLDER<br><span style="font-size:14px;font-weight:normal;opacity:.8">On Poki / CrazyGames / mobile a real rewarded ad plays here.<br>Platform detected: ' + name + '</span><div id="adT" style="margin-top:16px">' + t + '</div>';
+    document.body.appendChild(d);
+    const iv = setInterval(() => {
+      t--; const el = document.getElementById('adT'); if (el) el.textContent = t;
+      if (t <= 0) { clearInterval(iv); d.remove(); onReward(); }
+    }, 1000);
+  }
+
+  return {
+    name,
+    gameplayStart() {
+      try { if (name === 'poki') PokiSDK.gameplayStart(); else if (name === 'crazygames') CrazyGames.SDK.game.gameplayStart(); } catch (e) {}
+    },
+    gameplayStop() {
+      try { if (name === 'poki') PokiSDK.gameplayStop(); else if (name === 'crazygames') CrazyGames.SDK.game.gameplayStop(); } catch (e) {}
+    },
+    showRewarded(onReward, onFail) {
+      try {
+        if (name === 'poki') { PokiSDK.rewardedBreak().then(ok => ok ? onReward() : onFail && onFail()); return; }
+        if (name === 'crazygames') { CrazyGames.SDK.ad.requestAd('rewarded', { adFinished: onReward, adError: () => onFail && onFail() }); return; }
+        if (name === 'android') { window.AndroidAds.showRewarded(); window.onRewardEarned = onReward; return; }
+      } catch (e) {}
+      placeholderAd(onReward);
+    },
+    save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+    load(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : Object.assign({}, d, JSON.parse(v)); } catch (e) { return d; } }
+  };
+})();
+// ============================================================================
+
+// ===================== HOLE RUNNER (mechanic M05) =====================
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = 900, H = 500;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const s = Math.min(innerWidth / W, innerHeight / H);
+  cv.style.width = W * s + 'px'; cv.style.height = H * s + 'px';
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+addEventListener('resize', resize); resize();
+function toGame(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; }
+
+// ---------- tuning / rules ----------
+const GROUND = 420, PX = 170, PW = 28, PH = 44, GRAV = 1900, JUMP_V = 640;
+const HOLE_H = 82, HOLE_RANGE = 360, MAX_CHARGES = 6, ZONE_LEN = 300; // metres per zone
+const ZONES = ['', 'Walls & barriers', 'Gaps & drones', 'Thick walls — time your hole!', 'Everything, faster', 'Endless chaos'];
+const POWERS = { magnet: { col: '#ff5ad1', label: 'M' }, shield: { col: '#5dff8a', label: 'S' }, slow: { col: '#7fb4ff', label: '⌛' }, double: { col: '#ffd400', label: '2x' }, drill: { col: '#ff8c28', label: 'D' } };
+
+// ---------- save / upgrades (the long-term loop) ----------
+let save = Platform.load('hr_save', { coins: 0, best: 0, hole: 0, charge: 0, magnet: 0, runs: 0 });
+const UPG = [
+  { key: 'hole', name: 'Hole lasts longer', max: 5, desc: l => (0.85 + 0.1 * l).toFixed(2) + 's' },
+  { key: 'charge', name: 'Start with more holes', max: 3, desc: l => (3 + l) + ' holes' },
+  { key: 'magnet', name: 'Magnet duration', max: 5, desc: l => (6 + 2 * l) + 's' }];
+const cost = l => 50 * (l + 1);
+
+// ---------- seeded random (Daily Run = same course for everyone) ----------
+let seed = 1;
+function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---------- run state ----------
+let state = 'menu', daily = false, revived = false;
+let p, obs, dist = 0, speed = 0, hearts, charges, runCoins, nextAt, zone, zoneBanner, power, invuln = 0, shake = 0, particles = [], msg, msgT, buttons = [], doubled = false, firstRun = save.runs === 0;
+
+function startRun(isDaily) {
+  daily = isDaily; seed = isDaily ? [...today()].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) : (Math.random() * 1e9) | 0;
+  p = { y: GROUND - PH, vy: 0, onGround: true, buf: 0, coyote: 0 };
+  obs = []; dist = 0; hearts = 3; charges = 3 + save.charge; runCoins = 0; nextAt = W + 300; zone = 1; zoneBanner = 2.5;
+  power = { magnet: 0, slow: 0, double: 0, drill: 0, shield: false }; invuln = 0; shake = 0; particles = []; msg = ''; msgT = 0; revived = false; doubled = false;
+  state = 'play'; Platform.gameplayStart();
+}
+const holeLife = () => 0.85 + 0.1 * save.hole;
+const metres = () => Math.floor(dist / 10);
+
+// ---------- input ----------
+let jumpPressed = false, jumpHeld = false, holePressed = false;
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) { jumpPressed = true; jumpHeld = true; e.preventDefault(); }
+  if (['ArrowRight', 'KeyD', 'Enter', 'KeyH'].includes(e.code)) { holePressed = true; e.preventDefault(); }
+  if (e.code === 'Escape') { if (state === 'play') { state = 'pause'; Platform.gameplayStop(); } else if (state === 'pause') { state = 'play'; Platform.gameplayStart(); } }
+});
+addEventListener('keyup', e => { if (['Space', 'ArrowUp', 'KeyW'].includes(e.code)) jumpHeld = false; });
+cv.addEventListener('pointerdown', e => {
+  const q = toGame(e);
+  for (const b of buttons) if (q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h) { b.fn(); return; }
+  if (state === 'play') { if (q.x < W / 2) { jumpPressed = true; jumpHeld = true; } else holePressed = true; }
+});
+cv.addEventListener('pointerup', () => { jumpHeld = false; });
+
+// ---------- world generation ----------
+const R = (a, b) => a + rnd() * (b - a);
+function pick(weights) { let t = 0; for (const k in weights) t += weights[k]; let r = rnd() * t; for (const k in weights) { r -= weights[k]; if (r <= 0) return k; } return Object.keys(weights)[0]; }
+function coinLine(x, n, y) { for (let i = 0; i < n; i++) obs.push({ t: 'coin', x: x + i * 34, y }); }
+function coinArc(x, n, peak) { for (let i = 0; i < n; i++) { const k = i / (n - 1); obs.push({ t: 'coin', x: x + i * 30, y: GROUND - 24 - Math.sin(k * Math.PI) * peak }); } }
+function chipsAhead() { return obs.filter(o => o.t === 'chip').length; }
+function addWall(x, w) {
+  if (charges + chipsAhead() <= 2) obs.push({ t: 'chip', x: x - 170, y: GROUND - 34 });
+  obs.push({ t: 'wall', x, w, holeT: 0, holed: false, broken: false });
+}
+function spawnPattern() {
+  const x = nextAt - dist, z = zone; // each pattern spawns at its own planned spot
+  const w = { wall: 4, low: 3, coins: 2 };
+  if (z >= 2) { w.gap = 3; w.drone = 2; }
+  if (z >= 3) { w.thick = 3; w.combo = 2; }
+  if (z >= 4) { w.wall = 5; w.gap = 4; }
+  const kind = pick(w);
+  let len = 60;
+  if (kind === 'wall') { coinLine(x - 200, 4, GROUND - 24); addWall(x, 34 + rnd() * 10 * z); len = 60; }
+  if (kind === 'thick') { addWall(x, R(110, 150 + z * 10)); len = 180; }
+  if (kind === 'low') { obs.push({ t: 'low', x, w: 34, h: 40 }); coinArc(x - 50, 5, 90); len = 60; }
+  if (kind === 'gap') { const gw = R(80, 120 + z * 12); obs.push({ t: 'gap', x, w: gw }); coinArc(x - 20, 5, 80); len = gw; }
+  if (kind === 'drone') { obs.push({ t: 'drone', x, y: GROUND - 80, w: 38, h: 22, ph: rnd() * 6 }); coinLine(x - 40, 4, GROUND - 24); len = 50; }
+  if (kind === 'combo') { obs.push({ t: 'low', x, w: 34, h: 40 }); addWall(x + 260, 40); len = 320; }
+  if (kind === 'coins') { coinLine(x, 8, GROUND - 24 - (rnd() < .5 ? 0 : 70)); if (rnd() < .35) obs.push({ t: 'chip', x: x + 290, y: GROUND - 22 }); len = 280; }
+  if (rnd() < 0.08) { const k = Object.keys(POWERS)[Math.floor(rnd() * 5)]; obs.push({ t: 'power', k, x: x - 120, y: GROUND - 30 }); }
+  const spacing = Math.max(0.55, 1 - z * 0.08);
+  nextAt += len + speed * R(0.85, 1.3) * spacing;
+}
+
+// ---------- gameplay ----------
+function burst(x, y, col, n) { for (let i = 0; i < n; i++) { const a = rnd() * 6.28, s = 60 + Math.random() * 240; particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, t: .7, col }); } }
+function say(s) { msg = s; msgT = 1.4; }
+function hit(reason, o) {
+  if (invuln > 0) return;
+  if (o) { if (o.t === 'wall') o.broken = true; else o.dead = true; }
+  if (power.shield) { power.shield = false; invuln = 1; say('Shield saved you!'); burst(PX + 14, p.y + 20, '#5dff8a', 20); return; }
+  hearts--; invuln = 1.6; shake = 14; say(reason); burst(PX + 14, p.y + 20, '#f55', 26);
+  if (hearts <= 0) { state = 'over'; Platform.gameplayStop(); finishRun(); }
+}
+function finishRun() {
+  save.best = Math.max(save.best, metres()); save.runs++; save.coins += runCoins; firstRun = false; Platform.save('hr_save', save);
+}
+function placeHole() {
+  const ahead = obs.filter(o => o.t === 'wall' && !o.broken && o.holeT <= 0 && o.x + o.w > PX && o.x - (PX + PW) < HOLE_RANGE).sort((a, b) => a.x - b.x)[0];
+  if (!ahead) { say('No wall in range'); return; }
+  if (charges <= 0) { say('No holes left! Grab blue chips'); return; }
+  charges--; ahead.holeT = holeLife(); ahead.holed = true; burst(ahead.x, GROUND - 40, '#222', 12);
+}
+function overGap() { return obs.some(o => o.t === 'gap' && PX + 6 > o.x && PX + PW - 6 < o.x + o.w); }
+
+function update(dt) {
+  for (const q of particles) { q.vy += 500 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.t -= dt; } particles = particles.filter(q => q.t > 0);
+  if (state !== 'play') { jumpPressed = holePressed = false; return; }
+  shake = Math.max(0, shake - dt * 40); invuln = Math.max(0, invuln - dt); msgT -= dt; zoneBanner -= dt;
+  for (const k of ['magnet', 'slow', 'double', 'drill']) power[k] = Math.max(0, power[k] - dt);
+  speed = (330 + Math.min(390, metres() * 0.45)) * (power.slow > 0 ? 0.65 : 1);
+  const dx = speed * dt; dist += dx;
+  const z = Math.min(5, 1 + Math.floor(metres() / ZONE_LEN)); if (z !== zone) { zone = z; zoneBanner = 2.5; }
+  while (dist + W + 400 > nextAt) spawnPattern();
+
+  // player physics
+  p.buf = jumpPressed ? 0.12 : p.buf - dt; jumpPressed = false;
+  p.coyote = p.onGround ? 0.08 : p.coyote - dt;
+  if (p.buf > 0 && p.coyote > 0) { p.vy = -JUMP_V; p.buf = 0; p.coyote = 0; p.onGround = false; }
+  if (!jumpHeld && p.vy < -260) p.vy = -260;
+  p.vy += GRAV * dt; p.y += p.vy * dt;
+  const floorHere = !overGap();
+  if (floorHere && p.y + PH >= GROUND && p.y + PH - p.vy * dt <= GROUND + 2) { p.y = GROUND - PH; p.vy = 0; p.onGround = true; } else p.onGround = false;
+  if (p.y > H + 20) { // fell into a gap
+    hit('Fell into a gap!', null);
+    for (const o of obs) if (o.t === 'gap' && o.x < PX + 200) o.dead = true;
+    p.y = GROUND - PH; p.vy = 0;
+  }
+  if (holePressed) placeHole(); holePressed = false;
+
+  // move + collide
+  const pr = { x: PX + 4, y: p.y + 2, w: PW - 8, h: PH - 2 };
+  for (const o of obs) {
+    o.x -= dx;
+    if (o.t === 'wall') {
+      if (power.drill > 0 && o.holeT <= 0 && !o.broken && o.x - PX < 220) { o.holeT = holeLife() + 0.5; o.holed = true; }
+      const was = o.holeT; o.holeT = Math.max(0, o.holeT - dt);
+      if (!o.broken && pr.x + pr.w > o.x && pr.x < o.x + o.w) {
+        const inHole = o.holeT > 0 && pr.y >= GROUND - HOLE_H;
+        if (!inHole) hit(o.holed && was > 0 ? 'CRUSHED! Hole closed on you' : o.holed ? 'Hole closed too early!' : charges > 0 ? 'Hit a wall — press HOLE!' : 'Out of holes — grab blue chips!', o);
+      }
+    } else if (o.t === 'low') {
+      if (pr.x + pr.w > o.x && pr.x < o.x + o.w && pr.y + pr.h > GROUND - o.h) hit('Tripped on a barrier', o);
+    } else if (o.t === 'drone') {
+      o.ph += dt * 4; const dy = o.y + Math.sin(o.ph) * 5;
+      if (pr.x + pr.w > o.x && pr.x < o.x + o.w && pr.y < dy + o.h && pr.y + pr.h > dy) hit('Drone hit — stay low!', o);
+    } else if (o.t === 'coin' || o.t === 'chip' || o.t === 'power') {
+      if (power.magnet > 0 && o.t === 'coin') { const ddx = PX + 14 - o.x, ddy = p.y + 20 - o.y, d = Math.hypot(ddx, ddy); if (d < 180) { o.x += ddx / d * 600 * dt; o.y += ddy / d * 600 * dt; } }
+      if (Math.abs(o.x - (PX + 14)) < 22 && Math.abs(o.y - (p.y + 22)) < (o.t === 'coin' ? 30 : 44)) {
+        o.dead = true;
+        if (o.t === 'coin') runCoins += power.double > 0 ? 2 : 1;
+        if (o.t === 'chip') { charges = Math.min(MAX_CHARGES, charges + 1); burst(o.x, o.y, '#4cf', 8); }
+        if (o.t === 'power') { if (o.k === 'shield') power.shield = true; else power[o.k] = o.k === 'magnet' ? 6 + 2 * save.magnet : o.k === 'drill' ? 5 : o.k === 'slow' ? 5 : 10; say({ magnet: 'MAGNET!', shield: 'SHIELD!', slow: 'SLOW-MO!', double: 'DOUBLE COINS!', drill: 'AUTO-DRILL!' }[o.k]); burst(o.x, o.y, POWERS[o.k].col, 18); }
+      }
+    }
+  }
+  obs = obs.filter(o => !o.dead && o.x + (o.w || 20) > -60);
+}
+
+// ---------- drawing ----------
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function text(s, x, y, size, col, align) { ctx.fillStyle = col || '#fff'; ctx.font = (size >= 22 ? 'bold ' : '') + size + 'px sans-serif'; ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle'; ctx.fillText(s, x, y); }
+function btn(x, y, w, h, label, fn, col) { buttons.push({ x, y, w, h, fn }); rr(x, y, w, h, 12); ctx.fillStyle = col || '#2b7bff'; ctx.fill(); text(label, x + w / 2, y + h / 2 + 1, 18, '#fff'); }
+function drawScene() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#1b2140'); g.addColorStop(1, '#3a2b4f'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const off = (dist || 0) * 0.2 % 200;
+  ctx.fillStyle = '#262b4d'; for (let i = -1; i < 6; i++) { const bx = i * 200 - off; ctx.fillRect(bx + 20, 220, 120, 200); ctx.fillRect(bx + 60, 170, 50, 60); }
+  // ground with gaps
+  const gaps = (obs || []).filter(o => o.t === 'gap').sort((a, b) => a.x - b.x);
+  let x0 = 0; ctx.fillStyle = '#4b3a2a';
+  for (const gp of gaps) { ctx.fillRect(x0, GROUND, Math.max(0, gp.x - x0), H - GROUND); x0 = gp.x + gp.w; }
+  ctx.fillRect(x0, GROUND, W - x0, H - GROUND);
+  ctx.fillStyle = '#6fbf4a'; x0 = 0; for (const gp of gaps) { ctx.fillRect(x0, GROUND, Math.max(0, gp.x - x0), 6); x0 = gp.x + gp.w; } ctx.fillRect(x0, GROUND, W - x0, 6);
+  if (!obs) return;
+  for (const o of obs) {
+    if (o.t === 'wall') {
+      if (o.broken) { ctx.fillStyle = '#6b5a4a'; ctx.fillRect(o.x, GROUND - 14, o.w, 14); continue; }
+      ctx.fillStyle = '#8a4b3a'; ctx.fillRect(o.x, 0, o.w, GROUND);
+      ctx.strokeStyle = '#6e3a2c'; ctx.lineWidth = 2; for (let y = 0; y < GROUND; y += 24) { ctx.beginPath(); ctx.moveTo(o.x, y); ctx.lineTo(o.x + o.w, y); ctx.stroke(); }
+      if (o.holeT > 0) {
+        const k = Math.min(1, o.holeT / 0.3); // shrinks in the last 0.3s = "peeling off"
+        ctx.fillStyle = '#05050a'; ctx.beginPath(); ctx.ellipse(o.x + o.w / 2, GROUND - HOLE_H / 2, (o.w / 2 + 6) * k, HOLE_H / 2 * k, 0, 0, 6.283); ctx.fill();
+        // timer ring
+        ctx.strokeStyle = o.holeT < 0.3 ? '#f44' : '#fff'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(o.x + o.w / 2, GROUND - HOLE_H - 22, 12, -Math.PI / 2, -Math.PI / 2 + 6.283 * o.holeT / holeLife()); ctx.stroke();
+      }
+    } else if (o.t === 'low') { rr(o.x, GROUND - o.h, o.w, o.h, 4); ctx.fillStyle = '#e8b33a'; ctx.fill(); ctx.fillStyle = '#222'; ctx.fillRect(o.x, GROUND - o.h + 8, o.w, 6); }
+    else if (o.t === 'drone') { const dy = o.y + Math.sin(o.ph) * 5; rr(o.x, dy, o.w, o.h, 8); ctx.fillStyle = '#d33'; ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillRect(o.x + 6, dy - 5, o.w - 12, 3); }
+    else if (o.t === 'coin') { ctx.beginPath(); ctx.arc(o.x, o.y, 8, 0, 6.283); ctx.fillStyle = '#ffd400'; ctx.fill(); }
+    else if (o.t === 'chip') { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(Math.PI / 4); ctx.fillStyle = '#39c6ff'; ctx.fillRect(-9, -9, 18, 18); ctx.restore(); text('●', o.x, o.y + 1, 10, '#04223a'); }
+    else if (o.t === 'power') { ctx.beginPath(); ctx.arc(o.x, o.y, 15, 0, 6.283); ctx.fillStyle = POWERS[o.k].col; ctx.fill(); text(POWERS[o.k].label, o.x, o.y + 1, 13, '#111'); }
+  }
+  // player
+  if (p && !(invuln > 0 && Math.floor(invuln * 12) % 2)) {
+    if (power.shield) { ctx.beginPath(); ctx.arc(PX + 14, p.y + 22, 32, 0, 6.283); ctx.fillStyle = 'rgba(93,255,138,.2)'; ctx.fill(); }
+    rr(PX, p.y, PW, PH, 8); ctx.fillStyle = '#7ef0ff'; ctx.fill();
+    ctx.fillStyle = '#102030'; ctx.fillRect(PX + 17, p.y + 10, 4, 7); ctx.fillRect(PX + 23, p.y + 10, 4, 7);
+    const leg = p.onGround ? Math.sin(dist / 12) * 5 : 0; ctx.fillStyle = '#4fb6c8'; ctx.fillRect(PX + 5 + leg, p.y + PH - 4, 7, 6); ctx.fillRect(PX + 16 - leg, p.y + PH - 4, 7, 6);
+  }
+  for (const q of particles || []) { ctx.globalAlpha = Math.max(0, q.t / .7); ctx.fillStyle = q.col; ctx.fillRect(q.x - 2, q.y - 2, 4, 4); } ctx.globalAlpha = 1;
+}
+function hud() {
+  text(metres() + ' m', 20, 28, 26, '#fff', 'left');
+  text('◎ ' + runCoins + (power.double > 0 ? ' (2x)' : ''), 20, 58, 18, '#ffd400', 'left');
+  text('♥'.repeat(Math.max(0, hearts)) + (power.shield ? ' +S' : ''), W - 20, 28, 22, '#ff5a6e', 'right');
+  for (let i = 0; i < MAX_CHARGES; i++) { ctx.beginPath(); ctx.ellipse(W - 30 - i * 26, 62, 10, 7, 0, 0, 6.283); ctx.fillStyle = i < charges ? '#000' : 'rgba(0,0,0,.2)'; ctx.fill(); ctx.strokeStyle = '#39c6ff'; ctx.lineWidth = 1.5; ctx.stroke(); }
+  text('HOLES', W - 30 - MAX_CHARGES * 26, 62, 12, '#39c6ff', 'right');
+  let px = 230; for (const k of ['magnet', 'slow', 'double', 'drill']) if (power[k] > 0) { text(POWERS[k].label + ' ' + power[k].toFixed(0), px, 28, 16, POWERS[k].col, 'left'); px += 70; }
+  if (zoneBanner > 0) text('ZONE ' + zone + ' — ' + ZONES[zone], W / 2, 110, 24, 'rgba(255,255,255,' + Math.min(1, zoneBanner) + ')');
+  if (msgT > 0) text(msg, W / 2, 150, 20, '#fff');
+  if (daily) text('DAILY ' + today(), W / 2, 28, 14, '#9ab');
+  if (firstRun && metres() < 120) { text('TAP LEFT / SPACE = JUMP', W * 0.25, H - 40, 16, 'rgba(255,255,255,.7)'); text('TAP RIGHT / → = PUNCH A HOLE', W * 0.75, H - 40, 16, 'rgba(255,255,255,.7)'); }
+}
+function panel(title, lines) { ctx.fillStyle = 'rgba(0,0,0,.78)'; ctx.fillRect(0, 0, W, H); text(title, W / 2, 70, 34, '#fff'); lines.forEach((l, i) => text(l, W / 2, 115 + i * 26, 17, '#ccd')); }
+const RULES = ['You run automatically. Speed rises every metre.', 'JUMP: Space / W / ↑  or tap the LEFT half.', 'HOLE: → / D / Enter  or tap the RIGHT half — punches a hole in the next wall.',
+  'Holes close after ~1 second. Inside when it closes = CRUSHED. Don\'t jump inside a hole!', 'Blue chips refill holes. Yellow = barrier (jump). Red drones = stay low.',
+  'Power-ups: M magnet · S shield · ⌛ slow-mo · 2x coins · D auto-drill', '3 hearts per run. Coins buy upgrades in the SHOP.', 'DAILY RUN: same course for everyone today — compare with friends.'];
+function draw() {
+  buttons = [];
+  ctx.save(); if (shake > 0) ctx.translate((Math.random() - .5) * shake, (Math.random() - .5) * shake); drawScene(); ctx.restore();
+  if (state === 'play') hud();
+  else if (state === 'menu') {
+    panel('HOLE RUNNER', ['Punch holes through walls. Don\'t be inside when they close.', '', 'Best: ' + save.best + ' m     Coins: ' + save.coins]);
+    btn(W / 2 - 230, 215, 220, 58, 'RUN', () => startRun(false), '#1aa260');
+    btn(W / 2 + 10, 215, 220, 58, 'DAILY RUN', () => startRun(true), '#7a3cff');
+    btn(W / 2 - 230, 285, 220, 50, 'SHOP', () => state = 'shop', '#b8860b');
+    btn(W / 2 + 10, 285, 220, 50, 'HOW TO PLAY', () => state = 'rules', '#444');
+    text('Platform: ' + Platform.name, W / 2, H - 20, 12, '#778');
+  } else if (state === 'rules') { panel('HOW TO PLAY', RULES); btn(W / 2 - 80, 430, 160, 48, 'BACK', () => state = 'menu', '#444'); }
+  else if (state === 'pause') { panel('PAUSED', ['Esc to resume']); btn(W / 2 - 100, 200, 200, 54, 'RESUME', () => { state = 'play'; Platform.gameplayStart(); }); btn(W / 2 - 100, 266, 200, 50, 'QUIT RUN', () => { finishRun(); state = 'menu'; }, '#444'); }
+  else if (state === 'shop') {
+    panel('SHOP', ['Coins: ' + save.coins]);
+    UPG.forEach((u, i) => {
+      const l = save[u.key], y = 160 + i * 80; text(u.name + '  (now ' + u.desc(l) + ')', 140, y + 25, 18, '#fff', 'left');
+      text('■'.repeat(l) + '□'.repeat(u.max - l), 140, y + 50, 14, '#ffd400', 'left');
+      if (l < u.max) btn(W - 300, y + 8, 170, 48, cost(l) + ' coins', () => { if (save.coins >= cost(l)) { save.coins -= cost(l); save[u.key]++; Platform.save('hr_save', save); } }, save.coins >= cost(l) ? '#1aa260' : '#555');
+      else text('MAX', W - 215, y + 32, 18, '#7f7');
+    });
+    btn(W / 2 - 80, 420, 160, 48, 'BACK', () => state = 'menu', '#444');
+  } else if (state === 'over') {
+    panel('RUN OVER', [metres() + ' m   ·   ' + runCoins + ' coins' + (doubled ? ' (doubled)' : ''), 'Best: ' + save.best + ' m' + (metres() >= save.best && metres() > 0 ? '  — NEW BEST!' : '')]);
+    if (!revived) btn(W / 2 - 230, 190, 220, 56, 'WATCH AD: REVIVE', () => Platform.showRewarded(() => { revived = true; hearts = 1; invuln = 2.5; obs = obs.filter(o => o.x > PX + 300); p.y = GROUND - PH; p.vy = 0; state = 'play'; Platform.gameplayStart(); }), '#b8860b');
+    if (!doubled && runCoins > 0) btn(W / 2 + 10, 190, 220, 56, 'WATCH AD: 2x COINS', () => Platform.showRewarded(() => { save.coins += runCoins; runCoins *= 2; doubled = true; Platform.save('hr_save', save); }), '#b8860b');
+    btn(W / 2 - 230, 258, 220, 52, 'RUN AGAIN', () => startRun(daily), '#1aa260');
+    btn(W / 2 + 10, 258, 220, 52, 'SHOP', () => state = 'shop', '#444');
+    btn(W / 2 - 110, 322, 220, 48, 'COPY MY SCORE', () => {
+      const s = 'I ran ' + metres() + 'm in Hole Runner' + (daily ? ' (Daily ' + today() + ')' : '') + '. Beat me: ' + location.href;
+      try { navigator.clipboard.writeText(s).then(() => say('Copied!')); } catch (e) {} msg = 'Copied!'; msgT = 1;
+    }, '#7a3cff');
+    btn(W / 2 - 110, 380, 220, 44, 'MENU', () => state = 'menu', '#444');
+  }
+}
+function onHidden() { if (state === 'play') { state = 'pause'; Platform.gameplayStop(); } }
+let last = performance.now();
+function loop(t) { const dt = Math.min(1 / 30, (t - last) / 1000); last = t; update(dt); draw(); requestAnimationFrame(loop); }
+requestAnimationFrame(loop);
+
+document.addEventListener('visibilitychange', () => { if (document.hidden && typeof onHidden === 'function') onHidden(); });
+</script></body></html>
