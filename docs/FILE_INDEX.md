@@ -17,7 +17,7 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `reference/hole-runner-sample/index.html` | Owner's earlier 2D canvas prototype "Hole Runner". Single file: platform layer, seeded runs, hole mechanic, shop. Kept as reference, not shipped. |
 | `tools/chain_check.py` | Python calculator for all speed-linked numbers. Edit constants at the top, run `python3 tools/chain_check.py`, read the safety checks. Models the real shrink crush, prints each wall's survive window and tier, and when a jump hole can be passed. Will mirror the Godot config. |
 | `.gitignore` | Keeps Godot's generated `.godot/` cache, `.import` files, exports and Python caches out of git. |
-| `game/project.godot` | Godot 4.3 project settings: 1280×720 landscape, Compatibility renderer, 120 physics ticks, agile input flushing, mouse-as-touch for desktop testing, no Godot splash. |
+| `game/project.godot` | Godot 4.7 project settings: 1280×720 landscape, Compatibility renderer, 120 physics ticks, agile input flushing, mouse-as-touch for desktop testing, no Godot splash. |
 | `game/scenes/main.tscn` | The only scene: one Node2D running `main.gd`. |
 | `game/scripts/tuning.gd` | Every number the game plays by: speed curve, jump, hole, walls, breathers, stage table. Mirrors `tools/chain_check.py`; change numbers here. |
 | `game/scripts/main.gd` | The whole prototype: input (two control modes, per-finger jump), runner physics, hole / jump hole / crush, collisions, stages, tutorial rewind, pause and layout editor, drawing and HUD. |

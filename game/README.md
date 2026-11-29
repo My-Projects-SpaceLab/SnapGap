@@ -1,6 +1,6 @@
 # SnapGap — Godot project (prototype, week 1)
 
-Open this `game/` folder in **Godot 4.3 or newer** (Project Manager → Import → pick `game/project.godot`) and press **F5**.
+Open this `game/` folder in **Godot 4.7 or newer** (owner uses 4.7.2) (Project Manager → Import → pick `game/project.godot`) and press **F5**.
 
 ## Controls
 | Action | Touch, Mode A (split, default) | Touch, Mode B (buttons) | Keyboard / mouse |

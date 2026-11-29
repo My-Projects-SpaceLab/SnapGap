@@ -92,3 +92,6 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 ## D23 — Prototype draws everything in code (2026-11-29)
 - **Decision:** one scene, one script (`game/scripts/main.gd`) draws grey boxes and HUD with `_draw()`. No art, no extra scenes yet.
 - **Why:** fastest to test the feel; nothing to break when art comes in (week 4).
+
+## D24 — Target Godot 4.7 (2026-11-29, owner's laptop has 4.7.2)
+- **Decision:** the project is marked for Godot 4.7 so it opens without the upgrade warning. Code uses only features from 4.3 and later.
