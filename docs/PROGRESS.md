@@ -17,6 +17,12 @@ Update at the end of every work session. Newest session on top.
 
 **Waiting for owner:** which rule (A / B / C or other), and what a throw during a small hop near a ground wall should do.
 
+**Jump chain check (owner asked: time, speed AND distance; compare with references)** — `tools/jump_table.py`, `docs/analysis/jump_chain.md`
+- References: Subway high jump = 2.0x normal height; Subway coin arcs scale with speed (fixed-TIME jump); Cat Runner jump = height + length (fixed-DISTANCE jump).
+- Ours (time model): tap 0.70 m / 358 ms, hold 2.20 m / 1,033 ms → hold is 3.1x the tap (reference 2.0x). Earlier docs said the tap was ~0.8–1.0 m; the tick simulation shows 0.70 m. Corrected here.
+- Time model: the held jump grows from 7.7 m (7.5 m/s) to 13.4 m (13 m/s), so the best take-off spot before an air wall moves from 4.0 m to 7.1 m. The player cannot learn one spot.
+- Distance model: jump is always 7.7 m long; best take-off spot stays 4.0–4.5 m before the wall at every speed; the jump gets quicker in time as speed rises (that is the difficulty chain).
+
 ## Session 8 — 2026-11-29
 
 **Owner test feedback:** still failing every air hole; glass break shows a tiny hitch; long coin chains look bad; perfection should be the skill, not big holes; asked for skill-tier "agents"; asked for combos / ego boost / addiction.
