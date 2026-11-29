@@ -52,3 +52,22 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 
 ## D12 — Upgrades are secondary (2026-11-29, owner)
 - **Decision:** first fix the rules so a player of each skill tier reaches a known distance. Only after that, decide if upgrades should change any timing.
+
+## D13 — First-run tutorial with rewind (2026-11-29, owner)
+- **Decision:** only on first load/install: 3 hole walls, then 3 hurdles, each failure rewinds ~8 s and replays; then "YOU'RE READY!" and the real run. Later runs start on a random seed. Details: `docs/TUTORIAL.md`.
+- **Replaces:** the GDD tutorial (150 m at 70% with rings, no retry loop).
+
+## D14 — Jump holes: the hole appears at the runner's height (2026-11-29, owner)
+- **Decision:** throwing while airborne puts the hole at the runner's predicted height at the wall (assuming the current hold/release stays). The whole hitbox path through the wall must fit in the 1.4 m hole, or the runner hits the top/bottom edge.
+- **Math:** brick jump holes are fair at all speeds; wood ones only at high speed (`docs/PACING.md`).
+- **Other option:** hole at the height at the moment of tapping. Simpler, but the runner has already moved by the time it reaches the wall, so it feels unfair. Awaiting owner confirmation.
+
+## D15 — Breathers are speed dips, not easy content (2026-11-29, owner)
+- **Decision:** speed −5% for ~10 s, then back up. The content mix does not get easier. Hard stretches may start from ~2k.
+- **Replaces:** GDD "Breather chunks" (glass + coins only).
+
+## D16 — Different death per material (2026-11-29, owner)
+- **Decision:** each wall material has its own death: e.g. brick/red = crushed (squash), wood = stuck (jammed in), steel = bonk. Final list decided with art and sound.
+
+## D17 — Path-end sections from ~8k (2026-11-29, owner)
+- **Decision:** ground disappears for 10–20 s; only floating bricks, up/down and jump holes; then ground returns. See `docs/PACING.md` phase D.

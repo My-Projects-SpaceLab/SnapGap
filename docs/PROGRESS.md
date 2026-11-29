@@ -2,6 +2,28 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 3 — 2026-11-29
+
+**Owner answers recorded:** D13 tutorial with rewind, D14 jump holes, D15 breathers as speed dips, D16 death per material, D17 path-end sections. Hard parts can start from ~2k.
+
+**Done**
+- `docs/TUTORIAL.md` (new): first-run flow, rewind rules.
+- `docs/PACING.md` rewritten as v1: phases A–D, risk layer (coin bricks, up/down, jump holes), engagement notes.
+- `tools/chain_check.py`: jump-hole math (when the runner fits through an air hole).
+
+**Analysed**
+- Jump holes get easier with speed (crossing is shorter). Brick jump holes fair from 6 m/s (272 ms window on a high jump). Wood jump hole on a hop at 6 m/s is only 10 ms, so it's unfair. Wood jump holes are only allowed in phase C.
+- Hole time in metres makes speed dips automatically safe: every window widens during a dip.
+
+**Open doubts**
+1. Jump-hole height: predicted height at the wall (recommended) or height at the moment of tapping?
+2. Tutorial fail: keep walls already passed (recommended) or restart all 3?
+3. Path-end sections: is falling off a death, or do you land on a lower path?
+
+**Next**
+- Make the checker stage-aware for phases A–D and tune numbers to the tiers.
+- Godot week 1: runner, jump (D07), ground + jump holes, crush/stuck, both control modes, tutorial loop.
+
 ## Session 2 — 2026-11-29
 
 **Owner answers recorded:** D07 jump hold/release, D08 movable buttons + middle dead zone, D09 real shrink crush, D10 slow 10k pacing, D11 scoring windows (left to us), D12 upgrades secondary.

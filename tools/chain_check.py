@@ -137,3 +137,58 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------- jump holes (D14) ----------------
+# A hole thrown while airborne is placed at the runner's PREDICTED height at the wall,
+# assuming the current input (holding / released) stays the same. While crossing the wall
+# the runner keeps moving up/down; the whole hitbox path must fit inside the hole height.
+
+def jump_y(t, hold=True, dt=1/1200):
+    """Feet height after t seconds of a jump. hold=True: held the whole rise."""
+    y, vy, tt = 0.0, JUMP_V, 0.0
+    while tt < t:
+        g = (G_HOLD if hold else G_RELEASE) if vy > 0 else G_FALL
+        vy = max(vy - g * dt, -MAX_FALL)
+        y += vy * dt
+        tt += dt
+        if y < 0:
+            return None  # landed
+    return y
+
+
+def jump_hole_window(v, thick, hold=True, step=0.002):
+    """Contact times (ms after takeoff) where the runner fits through an air hole."""
+    cross = (thick + HITBOX_W) / v
+    ok, t = [], 0.0
+    while True:
+        ys = [jump_y(t + cross * k / 10, hold) for k in range(11)]
+        if ys[0] is None:
+            break
+        if all(y is not None for y in ys):
+            span = max(ys) - min(ys) + HITBOX_H
+            if span <= HOLE_H:
+                ok.append(t)
+        t += step
+    if not ok:
+        return None
+    return ok[0] * 1000, ok[-1] * 1000, cross * 1000
+
+
+def jump_hole_report():
+    print("\n== Jump holes: when can the runner pass an air hole? (ms after takeoff) ==")
+    for v in (6.0, 9.0, 12.0):
+        for name in ("brick", "wood"):
+            thick = WALLS[name][0]
+            for hold in (True, False):
+                r = jump_hole_window(v, thick, hold)
+                kind = "high" if hold else "hop "
+                if r:
+                    print(f"  {v:4.1f} m/s {name:5} {kind}: contact {r[0]:4.0f}-{r[1]:4.0f} ms "
+                          f"(window {r[1]-r[0]:4.0f} ms, crossing {r[2]:3.0f} ms)")
+                else:
+                    print(f"  {v:4.1f} m/s {name:5} {kind}: impossible")
+
+
+if __name__ == "__main__":
+    jump_hole_report()
