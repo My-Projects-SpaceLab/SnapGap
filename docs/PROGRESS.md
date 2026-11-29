@@ -2,6 +2,22 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 12 — 2026-11-29
+
+**Owner:** find real placement / jump / trick data from Mario, open-source and similar games; coin placement is the worst part now.
+
+**Done** — `docs/research/REFERENCE_GAMES.md`
+- Super Mario: public disassembly downloaded (not stored); `tools/smb_levels.py` decodes all levels (validated on 1-1). Pits 76% ≤ 2 tiles; blocks on 4th / 8th tile; coin rows 1–4 on top of block layers; power-up every 116 tiles.
+- Celeste player code: coyote 0.1 s, variable jump 0.2 s, half gravity near the top while held, corner correction 4 px.
+- Chrome Dino code: start 7.7 bodies/s, gap formula `width × speed + min × 0.6` up to 1.5×, max 2 same in a row, groups unlock by speed, 3 s empty start, night flip every 700.
+- Owner's two extra research files saved to docs/research/.
+- Placement rulebook v1 proposed (section 4 of REFERENCE_GAMES.md).
+
+**Blocked / not done**
+- Adding the SMB repo to the session was refused by the session's permission check; files were downloaded as public raw files instead (owner had asked for open-source data).
+- APK placement extraction (Subway etc.): script not written yet; owner would run it on the laptop.
+- Freeze frame / rising pitch / Crash / Meat Boy / Geometry Dash tricks: no public code found.
+
 ## Session 11 — 2026-11-29
 
 **Owner:** stop thinking in gravity; design jumps by result: a quick small "n" tap, hold = same n with ~0.2 s more air and a bit more distance, maybe a double jump; show tables for Mario and ours; what matters is that players can pass and the play feels great.

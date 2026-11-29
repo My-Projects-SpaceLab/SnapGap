@@ -31,3 +31,7 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `docs/analysis/mario_jump.md` | Mario's jump vs SnapGap's jump vs a "Mario-shape" SnapGap jump, side by side, with the air-hole effect. |
 | `tools/jump_design.py` | Jump design by result: set each jump's air time and height (tap, hold, double), get distance at each speed, time left between pieces 20/22/25 m apart, hurdle clearance, widest gap and air-hole take-off spots. Mario's measured jumps for comparison. |
 | `docs/analysis/jump_design.md` | Saved output of `jump_design.py`. |
+| `docs/research/REFERENCE_GAMES.md` | Real numbers from public code: Mario (disassembly + every level decoded), Celeste (player code), Chrome Dino (game code). Jumps side by side, the hidden-tricks list checked against code, placement data, and SnapGap placement rulebook v1. |
+| `docs/research/HOW_DEVS_SEE_IT.md` | Owner's notes: how a Unity IL2CPP game is studied in layers (names, structure, data, machine code), with Cat Runner speed formula and Temple Run 2 / Subway constants. |
+| `docs/research/RUNNER_GAMES_FINDINGS.md` | Owner's earlier detailed findings for Subway Surfers, Temple Run 2 and Cat Runner (passes 1–4). |
+| `tools/smb_levels.py` | Decodes Super Mario Bros. level object data (from the public disassembly's `objects.asm`, not stored here) and prints pit widths, block heights, coin rows, pipe heights and spacing. Validated on World 1-1. |
