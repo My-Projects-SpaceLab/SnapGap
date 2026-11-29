@@ -616,22 +616,23 @@ func runner_physics(dt: float) -> void:
 
 
 # ---------------- the magic hole ----------------
-func find_target():
+func find_target() -> Dictionary:
+	## Next wall ahead within throw range, or {} if none.
 	var front := px + Tuning.HITBOX_W
-	for o in objs:
+	for o: Dictionary in objs:
 		if o["t"] != "wall" or o["broken"] or o["hole"] != null or o["passed"]:
 			continue
 		if o["x"] + o["w"] <= px:
 			continue
 		if o["x"] - front <= Tuning.THROW_RANGE:
 			return o
-		return null
-	return null
+		return {}
+	return {}
 
 
 func do_throw() -> void:
-	var o = find_target()
-	if o == null:
+	var o: Dictionary = find_target()
+	if o.is_empty():
 		say("fizz", Color(0.7, 0.7, 0.8))
 		return
 	var st: Dictionary = Tuning.stage_at(px)
@@ -885,7 +886,7 @@ func _draw() -> void:
 		draw_ground(v, cur, right)
 
 	# pieces
-	var target = find_target() if state == "play" else null
+	var target: Dictionary = find_target() if state == "play" else {}
 	for o in objs:
 		if o["t"] == "wall":
 			draw_wall(v, o, is_same(o, target))

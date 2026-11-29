@@ -14,6 +14,7 @@ Update at the end of every work session. Newest session on top.
 - The project has not been run: Godot runs only on the owner's laptop (D05). The code was reviewed by hand for Godot 4.3 syntax. First run may show small errors; send them and they get fixed.
 
 **Errors and how they were handled**
+- First run on Godot 4.7.2: parser error at `main.gd:639` "Cannot use subscript operator on a base of type null" (6 errors). Cause: `find_target()` had no return type and returned `null`, so 4.7 typed every use as null. Fix: it now returns a `Dictionary` (`{}` when no wall is in range) and callers check `is_empty()`.
 - Tried to download Godot into the cloud session to self-test; blocked, and the owner already has Godot. Dropped the download; owner tests instead.
 
 **Not done yet**
