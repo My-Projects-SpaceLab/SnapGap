@@ -64,10 +64,30 @@ const HURDLE_W := 0.3
 const FALL_DEATH_Y := -1.5
 const COIN_R := 0.25
 const BULLSEYE_M := 0.12          # air hole: pass within 12 cm of its centre = BULLSEYE
+# D39: the air hole's extra room depends on how well you timed the throw.
+# Perfection is the skill, not a big hole.
+const AIR_GRADE_ROOM := {"perfect": 1.0, "good": 0.7, "early": 0.45, "late": 0.45}
+
+# ---- FEVER (D41): a streak of Perfects -> 6 s of double points and a small, eased speed boost ----
+const FEVER_STREAK := 5
+const FEVER_TIME := 6.0
+const FEVER_SPEED := 1.06
+const FEVER_POINTS := 2
+
+# ---- autopilot skill tiers (D40): timing error (s, 1 sigma) and average lateness (s) ----
+# aim = how long before contact they TRY to throw (beginners play safe, pros go for Perfect)
+const SKILLS := [
+	{"name": "BEGINNER", "sigma": 0.070, "late": 0.040, "aim": 0.40},
+	{"name": "AVERAGE", "sigma": 0.050, "late": 0.025, "aim": 0.32},
+	{"name": "GOOD", "sigma": 0.035, "late": 0.015, "aim": 0.26},
+	{"name": "PRO", "sigma": 0.022, "late": 0.008, "aim": 0.21},
+	{"name": "ACE", "sigma": 0.012, "late": 0.003, "aim": 0.19},
+	{"name": "MACHINE", "sigma": 0.0, "late": 0.0, "aim": 0.20},
+]
 
 # ---- feel ----
-const FREEZE_THROW := 0.05
-const FREEZE_PERFECT := 0.08
+const FREEZE_THROW := 0.0         # D38: freeze frames removed (owner saw a hitch on glass)
+const FREEZE_PERFECT := 0.0
 const NEAR_MISS_S := 0.12
 const NEAR_MISS_SCALE := 0.3
 const NEAR_MISS_TIME := 0.5

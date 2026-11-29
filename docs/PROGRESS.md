@@ -2,6 +2,20 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 8 — 2026-11-29
+
+**Owner test feedback:** still failing every air hole; glass break shows a tiny hitch; long coin chains look bad; perfection should be the skill, not big holes; asked for skill-tier "agents"; asked for combos / ego boost / addiction.
+
+**Done**
+- D38 no freeze frames, short coin groups; D39 air-hole size by throw grade; D40 skill tiers (bot + in-game autopilot + batch test); D41 FEVER, BEST flag, "so close" death screen, death reason line.
+
+**Analysed (bot, `python3 tools/sim.py --skills`)**
+- Typical run length: BEGINNER ~690 m, AVERAGE ~1,020 m, GOOD ~1,610 m, PRO ~2,520 m, ACE > 4,000 m.
+- First model had every tier aiming for Perfect → beginners died at 79 m. Real beginners throw early/safe; adding an `aim` per tier fixed the model.
+
+**Open: why the owner fails every air hole while the bot passes**
+- Bot = exact copy of the rules, so either the game differs from the bot (bug) or input/timing differs. The in-game autopilot (B) and the death-reason line will show which. Owner to run: B on stage 4, then M.
+
 ## Session 7 — 2026-11-29
 
 **Owner test feedback:** coins in wrong places (even a held jump misses them), not one air hole passed, asked where speed comes from, "failing math and physics".

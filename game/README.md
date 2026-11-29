@@ -37,4 +37,6 @@ Mode B: pause menu → MOVE / RESIZE BUTTONS → drag a button to move it, drag 
 6. Tutorial: clear without reading text? Rewind OK?
 7. Any error in Godot's Output / Debugger panel: copy the red line and send it to me.
 
+Autopilot (keyboard): **B** on/off, **N** change skill (Beginner → Average → Good → Pro → Ace → Machine), **M** batch test: every skill plays 8 runs at 4× speed and the table appears on the start screen and in Godot's Output panel.
+
 Testing shortcut (keyboard): on the start or death screen press **1–7** to begin at stage 1–7 (1 = Warm-up, 2 = Leaps at 150 m, 3 = Rhythm at 350, 4 = Air holes at 600, 5 = Bridges at 900, 6 = Faster at 1,300, 7 = Expert at 2,000). Score from these runs still counts toward BEST, so ignore BEST while testing.

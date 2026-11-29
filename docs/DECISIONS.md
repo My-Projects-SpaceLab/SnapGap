@@ -161,3 +161,22 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 
 ## D37 — Mouse: right click throws (2026-11-29)
 - **Why:** with a mouse you cannot hold the left button (jump) and click the right half (throw) at once, so air holes were impossible on PC with a mouse. Keyboard (Space hold + D) and two-finger touch already worked.
+
+## D38 — No freeze frames; short coin groups (2026-11-29, owner)
+- **Freeze frames removed** (FREEZE_* = 0): the owner saw a hitch when glass broke. Nothing stops the game for a frame any more.
+- **Coins:** small groups on the exact jump path: 3 at the top of a hurdle jump, 5 over a gap, 5 through an air hole (they show the height to be at), 3 on the ground after a wall. No more long chains over every jump.
+
+## D39 — Air-hole size depends on throw timing (2026-11-29, owner: "perfection, not big holes")
+- **Decision:** extra room = stage room × grade factor (Perfect 1.0, Good 0.7, Early/late 0.45). Perfection is the skill.
+
+## D40 — Skill-tier players: in the bot and in the game (2026-11-29, owner)
+- **Tiers** (`tuning.gd` SKILLS): BEGINNER (±70 ms, 40 ms late, aims 0.40 s before a wall), AVERAGE (±50, 25, 0.32), GOOD (±35, 15, 0.26), PRO (±22, 8, 0.21), ACE (±12, 3, 0.19), MACHINE (0).
+- **Bot** (`python3 tools/sim.py --skills`): pass rate per piece per stage + typical run length.
+- **In game:** B = autopilot on/off, N = change skill, M = batch test (every skill plays 8 runs at 4× speed, capped at 3,000 m; table on the start screen and in Godot's Output). The autopilot uses the same input path as a player, so if it passes air holes and you don't, the problem is timing/controls, not the game.
+- **Result (bot):** typical run length BEGINNER ~690 m, AVERAGE ~1,020 m, GOOD ~1,610 m, PRO ~2,520 m, ACE > 4,000 m. Matches GDD part 6 targets (new player 400 m, after a day 800 m+, skilled 1,600 m+). Air holes are the skill gate: BEGINNER passes 61%, GOOD 96%.
+
+## D41 — Reasons to play again (2026-11-29, owner: "dopamine, ego boost, risk")
+- **FEVER:** 5 Perfects in a row → 6 s of ×2 points and ×2 coins, +6% speed (eased), golden runner. Risk and reward at once.
+- **BEST flag:** a flag stands on the track at your best distance; passing it shows NEW BEST!
+- **Death screen:** "% of your best distance", "SO CLOSE!" from 85%, and why you died (hole band vs your body, throw grade).
+- Not added: ghost runner (GDD "never" list).

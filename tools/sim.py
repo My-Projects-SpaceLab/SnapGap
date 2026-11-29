@@ -31,7 +31,34 @@ def load_consts(path):
     return c
 
 
+def load_literal(path, name):
+    """GDScript dict/array literals are valid Python once true/false are mapped."""
+    txt = open(path, encoding="utf-8").read()
+    i = txt.index(f"const {name} :=") + len(f"const {name} :=")
+    depth, j, started = 0, i, False
+    while True:
+        ch = txt[j]
+        if ch in "[{":
+            depth += 1
+            started = True
+        elif ch in "]}":
+            depth -= 1
+        j += 1
+        if started and depth == 0:
+            break
+    lit = re.sub(r"#[^\n]*", "", txt[i:j]).replace("true", "True").replace("false", "False")
+    return eval(lit)
+
+
 C = load_consts(TUNING)
+STAGES = load_literal(TUNING, "STAGES")
+PATTERNS = load_literal(TUNING, "PATTERNS")
+SKILLS = load_literal(TUNING, "SKILLS")
+AIR_GRADE_ROOM = load_literal(TUNING, "AIR_GRADE_ROOM")
+
+
+def speed_at(m):
+    return C["SPEED_START"] + C["SPEED_GAIN"] * (1 - math.exp(-max(m, 0) / C["SPEED_SCALE"]))
 DT = C["DT"]
 HB_W, HB_H = C["HITBOX_W"], C["HITBOX_H"]
 BRICK_T = 0.5  # WALLS["brick"]["thick"]
@@ -62,6 +89,16 @@ def jump_len(v):
 
 
 # ---------------- piece geometry (main.gd place_piece) ----------------
+def coin_group(take, v, k_center, n):
+    """main.gd coin_group: n coins 0.8 m apart on the held path, centred on tick k_center"""
+    step = max(int(round(0.8 / (v * DT))), 1)
+    out = []
+    for i in range(n):
+        k = min(max(k_center + (i - n // 2) * step, 0), len(PATH) - 1)
+        out.append([take + v * DT * (k + 1) + HB_W * 0.5, PATH[k] + HB_H * 0.5, False])
+    return out
+
+
 def coin_path(take, v):
     coins, last = [], -1e9
     for k, y in enumerate(PATH):
@@ -84,13 +121,13 @@ def build(kind, x, v, open_m=9.6, margin=0.8):
         hc = x + C["HURDLE_W"] * 0.5 - HB_W * 0.5
         take = hc - v * DT * (PEAK + 1)
         hurdles.append(dict(x=x, w=C["HURDLE_W"]))
-        coins = coin_path(take, v)
+        coins = coin_group(take, v, PEAK, 3)
         end = x + C["HURDLE_W"]
     elif kind == "pit":
         pw = min(2.0, C["LAND_FRAC"] * jump_len(v))
         pits.append(dict(x=x, w=pw))
         take = x - HB_W
-        coins = coin_path(take, v)
+        coins = coin_group(take, v, PEAK, 5)
         end = x + pw
     elif kind in ("hurdle_wall", "bridge"):
         take = x
@@ -103,7 +140,7 @@ def build(kind, x, v, open_m=9.6, margin=0.8):
             p1 = wx + BRICK_T + v * 0.15
             pits.append(dict(x=p0, w=p1 - p0))
         walls.append(dict(x=wx, w=BRICK_T, open_m=open_m, hole=None, air=True))
-        coins = coin_path(take, v)
+        coins = coin_group(take, v, kc, 5)
         end = wx + BRICK_T
     return walls, hurdles, pits, coins, take, end
 
@@ -122,7 +159,18 @@ def hole_band(h):
     return (c - half, c + half)
 
 
-def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m=9.6):
+def grade_of(ttc, perfect, good):
+    if ttc < C["HOLE_OPEN_S"]:
+        return "late"
+    if ttc <= perfect:
+        return "perfect"
+    if ttc <= good:
+        return "good"
+    return "early"
+
+
+def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m=9.6,
+         perfect=0.30, good=0.55, info=None):
     """Bot presses jump at jump_tick (held until landing if hold) and throw at throw_tick.
     Returns (passed, coins_taken, coins_total)."""
     start = 0.0
@@ -146,10 +194,13 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
                         tgt = w
                     break
             if tgt is not None:
+                g_ = grade_of(max(tgt["x"] - front, 0.0) / v, perfect, good)
+                if info is not None:
+                    info["grade"] = g_
                 h = dict(ran=0.0, open_m=tgt["open_m"], shrink_m=C["SNAP_SHRINK_S"] * v,
                          ready_m=C["HOLE_OPEN_S"] * v, air=False, core_b=0.0, core_t=C["HOLE_H"], margin=0.0)
                 if not on_ground and ry > C["AIR_HOLE_MIN_Y"]:
-                    h.update(air=True, core_b=ry, core_t=ry + HB_H, margin=margin)
+                    h.update(air=True, core_b=ry, core_t=ry + HB_H, margin=margin * AIR_GRADE_ROOM[g_])
                 tgt["hole"] = h
         # --- runner_physics ---
         if jbuf > 0:
@@ -249,7 +300,98 @@ def analyse(kind, v, margin, open_m):
     return msg, None
 
 
+def ideal_ticks(kind, v, aim):
+    walls, hurdles, pits, coins, take, end = build(kind, PIECE_X, v)
+    jt = tick_of_x(take, v) if take is not None else None
+    tt = None
+    if walls:
+        tt = tick_of_x(walls[0]["x"] - HB_W - aim * v, v)   # throw `aim` seconds before contact
+    return jt, tt
+
+
+def human_pass_rate(kind, v, st, skill, n, rnd):
+    jt, tt = ideal_ticks(kind, v, skill["aim"])
+    ok, perf, thrown = 0, 0, 0
+    for _ in range(n):
+        j = None if jt is None else jt + int(round((skill["late"] + rnd.gauss(0, skill["sigma"])) / DT))
+        t = None if tt is None else tt + int(round((skill["late"] + rnd.gauss(0, skill["sigma"])) / DT))
+        info = {}
+        passed, _, _ = play(kind, v, j, t, margin=st["air_margin"], open_m=st["brick_open_m"],
+                            perfect=st["perfect"], good=st["good"], info=info)
+        ok += passed
+        if "grade" in info:
+            thrown += 1
+            perf += info["grade"] == "perfect"
+    return ok / n, (perf / thrown if thrown else None)
+
+
+PIECE_OF = {"wall": "wall", "glass": None, "hurdle": "hurdle", "pit": "pit",
+            "hurdle_wall": "hurdle_wall", "bridge": "bridge"}
+
+
+def stage_mix(st):
+    """expected pieces per metre of each kind in a stage (from pattern weights)"""
+    v = speed_at(st["from"])
+    tot_w = sum(st["p"].values())
+    per_pattern, length = {}, 0.0
+    for name, w in st["p"].items():
+        f = w / tot_w
+        L = (st["rest_s"][0] + st["rest_s"][1]) / 2 * v
+        for kind, extra in PATTERNS[name]["pieces"]:
+            k = PIECE_OF[kind]
+            if k:
+                per_pattern[k] = per_pattern.get(k, 0) + f
+            jump = kind in ("hurdle", "pit", "hurdle_wall", "bridge")
+            need = (C["LAND_FRAC"] * jump_len(v) if jump else C["RECHARGE_M"]) + C["REACTION_S"] * v
+            L += 1.0 + need + extra * v + (0.7 * v if kind in ("hurdle_wall", "bridge") else 0)
+        length += f * L
+    return {k: c / length for k, c in per_pattern.items()}
+
+
+def skills_report(n=300):
+    import random
+    rnd = random.Random(7)
+    kinds = ["wall", "hurdle", "pit", "hurdle_wall", "bridge"]
+    ends = [s["from"] for s in STAGES[1:]] + [STAGES[-1]["from"] + 2000.0]
+    print("\n== Skill tiers: pass rate per piece (Perfect rate on throws) ==")
+    reach = {}
+    for skill in SKILLS:
+        print(f"-- {skill['name']} (timing error {skill['sigma']*1000:.0f} ms, late {skill['late']*1000:.0f} ms)")
+        alive, dist_m, done = 1.0, 0.0, False
+        for si, st in enumerate(STAGES):
+            v = speed_at((st["from"] + ends[si]) / 2)
+            rates, row = {}, []
+            for k in kinds:
+                if k in ("hurdle_wall", "bridge") and not any(
+                        k in [pc[0] for pc in PATTERNS[n_]["pieces"]] for n_ in st["p"]):
+                    continue
+                r, pr = human_pass_rate(k, v, st, skill, n, rnd)
+                rates[k] = r
+                row.append(f"{k} {r*100:3.0f}%" + (f" (P {pr*100:2.0f}%)" if pr is not None else ""))
+            print(f"   {st['name'][:22]:22} {v:4.1f} m/s  " + " | ".join(row))
+            mix = stage_mix(st)
+            span = ends[si] - st["from"]
+            # survival through this stage: product over pieces met
+            log_s = sum(mix.get(k, 0) * math.log(max(rates.get(k, 1.0), 1e-9)) for k in mix)
+            if not done:
+                # metres until survival halves inside this stage
+                if alive * math.exp(log_s * span) <= 0.5:
+                    need = math.log(0.5 / alive) / log_s if log_s < 0 else span
+                    dist_m = st["from"] + need
+                    done = True
+                else:
+                    alive *= math.exp(log_s * span)
+        reach[skill["name"]] = dist_m if done else None
+    print("\n== Typical run length (half of runs end before this) ==")
+    for name, d in reach.items():
+        print(f"   {name:9} " + (f"{d:6.0f} m" if d is not None else f"> {ends[-1]:.0f} m"))
+
+
 def main():
+    import sys
+    if "--skills" in sys.argv:
+        skills_report()
+        return
     print(f"held jump: peak {max(PATH):.2f} m at {(PEAK + 1) * DT * 1000:.0f} ms, air {AIR * 1000:.0f} ms")
     stages = [(7.5, 0.80, 11.0), (8.7, 0.80, 10.4), (9.2, 0.65, 9.6), (9.7, 0.55, 9.6), (10.5, 0.45, 9.6), (13.0, 0.45, 9.6)]
     for kind in ("wall", "hurdle", "pit", "hurdle_wall", "bridge"):
