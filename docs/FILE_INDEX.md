@@ -35,3 +35,4 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `docs/research/HOW_DEVS_SEE_IT.md` | Owner's notes: how a Unity IL2CPP game is studied in layers (names, structure, data, machine code), with Cat Runner speed formula and Temple Run 2 / Subway constants. |
 | `docs/research/RUNNER_GAMES_FINDINGS.md` | Owner's earlier detailed findings for Subway Surfers, Temple Run 2 and Cat Runner (passes 1–4). |
 | `tools/smb_levels.py` | Decodes Super Mario Bros. level object data (from the public disassembly's `objects.asm`, not stored here) and prints pit widths, block heights, coin rows, pipe heights and spacing. Validated on World 1-1. |
+| `docs/PROPOSALS.md` | Every improvement I recommend (jump, hole, placement rules, new pieces, pacing, feel, retention, tools), with how it works, how it looks, why, its source, and a suggested build order. Owner picks. |
