@@ -23,3 +23,5 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `game/scripts/main.gd` | The whole prototype: input (two control modes, per-finger jump), runner physics, hole / jump hole / crush, collisions, stages, tutorial rewind, pause and layout editor, drawing and HUD. |
 | `game/README.md` | How to open and run the project, controls, what is in this build, and what to test and report back. |
 | `tools/sim.py` | Playtest bot. Reads `tuning.gd`, replays the game's exact 120 Hz rules for each piece (wall, hurdle, gap, air hole, bridge), tries every take-off and throw tick, and prints the windows in ms and coins collected. Run before shipping any tuning change. |
+| `tools/air_matrix.py` | Air-hole physics matrix: for every flight phase at the wall (rising / top / falling) × throw timing (Early / Good / Perfect) × hole rule (A at click, B after the 0.12 s ripple, C fixed 0.12 s before contact) it shows pass / fail. Exact game physics. |
+| `docs/analysis/air_hole_physics.md` | Saved output of `air_matrix.py` at 9 m/s (room 0.8 m and 0.45 m), for deciding when the air hole should open and take its height. |

@@ -2,6 +2,21 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 9 — 2026-11-29
+
+**Owner screenshots:** (1) HEAD HIT, hole 0.28–2.74 m, body 1.92–2.78 m, Perfect throw: tapped at 1.08 m while still rising. (2) STUCK on a normal ground wall in Warm-up: a small hop (1.13 m) at the throw turned a floor hole into a floating hole; landing hit its bottom.
+
+**Proposed and rejected:** hole covering the predicted body path (reverted, never pushed). Owner: the hole appears when clicked; decide *when the black opens* from physics.
+
+**Analysed** (`tools/air_matrix.py`, `docs/analysis/air_hole_physics.md`)
+- Held jump: top 2.20 m at 617 ms; "top" phase (|vy| < 1 m/s) 450–692 ms after take-off; landing 1,025 ms.
+- Rule A (current, height at click): passes only if you reach the wall near the top AND throw Perfect: at 9 m/s Perfect 40/83, Good 12/73, Early 0/18. Two precise timings at once → feels impossible.
+- Rule B (height when the 0.12 s ripple finishes): Perfect 56/83, Good 23/73, Early 2/18.
+- Rule C (height taken 0.12 s before contact): Perfect 50/83, Good 36/73, Early 4/18. Grade changes the size, the jump decides the height.
+- Falling into a wall late in the jump (contact > 0.8 s) fails with every rule: falling too fast for the room.
+
+**Waiting for owner:** which rule (A / B / C or other), and what a throw during a small hop near a ground wall should do.
+
 ## Session 8 — 2026-11-29
 
 **Owner test feedback:** still failing every air hole; glass break shows a tiny hitch; long coin chains look bad; perfection should be the skill, not big holes; asked for skill-tier "agents"; asked for combos / ego boost / addiction.
