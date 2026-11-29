@@ -119,3 +119,30 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 ## D29 — Early variety: stages by seconds, not long distances (2026-11-29, owner)
 - **Problem:** 400 m of walls only (≈ 1 min) was boring.
 - **Decision:** walls + hurdles from 0 m (both were taught in the tutorial), glass + gaps at 150 m (~20 s), tighter at 350, jump holes at 600, shrinking room at 900 / 1,300, expert at 2,000. Each step lasts ~20–40 s. Breathers every 450 m.
+
+## D30 — Apex hang (2026-11-29, owner)
+- **Decision:** while holding jump, near the top (|vertical speed| < 1.0 m/s) gravity drops to 35%. You rise, float almost flat, then come down.
+- **Numbers (chain_check):** height 2.24 m, air 1.04 s, within 10 cm of the top for ~306 ms. Jump length 7.8 m at 7.5 m/s.
+- **Why:** owner: "jump gets elevation, a few ms flat in the air, then down". The flat moment is also what makes air holes fair.
+
+## D31 — Air holes made passable; shrinking room moved to v2 (2026-11-29, owner)
+- **Problem:** owner could not pass a single air hole. The hole sat at the tap height while the runner kept rising/falling, and nothing showed where to be.
+- **Decision:** extra room above head and below feet is set per stage: 0.80 m (introduced, 600 m) → 0.65 (900) → 0.55 (1,300) → 0.45 (2,000). The room no longer shrinks over time in v1; that trick is v2.
+- **Tap window for a Perfect-timed air hole (chain_check):** 362 ms (0.80 m room, 7.5 m/s) down to 224 ms (0.45 m) — easy → medium → hard.
+- **Helpers:** coins line at the height to be at; an on-screen coach ("HOLD JUMP" → "THROW NOW!" at the top) until 3 air holes are passed (saved); BULLSEYE +10 when you pass within 12 cm of the hole's centre.
+
+## D32 — Track built from authored patterns, not single random pieces (2026-11-29, owner)
+- **Problem:** pieces picked one by one gave the same 20–30 m rhythm and streaks like 7 walls in a row.
+- **Decision:** 15 short patterns (wall, double, triple, glass run, hop, double hop, hop→hole, hole→hop, leap, leap→hole, hole→leap, slalom, air hole, bridge, air double). Each stage has pattern weights.
+- **Variety rules:** never the same pattern twice in a row; never 3 wall-only patterns in a row; rest between patterns alternates short / long (tension → release).
+- **Spacing inside a pattern:** physics minimum (D28) + a small authored extra, so doubles and triples feel like rhythm, not random gaps.
+- **Inspired by:** Subway Surfers' sections + no-repeat picking, Temple Run's max back-to-back rule (`docs/research/ALL_FINDINGS.md`).
+
+## D33 — New piece: the bridge (2026-11-29)
+- **Decision:** a brick wall standing in the middle of a gap. You must jump the gap and hole the wall mid-air. From 900 m.
+
+## D34 — Game feel pass (2026-11-29, owner: "make something creative")
+- Coins on every piece, tracing the jump arc or the air-hole line (they teach where to be and reward risk). Saved total.
+- Sound for every action, generated in code (jump, land, throw, good, perfect rising one step per combo, snap, coin, bonk, shatter, fizz, close-call whoosh, bullseye).
+- Squash on landing, stretch on take-off, running legs, dust, purple ripple when a hole opens, glass shards, red burst + small screen shake on death, speed lines above 8 m/s, grade pop-ups at the wall instead of the middle of the screen.
+- No camera zoom (GDD "never" list).

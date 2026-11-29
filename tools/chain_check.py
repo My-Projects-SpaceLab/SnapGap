@@ -35,6 +35,7 @@ PHYSICS_HZ = 120
 JUMP_V = 8.5
 G_HOLD, G_RELEASE, G_FALL = 16.5, 36.0, 34.0
 MAX_FALL = 18.0
+APEX_VY, APEX_GRAV_MUL = 1.0, 0.35   # D30 apex hang while holding
 
 WALLS = {  # name: (thickness m, open distance m or None = never snaps)
     "brick": (0.5, 9.6),
@@ -149,6 +150,8 @@ def jump_y(t, hold=True, dt=1/1200):
     y, vy, tt = 0.0, JUMP_V, 0.0
     while tt < t:
         g = (G_HOLD if hold else G_RELEASE) if vy > 0 else G_FALL
+        if hold and abs(vy) < APEX_VY:
+            g *= APEX_GRAV_MUL
         vy = max(vy - g * dt, -MAX_FALL)
         y += vy * dt
         tt += dt
@@ -157,38 +160,31 @@ def jump_y(t, hold=True, dt=1/1200):
     return y
 
 
-def jump_hole_window(v, thick, hold=True, step=0.002):
-    """Contact times (ms after takeoff) where the runner fits through an air hole."""
-    cross = (thick + HITBOX_W) / v
-    ok, t = [], 0.0
-    while True:
-        ys = [jump_y(t + cross * k / 10, hold) for k in range(11)]
-        if ys[0] is None:
-            break
-        if all(y is not None for y in ys):
-            span = max(ys) - min(ys) + HITBOX_H
-            if span <= HOLE_H:
-                ok.append(t)
-        t += step
-    if not ok:
-        return None
-    return ok[0] * 1000, ok[-1] * 1000, cross * 1000
-
-
-def jump_hole_report():
-    print("\n== Jump holes: when can the runner pass an air hole? (ms after takeoff) ==")
-    for v in (7.5, 10.0, 13.0):
-        for name in ("brick", "wood"):
-            thick = WALLS[name][0]
-            for hold in (True, False):
-                r = jump_hole_window(v, thick, hold)
-                kind = "high" if hold else "hop "
-                if r:
-                    print(f"  {v:4.1f} m/s {name:5} {kind}: contact {r[0]:4.0f}-{r[1]:4.0f} ms "
-                          f"(window {r[1]-r[0]:4.0f} ms, crossing {r[2]:3.0f} ms)")
-                else:
-                    print(f"  {v:4.1f} m/s {name:5} {kind}: impossible")
+def air_hole_report():
+    """D18/D31 model: hole is made at the runner's height AT THE TAP, with `margin` extra room
+    above the head and below the feet. Contact comes `ttc` later. Pass if the whole hitbox path
+    through the wall stays inside the hole. Reports how long (ms) the tap may happen, for a
+    Perfect-ish throw (ttc 0.20 s), with a held jump at speed v."""
+    print("\n== Air holes: how long is the tap window? (held jump, throw ttc = 0.20 s) ==")
+    ttc = 0.20
+    for v in (7.5, 9.0, 11.0, 13.0):
+        cross = (WALLS["brick"][0] + HITBOX_W) / v
+        row = []
+        for margin in (0.8, 0.65, 0.55, 0.45):
+            ok, t = 0, 0.02
+            while True:
+                y_tap = jump_y(t, True)
+                if y_tap is None:
+                    break
+                ys = [jump_y(t + ttc + cross * k / 8, True) for k in range(9)]
+                if y_tap > 0.30 and all(y is not None for y in ys):
+                    lo, hi = max(y_tap - margin, 0.0), y_tap + HITBOX_H + margin
+                    if all(y >= lo and y + HITBOX_H <= hi for y in ys):
+                        ok += 1
+                t += 0.002
+            row.append(f"room {margin:.2f} m: {ok*2:4d} ms")
+        print(f"  {v:4.1f} m/s  " + " | ".join(row))
 
 
 if __name__ == "__main__":
-    jump_hole_report()
+    air_hole_report()

@@ -26,6 +26,10 @@ const G_FALL := 34.0              # D27: a bit more hang time than GDD 42
 const MAX_FALL := 18.0
 const MIN_RISE := 0.10            # a tap always gives at least this much rise (clears hurdles)
 const JUMP_CUT_V := 2.0           # on release, upward speed is cut to this
+# D30 apex hang: near the top of a HELD jump gravity drops, so you float almost flat for ~0.25 s.
+# That flat moment is the window for an air hole.
+const APEX_VY := 1.0              # |vertical speed| below this = "at the top"
+const APEX_GRAV_MUL := 0.35       # gravity x this while at the top and holding
 const COYOTE := 0.10
 const JUMP_BUFFER := 0.12
 
@@ -39,7 +43,8 @@ const HOLE_H := 1.4
 const HOLE_OPEN_S := 0.12         # hole takes this long to open = the "too late" line
 const SNAP_SHRINK_S := 0.25       # real crush (D09): top comes down over this time
 const AIR_HOLE_MIN_Y := 0.30      # above this feet height a throw makes a jump hole
-const JUMP_HOLE_MARGIN := 0.45    # extra room above head and below feet (D18)
+# D31: air-hole extra room (above head AND below feet) comes from the stage: big when introduced,
+# smaller later. The room SHRINKING over time is a v2 feature.
 
 # ---- pieces ----
 const WALL_H := 5.0
@@ -52,6 +57,8 @@ const WALLS := {
 const HURDLE_H := 0.5
 const HURDLE_W := 0.3
 const FALL_DEATH_Y := -1.5
+const COIN_R := 0.25
+const BULLSEYE_M := 0.12          # air hole: pass within 12 cm of its centre = BULLSEYE
 
 # ---- feel ----
 const FREEZE_THROW := 0.05
@@ -77,25 +84,60 @@ const BREATHER_DOWN_S := 1.0
 const BREATHER_HOLD_S := 10.0
 const BREATHER_UP_S := 3.0
 
+# ---- patterns (D32): short authored phrases, like bars of music ----
+# pieces: [kind, extra seconds after it]. The space after each piece is ALWAYS at least what
+# physics needs (recharge + reaction after a wall, landing + reaction after a jump), plus the extra.
+# wall_only = patterns with no jumping, used to stop long wall-only streaks.
+const PATTERNS := {
+	"wall": {"wall_only": true, "pieces": [["wall", 0.0]]},
+	"double": {"wall_only": true, "pieces": [["wall", 0.1], ["wall", 0.0]]},
+	"triple": {"wall_only": true, "pieces": [["wall", 0.3], ["wall", 0.1], ["wall", 0.0]]},
+	"glass_run": {"wall_only": true, "pieces": [["glass", 0.0], ["glass", 0.0], ["glass", 0.0]]},
+	"hop": {"wall_only": false, "pieces": [["hurdle", 0.0]]},
+	"double_hop": {"wall_only": false, "pieces": [["hurdle", 0.0], ["hurdle", 0.0]]},
+	"hop_hole": {"wall_only": false, "pieces": [["hurdle", 0.15], ["wall", 0.0]]},
+	"hole_hop": {"wall_only": false, "pieces": [["wall", 0.1], ["hurdle", 0.0]]},
+	"leap": {"wall_only": false, "pieces": [["pit", 0.0]]},
+	"leap_hole": {"wall_only": false, "pieces": [["pit", 0.15], ["wall", 0.0]]},
+	"hole_leap": {"wall_only": false, "pieces": [["wall", 0.1], ["pit", 0.0]]},
+	"slalom": {"wall_only": false, "pieces": [["wall", 0.0], ["hurdle", 0.0], ["wall", 0.0], ["hurdle", 0.0]]},
+	"air_hole": {"wall_only": false, "pieces": [["hurdle_wall", 0.0]]},
+	"bridge": {"wall_only": false, "pieces": [["bridge", 0.0]]},
+	"air_double": {"wall_only": false, "pieces": [["hurdle_wall", 0.2], ["bridge", 0.0]]},
+}
+
 # ---- stages: introduce -> hold -> tighten -> next (docs/PACING.md) ----
-# w = piece weights, gap_s = time between pieces at current speed,
+# p = pattern weights, rest_s = extra rest between patterns (alternates short / long),
 # perfect/good = upper edge of the window in seconds (lower edge is HOLE_OPEN_S),
-# jump_shrink_s = jump-hole margin shrinks to 0 over this time (0 = never).
+# air_margin = extra room above head and below feet for an air hole.
 const STAGES := [
-	{"from": 0.0, "name": "Walls + hurdles", "w": {"wall": 3.0, "hurdle": 2.0}, "gap_s": [1.8, 2.6],
-		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "jump_shrink_s": 0.0, "pit": [1.4, 2.0]},
-	{"from": 150.0, "name": "Glass + gaps", "w": {"wall": 3.0, "hurdle": 2.0, "glass": 1.0, "pit": 2.0}, "gap_s": [1.6, 2.4],
-		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "jump_shrink_s": 0.0, "pit": [1.4, 2.2]},
-	{"from": 350.0, "name": "Tighter", "w": {"wall": 3.0, "hurdle": 2.0, "glass": 1.0, "pit": 2.0}, "gap_s": [1.3, 2.0],
-		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "jump_shrink_s": 0.0, "pit": [1.6, 2.6]},
-	{"from": 600.0, "name": "Jump holes", "w": {"wall": 3.0, "hurdle": 2.0, "glass": 1.0, "pit": 2.0, "hurdle_wall": 2.0}, "gap_s": [1.3, 2.0],
-		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "jump_shrink_s": 0.0, "pit": [1.6, 2.6]},
-	{"from": 900.0, "name": "Jump holes: room shrinks in 2 s", "w": {"wall": 3.0, "hurdle": 2.0, "glass": 1.0, "pit": 2.0, "hurdle_wall": 3.0}, "gap_s": [1.2, 1.9],
-		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "jump_shrink_s": 2.0, "pit": [1.8, 2.8]},
-	{"from": 1300.0, "name": "Faster: room shrinks in 1 s", "w": {"wall": 3.0, "hurdle": 2.0, "glass": 1.0, "pit": 2.0, "hurdle_wall": 3.0}, "gap_s": [1.1, 1.8],
-		"brick_open_m": 9.6, "perfect": 0.24, "good": 0.45, "max_combo": 6, "jump_shrink_s": 1.0, "pit": [2.0, 3.0]},
-	{"from": 2000.0, "name": "Expert", "w": {"wall": 3.0, "hurdle": 2.0, "glass": 1.0, "pit": 2.0, "hurdle_wall": 3.0}, "gap_s": [1.0, 1.6],
-		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "jump_shrink_s": 1.0, "pit": [2.0, 3.2]},
+	{"from": 0.0, "name": "Warm-up", "rest_s": [0.9, 1.8], "air_margin": 0.8,
+		"p": {"wall": 3.0, "hop": 3.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0},
+		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.0]},
+	{"from": 150.0, "name": "Leaps", "rest_s": [0.8, 1.6], "air_margin": 0.8,
+		"p": {"wall": 2.0, "hop": 2.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0,
+			"leap": 3.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0},
+		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.2]},
+	{"from": 350.0, "name": "Rhythm", "rest_s": [0.6, 1.4], "air_margin": 0.8,
+		"p": {"wall": 1.0, "hop": 1.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 2.0, "glass_run": 1.0,
+			"leap": 2.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "triple": 2.0, "slalom": 2.0},
+		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
+	{"from": 600.0, "name": "Air holes: hold jump, throw at the top", "rest_s": [0.6, 1.4], "air_margin": 0.8,
+		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
+			"leap": 1.0, "leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 1.0, "air_hole": 4.0},
+		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
+	{"from": 900.0, "name": "Bridges: hole in a wall over a gap", "rest_s": [0.6, 1.3], "air_margin": 0.65,
+		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
+			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0},
+		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "pit": [1.8, 2.8]},
+	{"from": 1300.0, "name": "Faster", "rest_s": [0.5, 1.2], "air_margin": 0.55,
+		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
+			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0},
+		"brick_open_m": 9.6, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
+	{"from": 2000.0, "name": "Expert", "rest_s": [0.4, 1.0], "air_margin": 0.45,
+		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
+			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0},
+		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
 ]
 
 
@@ -121,7 +163,9 @@ static func jump_len(v: float) -> float:
 
 
 static func full_jump_air() -> float:
-	# rise while held + fall from peak (matches chain_check.py: ~0.87 s)
-	var rise := JUMP_V / G_HOLD
-	var h := JUMP_V * JUMP_V / (2.0 * G_HOLD)
-	return rise + sqrt(2.0 * h / G_FALL)
+	## held jump, including the apex hang (matches chain_check.py)
+	var hang := APEX_VY / (G_HOLD * APEX_GRAV_MUL) + APEX_VY / (G_FALL * APEX_GRAV_MUL)
+	var rise := (JUMP_V - APEX_VY) / G_HOLD
+	var h := (JUMP_V * JUMP_V - APEX_VY * APEX_VY) / (2.0 * G_HOLD) + APEX_VY * APEX_VY / (2.0 * G_HOLD * APEX_GRAV_MUL)
+	var fall := sqrt(2.0 * h / G_FALL)
+	return rise + hang + fall

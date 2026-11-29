@@ -2,6 +2,24 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 6 — 2026-11-29
+
+**Owner test feedback:** walls every 20–30 m with the same rhythm, once 7 walls in a row; no air hole could be passed; jump should rise, hang flat, then fall; asked for a top-designer, creative pass.
+
+**Done**
+- D30 apex hang, D31 passable air holes (room per stage, coach, coin line, BULLSEYE), D32 pattern-based track with variety rules, D33 bridge piece, D34 feel pass (coins, sound, particles, squash/stretch, shake, speed lines, pop-ups).
+- Stages renamed to say what to do: Warm-up → Leaps → Rhythm → "Air holes: hold jump, throw at the top" → "Bridges" → Faster → Expert.
+- `tools/chain_check.py`: apex hang + tap-height air-hole model (`air_hole_report`).
+
+**Analysed**
+- Air-hole tap window (Perfect-timed throw): 362 ms easy → 224 ms hard at 7.5 m/s; wider at higher speed.
+- Bridge needs take-off ~0.5 s before the wall; the coin line starts early to show it.
+
+**Not tested** — no Godot in the cloud (D05). Owner tests.
+
+**Next**
+- Owner feedback on patterns, air holes and feel. Then wood / red brick with their own numbers, floating coin bricks, up/down paths.
+
 ## Session 5 — 2026-11-29
 
 **Owner test feedback (first run on Godot 4.7.2):** tutorial rewind went past cleared pieces and they looked invisible; jump too short; ~400 m of walls only; speed felt like slow motion; any speed change must be gradual.

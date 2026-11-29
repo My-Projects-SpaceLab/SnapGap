@@ -1,5 +1,7 @@
 # Pacing plan (DRAFT v1, 2026-11-29)
 
+> **Update (session 6):** the live stage table and the 15 track patterns are in `game/scripts/tuning.gd` (`STAGES`, `PATTERNS`) and explained in `docs/DECISIONS.md` D29–D34. This page keeps the long-term phase plan (wood, red brick, steel, coin bricks, path-end sections).
+
 v0 put the hard section near 10k. Owner: hard parts can start from 2k, 4k or 5k, as long as there are **gaps to breathe**. Distances below are starting guesses and will be tuned from playtests.
 
 ## Core rule: introduce → hold → tighten → next
