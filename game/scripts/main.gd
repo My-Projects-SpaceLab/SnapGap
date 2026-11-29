@@ -1,0 +1,1083 @@
+extends Node2D
+## SnapGap prototype (week 1): runner, jump, magic hole (ground + jump holes),
+## brick / glass walls, hurdles, gaps, real shrink crush, stages, breathers,
+## first-run tutorial with rewind, two control modes. Grey boxes only.
+## All numbers live in tuning.gd. Everything is drawn in _draw (no Control nodes).
+
+const Tuning = preload("res://scripts/tuning.gd")
+const SAVE_PATH := "user://snapgap.cfg"
+const VIEW_H_M := 11.25          # metres visible vertically
+const GROUND_FRAC := 0.75        # ground line at 75% of screen height
+const RUNNER_FRAC := 0.35        # runner at 35% of screen width
+
+# ---------------- saved data ----------------
+var best := 0
+var tutorial_done := false
+var control_mode := "split"      # "split" (Mode A) or "buttons" (Mode B)
+var dead_zone := 0.12            # Mode A: middle part of the screen that ignores touches
+var btn_jump := Rect2(0.03, 0.60, 0.17, 0.32)   # Mode B, fractions of the screen
+var btn_throw := Rect2(0.80, 0.60, 0.17, 0.32)
+var show_debug := true
+
+# ---------------- run state ----------------
+var state := "ready"             # ready, play, dead, pause, edit
+var tutorial := false
+var rng := RandomNumberGenerator.new()
+var px := 0.0                    # runner hitbox left edge (m)
+var ry := 0.0                    # runner feet height (m)
+var vy := 0.0
+var on_ground := true
+var coyote := 0.0
+var jbuffer := 0.0
+var rise_t := 0.0
+var key_jump_held := false
+var jump_fingers := {}           # touch index -> true
+var finger_action := {}          # touch index -> "jump" / "throw"
+var pending := []                # actions to run on the next physics tick
+var recharge := 0.0
+var throw_waiting := false
+var objs: Array = []
+var next_spawn_x := 0.0
+var speed := 6.0
+var points := 0
+var combo := 1
+var freeze := 0.0
+var slowmo_t := 0.0
+var msg := ""
+var msg_t := 0.0
+var msg_col := Color.WHITE
+var banner := ""
+var banner_t := 0.0
+var last_stage := -1
+var death_cause := ""
+var dead_t := 0.0
+var flash_t := 0.0
+var last_grade := ""
+var last_ttc := 0.0
+var next_breather_m := Tuning.BREATHER_FIRST_M
+var breather_t := -1.0
+var dip_mul := 1.0
+var run_time := 0.0
+
+# tutorial
+var tut_finish_x := 0.0
+var tut_done_t := -1.0
+var rewind_t := -1.0
+var rewind_from := 0.0
+var rewind_to := 0.0
+
+# edit mode (Mode B layout)
+var edit_drag := {}              # index -> {which, mode, grab}
+
+var font: Font
+
+
+func _ready() -> void:
+	font = ThemeDB.fallback_font
+	Input.use_accumulated_input = false
+	load_save()
+	reset_world()
+
+
+# ================= save =================
+func load_save() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SAVE_PATH) != OK:
+		return
+	best = cf.get_value("p", "best", 0)
+	tutorial_done = cf.get_value("p", "tutorial_done", false)
+	control_mode = cf.get_value("p", "control_mode", "split")
+	dead_zone = cf.get_value("p", "dead_zone", 0.12)
+	btn_jump = cf.get_value("p", "btn_jump", btn_jump)
+	btn_throw = cf.get_value("p", "btn_throw", btn_throw)
+	show_debug = cf.get_value("p", "show_debug", true)
+
+
+func write_save() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("p", "best", best)
+	cf.set_value("p", "tutorial_done", tutorial_done)
+	cf.set_value("p", "control_mode", control_mode)
+	cf.set_value("p", "dead_zone", dead_zone)
+	cf.set_value("p", "btn_jump", btn_jump)
+	cf.set_value("p", "btn_throw", btn_throw)
+	cf.set_value("p", "show_debug", show_debug)
+	cf.save(SAVE_PATH)
+
+
+# ================= run setup =================
+func reset_world() -> void:
+	px = 0.0
+	ry = 0.0
+	vy = 0.0
+	on_ground = true
+	coyote = 0.0
+	jbuffer = 0.0
+	rise_t = 0.0
+	pending.clear()
+	recharge = 0.0
+	throw_waiting = false
+	objs.clear()
+	points = 0
+	combo = 1
+	freeze = 0.0
+	slowmo_t = 0.0
+	msg_t = 0.0
+	banner_t = 0.0
+	last_stage = -1
+	flash_t = 0.0
+	last_grade = ""
+	next_breather_m = Tuning.BREATHER_FIRST_M
+	breather_t = -1.0
+	dip_mul = 1.0
+	run_time = 0.0
+	tut_done_t = -1.0
+	rewind_t = -1.0
+	next_spawn_x = 25.0
+	speed = Tuning.SPEED_START
+
+
+func start_run() -> void:
+	reset_world()
+	tutorial = false
+	rng.seed = randi()             # D13: every normal run starts on a random seed
+	state = "play"
+
+
+func start_tutorial() -> void:
+	reset_world()
+	tutorial = true
+	state = "play"
+	var x := 22.0
+	for i in 3:
+		objs.append(make_wall(x, "brick", 14.0, true))
+		x += 18.0
+	x += 6.0
+	for i in 3:
+		objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": true, "passed": false})
+		x += 14.0
+	tut_finish_x = x + 4.0
+	show_banner("TAP RIGHT SIDE TO THROW A HOLE")
+
+
+func make_wall(x: float, mat: String, open_m: float, tut := false) -> Dictionary:
+	return {"t": "wall", "mat": mat, "x": x, "w": Tuning.WALLS[mat]["thick"], "open_m": open_m,
+		"hole": null, "broken": false, "inside": false, "passed": false, "tut": tut}
+
+
+# ================= world generation =================
+func pick(weights: Dictionary) -> String:
+	var total := 0.0
+	for k in weights:
+		total += weights[k]
+	var r := rng.randf() * total
+	for k in weights:
+		r -= weights[k]
+		if r <= 0.0:
+			return k
+	return weights.keys()[0]
+
+
+func spawn_ahead() -> void:
+	while next_spawn_x < px + 45.0:
+		var x := next_spawn_x
+		var st: Dictionary = Tuning.stage_at(x)
+		var v := Tuning.speed_at(x)
+		var kind := pick(st["w"])
+		var length := 0.5
+		match kind:
+			"wall":
+				objs.append(make_wall(x, "brick", st["brick_open_m"]))
+				length = Tuning.WALLS["brick"]["thick"]
+			"glass":
+				objs.append(make_wall(x, "glass", -1.0))
+				length = Tuning.WALLS["glass"]["thick"]
+			"hurdle":
+				objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": false, "passed": false})
+				length = Tuning.HURDLE_W
+			"pit":
+				var max_w := 0.6 * v * Tuning.full_jump_air()
+				var w := minf(rng.randf_range(st["pit"][0], st["pit"][1]), max_w)
+				objs.append({"t": "pit", "x": x, "w": w})
+				length = w
+			"hurdle_wall":
+				# hurdle, then a wall close behind it: you are still in the air -> jump hole
+				objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": false, "passed": false})
+				var wx := x + Tuning.HURDLE_W + 0.25 * v
+				objs.append(make_wall(wx, "brick", st["brick_open_m"]))
+				length = wx - x + Tuning.WALLS["brick"]["thick"]
+		var gap_t := rng.randf_range(st["gap_s"][0], st["gap_s"][1])
+		var min_gap := Tuning.RECHARGE_M + 0.40 * v + 1.0
+		next_spawn_x = x + length + maxf(gap_t * v, min_gap)
+
+
+# ================= input =================
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var st := event as InputEventScreenTouch
+		if st.pressed:
+			touch_down(st.index, st.position)
+		else:
+			touch_up(st.index)
+		get_viewport().set_input_as_handled()
+	elif event is InputEventScreenDrag:
+		var sd := event as InputEventScreenDrag
+		if state == "edit":
+			edit_move(sd.index, sd.position)
+	elif event is InputEventKey:
+		var k := event as InputEventKey
+		if k.echo:
+			return
+		var code := k.physical_keycode
+		if code in [KEY_SPACE, KEY_W, KEY_UP]:
+			if k.pressed:
+				key_jump_held = true
+				press_jump_or_ui()
+			else:
+				key_jump_held = false
+		elif code in [KEY_D, KEY_RIGHT, KEY_ENTER] and k.pressed:
+			if state == "play":
+				pending.append("throw")
+			else:
+				press_jump_or_ui()
+		elif code == KEY_ESCAPE and k.pressed:
+			toggle_pause()
+		elif code == KEY_R and k.pressed and state in ["dead", "play", "pause"]:
+			begin()
+		elif k.pressed and code >= KEY_1 and code <= KEY_6 and state in ["ready", "dead"]:
+			# test shortcut: start the run at stage 1..6
+			start_run()
+			var i := mini(int(code - KEY_1), Tuning.STAGES.size() - 1)
+			px = Tuning.STAGES[i]["from"]
+			next_spawn_x = px + 25.0
+			next_breather_m = maxf(Tuning.BREATHER_FIRST_M, px + 200.0)
+		elif code == KEY_F3 and k.pressed:
+			show_debug = not show_debug
+			write_save()
+
+
+func press_jump_or_ui() -> void:
+	if state == "play":
+		pending.append("jump")
+	elif state == "ready" or (state == "dead" and dead_t > 0.3):
+		begin()
+
+
+func begin() -> void:
+	if tutorial_done:
+		start_run()
+	else:
+		start_tutorial()
+
+
+func jump_held() -> bool:
+	return key_jump_held or not jump_fingers.is_empty()
+
+
+func touch_down(index: int, pos: Vector2) -> void:
+	var size := get_viewport_rect().size
+	# UI buttons first
+	for b in ui_buttons():
+		if b["rect"].has_point(pos):
+			ui_press(b["id"])
+			return
+	match state:
+		"ready":
+			begin()
+		"dead":
+			if dead_t > 0.3:
+				begin()
+		"edit":
+			edit_start(index, pos)
+		"play":
+			var action := ""
+			if control_mode == "split":
+				var fx := pos.x / size.x
+				if fx < 0.5 - dead_zone * 0.5:
+					action = "jump"
+				elif fx > 0.5 + dead_zone * 0.5:
+					action = "throw"
+			else:
+				if frac_rect(btn_jump).has_point(pos):
+					action = "jump"
+				elif frac_rect(btn_throw).has_point(pos):
+					action = "throw"
+			if action == "":
+				return
+			finger_action[index] = action
+			if action == "jump":
+				jump_fingers[index] = true   # D07: each finger tracked on its own
+			pending.append(action)
+
+
+func touch_up(index: int) -> void:
+	jump_fingers.erase(index)
+	finger_action.erase(index)
+	edit_drag.erase(index)
+
+
+func toggle_pause() -> void:
+	if state == "play":
+		state = "pause"
+	elif state == "pause":
+		state = "play"
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if state == "play":
+			state = "pause"
+		jump_fingers.clear()
+		key_jump_held = false
+
+
+# ---------- on-screen UI buttons (pause, menus) ----------
+func ui_buttons() -> Array:
+	var size := get_viewport_rect().size
+	var out := []
+	if state == "play":
+		out.append({"id": "pause", "rect": Rect2(size.x - 70, 10, 60, 60), "label": "II"})
+	elif state == "pause":
+		var labels := [
+			["resume", "RESUME"],
+			["mode", "CONTROLS: " + ("SPLIT SCREEN" if control_mode == "split" else "TWO BUTTONS")],
+			["zone", "MIDDLE DEAD ZONE: %d%%" % int(round(dead_zone * 100))],
+			["edit", "MOVE / RESIZE BUTTONS"],
+			["debug", "DEBUG NUMBERS: " + ("ON" if show_debug else "OFF")],
+			["tutorial", "REPLAY TUTORIAL"],
+			["restart", "RESTART RUN"],
+		]
+		var w := 520.0
+		var h := 54.0
+		var y := size.y * 0.5 - labels.size() * (h + 10) * 0.5 + 30
+		for l in labels:
+			out.append({"id": l[0], "rect": Rect2(size.x * 0.5 - w * 0.5, y, w, h), "label": l[1]})
+			y += h + 10
+	elif state == "edit":
+		out.append({"id": "edit_done", "rect": Rect2(size.x * 0.5 - 110, 20, 220, 56), "label": "DONE"})
+		out.append({"id": "edit_reset", "rect": Rect2(size.x * 0.5 - 110, 86, 220, 46), "label": "RESET"})
+	return out
+
+
+func ui_press(id: String) -> void:
+	match id:
+		"pause":
+			state = "pause"
+			jump_fingers.clear()
+		"resume":
+			state = "play"
+		"mode":
+			control_mode = "buttons" if control_mode == "split" else "split"
+			write_save()
+		"zone":
+			# cycle 10% -> 12% -> 15% -> 0% -> 10%
+			var opts := [0.10, 0.12, 0.15, 0.0]
+			var i := 0
+			for j in opts.size():
+				if absf(opts[j] - dead_zone) < 0.001:
+					i = j
+			dead_zone = opts[(i + 1) % opts.size()]
+			write_save()
+		"edit":
+			state = "edit"
+		"debug":
+			show_debug = not show_debug
+			write_save()
+		"tutorial":
+			start_tutorial()
+		"restart":
+			begin()
+		"edit_done":
+			write_save()
+			state = "pause"
+		"edit_reset":
+			btn_jump = Rect2(0.03, 0.60, 0.17, 0.32)
+			btn_throw = Rect2(0.80, 0.60, 0.17, 0.32)
+
+
+# ---------- Mode B layout editor: drag to move, drag the corner to resize ----------
+func frac_rect(r: Rect2) -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(r.position * s, r.size * s)
+
+
+func edit_start(index: int, pos: Vector2) -> void:
+	for which in ["jump", "throw"]:
+		var r := frac_rect(btn_jump if which == "jump" else btn_throw)
+		var corner := r.position + r.size
+		if pos.distance_to(corner) < 50.0:
+			edit_drag[index] = {"which": which, "mode": "resize", "grab": pos - corner}
+			return
+		if r.has_point(pos):
+			edit_drag[index] = {"which": which, "mode": "move", "grab": pos - r.position}
+			return
+
+
+func edit_move(index: int, pos: Vector2) -> void:
+	if not edit_drag.has(index):
+		return
+	var d: Dictionary = edit_drag[index]
+	var s := get_viewport_rect().size
+	var r: Rect2 = btn_jump if d["which"] == "jump" else btn_throw
+	if d["mode"] == "move":
+		var p: Vector2 = (pos - d["grab"]) / s
+		p.x = clampf(p.x, 0.0, 1.0 - r.size.x)
+		p.y = clampf(p.y, 0.0, 1.0 - r.size.y)
+		r.position = p
+	else:
+		var corner: Vector2 = (pos - d["grab"]) / s
+		var sz := corner - r.position
+		sz.x = clampf(sz.x, 0.08, 1.0 - r.position.x)
+		sz.y = clampf(sz.y, 0.12, 1.0 - r.position.y)
+		r.size = sz
+	if d["which"] == "jump":
+		btn_jump = r
+	else:
+		btn_throw = r
+
+
+# ================= simulation =================
+func _physics_process(delta: float) -> void:
+	var real_dt := delta
+	if msg_t > 0.0:
+		msg_t -= real_dt
+	if banner_t > 0.0:
+		banner_t -= real_dt
+	if flash_t > 0.0:
+		flash_t -= real_dt
+	if state == "dead":
+		dead_t += real_dt
+		return
+	if state != "play":
+		pending.clear()
+		return
+
+	# tutorial rewind animation (sim paused)
+	if rewind_t >= 0.0:
+		rewind_t += real_dt
+		var k := clampf(rewind_t / 0.5, 0.0, 1.0)
+		px = lerpf(rewind_from, rewind_to, k * k * (3.0 - 2.0 * k))
+		if k >= 1.0:
+			rewind_t = -1.0
+			pending.clear()
+		return
+
+	# tutorial finished -> ready banner -> real run
+	if tut_done_t >= 0.0:
+		tut_done_t += real_dt
+		if tut_done_t > 1.6:
+			start_run()
+		# keep running on the empty road
+	# freeze frame pauses every game timer equally
+	if freeze > 0.0:
+		freeze -= real_dt
+		return
+
+	var dt := real_dt
+	if slowmo_t > 0.0:
+		slowmo_t -= real_dt
+		dt *= Tuning.NEAR_MISS_SCALE
+
+	step(dt)
+
+
+func step(dt: float) -> void:
+	run_time += dt
+	# ---- speed: smooth curve x breather dip x tutorial ----
+	update_breather(dt)
+	speed = Tuning.speed_at(px) * dip_mul
+	if tutorial:
+		speed = Tuning.SPEED_START * Tuning.TUTORIAL_SPEED
+
+	if not tutorial:
+		spawn_ahead()
+		var si := Tuning.stage_index(px)
+		if si != last_stage:
+			if last_stage >= 0:
+				show_banner("NEW: " + Tuning.STAGES[si]["name"])
+			last_stage = si
+
+	# ---- actions from input (finger down -> acted on this tick) ----
+	for a in pending:
+		if a == "jump":
+			jbuffer = Tuning.JUMP_BUFFER
+		elif a == "throw":
+			if recharge <= 0.0:
+				do_throw()
+			elif recharge <= Tuning.THROW_EARLY_FIRE:
+				throw_waiting = true
+	pending.clear()
+	if recharge > 0.0:
+		recharge -= dt
+		if recharge <= 0.0 and throw_waiting:
+			throw_waiting = false
+			do_throw()
+
+	# ---- runner ----
+	runner_physics(dt)
+	if state != "play":
+		return
+	var dx := speed * dt
+	px += dx
+
+	# ---- holes age (in metres of running and in seconds) ----
+	for o in objs:
+		if o["t"] == "wall" and o["hole"] != null:
+			o["hole"]["ran"] += dx
+			o["hole"]["age"] += dt
+
+	collide()
+	if state != "play":
+		return
+
+	# ---- tutorial end ----
+	if tutorial and tut_done_t < 0.0 and px > tut_finish_x:
+		tut_done_t = 0.0
+		tutorial_done = true
+		write_save()
+		show_banner("YOU'RE READY!")
+
+	# ---- clean up behind ----
+	if not tutorial:
+		var keep: Array = []
+		for o in objs:
+			if o["x"] + o["w"] > px - 20.0:
+				keep.append(o)
+		objs = keep
+
+
+func update_breather(dt: float) -> void:
+	if tutorial:
+		dip_mul = 1.0
+		return
+	if breather_t < 0.0 and px >= next_breather_m:
+		breather_t = 0.0
+		next_breather_m += Tuning.BREATHER_EVERY_M
+	if breather_t >= 0.0:
+		breather_t += dt
+		var d := Tuning.BREATHER_DIP
+		var a := Tuning.BREATHER_DOWN_S
+		var b := a + Tuning.BREATHER_HOLD_S
+		var c := b + Tuning.BREATHER_UP_S
+		var f := 0.0
+		if breather_t < a:
+			f = breather_t / a
+		elif breather_t < b:
+			f = 1.0
+		elif breather_t < c:
+			f = 1.0 - (breather_t - b) / Tuning.BREATHER_UP_S
+		else:
+			breather_t = -1.0
+		f = f * f * (3.0 - 2.0 * f)
+		dip_mul = 1.0 - d * f
+
+
+func over_pit() -> bool:
+	for o in objs:
+		if o["t"] == "pit" and px >= o["x"] and px + Tuning.HITBOX_W <= o["x"] + o["w"]:
+			return true
+	return false
+
+
+func runner_physics(dt: float) -> void:
+	if jbuffer > 0.0:
+		jbuffer -= dt
+	if on_ground:
+		coyote = Tuning.COYOTE
+	else:
+		coyote -= dt
+	if jbuffer > 0.0 and coyote > 0.0:
+		vy = Tuning.JUMP_V
+		on_ground = false
+		coyote = 0.0
+		jbuffer = 0.0
+		rise_t = 0.0
+	if not on_ground:
+		if vy > 0.0:
+			rise_t += dt
+			var held := jump_held()
+			# D07: release = start falling now (after a minimum rise so a tap still hops)
+			if not held and rise_t >= Tuning.MIN_RISE and vy > Tuning.JUMP_CUT_V:
+				vy = Tuning.JUMP_CUT_V
+			vy -= (Tuning.G_HOLD if held else Tuning.G_RELEASE) * dt
+		else:
+			vy -= Tuning.G_FALL * dt
+		vy = maxf(vy, -Tuning.MAX_FALL)
+		ry += vy * dt
+	var supported := not over_pit()
+	if on_ground and not supported:
+		on_ground = false
+	if not on_ground and vy <= 0.0 and ry <= 0.0 and ry > -0.3 and supported:
+		ry = 0.0
+		vy = 0.0
+		on_ground = true
+	if ry < Tuning.FALL_DEATH_Y:
+		die("FELL!", null)
+
+
+# ---------------- the magic hole ----------------
+func find_target():
+	var front := px + Tuning.HITBOX_W
+	for o in objs:
+		if o["t"] != "wall" or o["broken"] or o["hole"] != null or o["passed"]:
+			continue
+		if o["x"] + o["w"] <= px:
+			continue
+		if o["x"] - front <= Tuning.THROW_RANGE:
+			return o
+		return null
+	return null
+
+
+func do_throw() -> void:
+	var o = find_target()
+	if o == null:
+		say("fizz", Color(0.7, 0.7, 0.8))
+		return
+	var st: Dictionary = Tuning.stage_at(px)
+	var front := px + Tuning.HITBOX_W
+	var ttc := maxf(o["x"] - front, 0.0) / speed
+	last_ttc = ttc
+	var grade := "early"
+	if ttc < Tuning.HOLE_OPEN_S:
+		grade = "late"
+	elif ttc <= st["perfect"]:
+		grade = "perfect"
+	elif ttc <= st["good"]:
+		grade = "good"
+	last_grade = grade
+
+	var hole := {"ran": 0.0, "age": 0.0, "open_m": o["open_m"],
+		"shrink_m": Tuning.SNAP_SHRINK_S * speed, "ready_m": Tuning.HOLE_OPEN_S * speed,
+		"air": false, "core_b": 0.0, "core_t": Tuning.HOLE_H, "margin": 0.0,
+		"margin_shrink_s": st["jump_shrink_s"]}
+	if not on_ground and ry > Tuning.AIR_HOLE_MIN_Y:
+		# D18: jump hole at the runner's height when tapped, with extra room head-to-toe
+		hole["air"] = true
+		hole["core_b"] = ry
+		hole["core_t"] = ry + Tuning.HITBOX_H
+		hole["margin"] = Tuning.JUMP_HOLE_MARGIN
+	o["hole"] = hole
+
+	if o["mat"] == "glass":
+		o["broken"] = true
+
+	match grade:
+		"early":
+			points += 1
+			combo = 1
+			say("EARLY", Color(0.75, 0.8, 0.9))
+		"good":
+			points += 2
+			say("GOOD", Color(0.5, 0.9, 1.0))
+		"perfect":
+			points += 5 * combo
+			say("PERFECT! x%d" % combo, Color(1.0, 0.85, 0.2))
+			combo = mini(combo + 1, st["max_combo"])
+			flash_t = 0.12
+		"late":
+			say("TOO LATE", Color(1, 0.4, 0.4))
+	freeze = Tuning.FREEZE_PERFECT if grade == "perfect" else Tuning.FREEZE_THROW
+
+	# recharge, linked to speed and to the next wall
+	var rech := Tuning.RECHARGE_M / speed
+	var next_x := INF
+	for w in objs:
+		if w["t"] == "wall" and not is_same(w, o) and w["x"] > o["x"]:
+			next_x = minf(next_x, w["x"])
+	if next_x < INF:
+		rech = minf(rech, Tuning.RECHARGE_MAX_FRAC * (next_x - front) / speed)
+	recharge = maxf(rech, Tuning.RECHARGE_MIN)
+
+
+func hole_band(h: Dictionary) -> Vector2:
+	## Current open band (bottom, top) in metres. (0,0) = closed.
+	if h["open_m"] < 0.0:
+		return Vector2(0.0, Tuning.HOLE_H)        # never snaps (glass)
+	var left: float = h["open_m"] - h["ran"]
+	if left <= 0.0:
+		return Vector2.ZERO
+	var k := clampf(left / h["shrink_m"], 0.0, 1.0)
+	if not h["air"]:
+		# D09: bottom stays on the floor, top comes down
+		return Vector2(0.0, Tuning.HOLE_H * k)
+	var m: float = h["margin"]
+	if h["margin_shrink_s"] > 0.0:
+		m *= clampf(1.0 - h["age"] / h["margin_shrink_s"], 0.0, 1.0)
+	var b := maxf(h["core_b"] - m, 0.0)
+	var t: float = h["core_t"] + m
+	var c := (b + t) * 0.5
+	var half := (t - b) * 0.5 * k
+	return Vector2(c - half, c + half)
+
+
+func hole_is_shrinking(h: Dictionary) -> bool:
+	if h["open_m"] < 0.0:
+		return false
+	if h["open_m"] - h["ran"] < h["shrink_m"]:
+		return true
+	return h["air"] and h["margin_shrink_s"] > 0.0 and h["age"] < h["margin_shrink_s"] + 0.05
+
+
+# ---------------- collisions ----------------
+func collide() -> void:
+	var x0 := px
+	var x1 := px + Tuning.HITBOX_W
+	var y0 := ry
+	var y1 := ry + Tuning.HITBOX_H
+	for o in objs:
+		var t: String = o["t"]
+		if t == "wall":
+			if o["broken"] or o["passed"]:
+				continue
+			if x1 > o["x"] and x0 < o["x"] + o["w"]:
+				var h = o["hole"]
+				if o["mat"] == "glass" and h == null:
+					o["broken"] = true
+					combo = 1
+					say("SMASH! combo lost", Color(0.6, 0.9, 1.0))
+					continue
+				if h == null:
+					die("BONK! No hole", o)
+					return
+				if h["ran"] < h["ready_m"]:
+					die("TOO LATE! BONK", o)
+					return
+				var band := hole_band(h)
+				if y0 >= band.x - 0.001 and y1 <= band.y + 0.001:
+					o["inside"] = true
+					continue
+				if o["inside"] and hole_is_shrinking(h):
+					die(Tuning.WALLS[o["mat"]]["death"], o)
+				elif y1 > band.y:
+					die("HEAD HIT! Stay inside the hole", o)
+				else:
+					die("STUCK! Feet hit the hole edge", o)
+				return
+			elif x0 >= o["x"] + o["w"] and not o["passed"]:
+				o["passed"] = true
+				if o["inside"] and o["hole"] != null:
+					near_miss_check(o)
+		elif t == "hurdle":
+			if o["passed"]:
+				continue
+			if x1 > o["x"] and x0 < o["x"] + o["w"] and y0 < Tuning.HURDLE_H:
+				die("TRIPPED!", o)
+				return
+			if x0 >= o["x"] + o["w"]:
+				o["passed"] = true
+				if tutorial:
+					say("NICE!", Color(0.5, 1.0, 0.6))
+
+
+func near_miss_check(o: Dictionary) -> void:
+	var h: Dictionary = o["hole"]
+	if h["open_m"] < 0.0:
+		return
+	# metres left until the shrinking top would have reached the head
+	var crush_at_m: float = h["open_m"] - h["shrink_m"] * (Tuning.HITBOX_H / Tuning.HOLE_H)
+	var left_s: float = (crush_at_m - h["ran"]) / speed
+	if left_s < Tuning.NEAR_MISS_S:
+		slowmo_t = Tuning.NEAR_MISS_TIME
+		say("CLOSE CALL!", Color(1.0, 0.5, 1.0))
+	elif tutorial:
+		say("NICE!", Color(0.5, 1.0, 0.6))
+
+
+func die(cause: String, o) -> void:
+	Input.vibrate_handheld(60)
+	if tutorial and o != null:
+		# D13/D19: rewind ~8 s before the failed piece, keep pieces already passed
+		say(cause, Color(1, 0.4, 0.4))
+		if o["t"] == "wall":
+			o["hole"] = null
+			o["inside"] = false
+			o["passed"] = false
+		rewind_from = px
+		rewind_to = o["x"] - 8.0 * speed
+		rewind_t = 0.0
+		ry = 0.0
+		vy = 0.0
+		on_ground = true
+		recharge = 0.0
+		throw_waiting = false
+		jbuffer = 0.0
+		return
+	death_cause = cause
+	state = "dead"
+	dead_t = 0.0
+	var sc := score()
+	if not tutorial and sc > best:
+		best = sc
+		write_save()
+
+
+func score() -> int:
+	return int(px) + points
+
+
+func say(s: String, c: Color) -> void:
+	msg = s
+	msg_col = c
+	msg_t = 1.0
+
+
+func show_banner(s: String) -> void:
+	banner = s
+	banner_t = 2.5
+
+
+# ================= drawing =================
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func view() -> Dictionary:
+	var size := get_viewport_rect().size
+	var ppm := size.y / VIEW_H_M
+	return {"size": size, "ppm": ppm, "gy": size.y * GROUND_FRAC,
+		"cam": px - RUNNER_FRAC * size.x / ppm}
+
+
+func w2s(v: Dictionary, x: float, y: float) -> Vector2:
+	return Vector2((x - v["cam"]) * v["ppm"], v["gy"] - y * v["ppm"])
+
+
+func wrect(v: Dictionary, x: float, y: float, w: float, h: float) -> Rect2:
+	var p := w2s(v, x, y + h)
+	return Rect2(p, Vector2(w, h) * v["ppm"])
+
+
+func text(s: String, center: Vector2, sz: int, col: Color) -> void:
+	draw_string(font, Vector2(center.x - 600, center.y + sz * 0.35), s, HORIZONTAL_ALIGNMENT_CENTER, 1200, sz, col)
+
+
+func text_l(s: String, pos: Vector2, sz: int, col: Color) -> void:
+	draw_string(font, Vector2(pos.x, pos.y + sz * 0.35), s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+
+
+func _draw() -> void:
+	var v := view()
+	var size: Vector2 = v["size"]
+	var ppm: float = v["ppm"]
+	# sky + far skyline
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.13, 0.12, 0.24))
+	draw_rect(Rect2(0, size.y * 0.45, size.x, size.y * 0.55), Color(0.22, 0.16, 0.28))
+	var off := fmod(v["cam"] * 0.25 * ppm, 260.0)
+	for i in range(-1, int(size.x / 260.0) + 2):
+		var bx := i * 260.0 - off
+		draw_rect(Rect2(bx + 30, v["gy"] - 230, 140, 230), Color(0.18, 0.15, 0.3))
+		draw_rect(Rect2(bx + 80, v["gy"] - 300, 60, 80), Color(0.18, 0.15, 0.3))
+
+	# ground with pits
+	var gx: float = v["cam"]
+	var right: float = v["cam"] + size.x / ppm
+	var pits: Array = []
+	for o in objs:
+		if o["t"] == "pit":
+			pits.append(o)
+	var cur: float = gx
+	for p in pits:
+		if p["x"] > cur:
+			draw_ground(v, cur, p["x"])
+		cur = maxf(cur, p["x"] + p["w"])
+	if cur < right:
+		draw_ground(v, cur, right)
+
+	# pieces
+	var target = find_target() if state == "play" else null
+	for o in objs:
+		if o["t"] == "wall":
+			draw_wall(v, o, is_same(o, target))
+		elif o["t"] == "hurdle":
+			var c := Color(0.95, 0.75, 0.2)
+			if o["passed"] and o["tut"]:
+				c.a = 0.35
+			draw_rect(wrect(v, o["x"], 0.0, o["w"], Tuning.HURDLE_H), c)
+			draw_rect(wrect(v, o["x"], 0.28, o["w"], 0.08), Color(0.15, 0.12, 0.1))
+
+	# tutorial finish flag
+	if tutorial and tut_done_t < 0.0:
+		var fp := w2s(v, tut_finish_x, 0.0)
+		draw_line(fp, fp + Vector2(0, -2.5 * ppm), Color.WHITE, 3)
+		draw_rect(Rect2(fp + Vector2(0, -2.5 * ppm), Vector2(0.8, 0.5) * ppm), Color(0.3, 1, 0.5))
+
+	draw_runner(v)
+	draw_hud(v)
+
+
+func draw_ground(v: Dictionary, x0: float, x1: float) -> void:
+	var a := w2s(v, x0, 0.0)
+	var b := w2s(v, x1, 0.0)
+	var size: Vector2 = v["size"]
+	draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.42, 0.24, 0.2))
+	draw_rect(Rect2(a.x, a.y, b.x - a.x, 6), Color(0.75, 0.45, 0.32))
+
+
+func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
+	var ppm: float = v["ppm"]
+	if o["broken"]:
+		# glass shards on the floor
+		for i in 4:
+			draw_rect(wrect(v, o["x"] + i * 0.25, 0.0, 0.12, 0.06), Color(0.7, 0.9, 1.0, 0.6))
+		return
+	var col := Color(0.62, 0.3, 0.22)
+	if o["mat"] == "glass":
+		col = Color(0.6, 0.85, 1.0, 0.45)
+	if o["tut"] and o["passed"]:
+		col.a = 0.35
+	draw_rect(wrect(v, o["x"], 0.0, o["w"], Tuning.WALL_H), col)
+	if o["mat"] == "brick":
+		var y := 0.25
+		while y < Tuning.WALL_H:
+			var a := w2s(v, o["x"], y)
+			draw_line(a, a + Vector2(o["w"] * ppm, 0), Color(0.45, 0.2, 0.15), 2)
+			y += 0.25
+	var h = o["hole"]
+	if h != null and not o["passed"]:
+		var band := hole_band(h)
+		var opening := clampf(h["ran"] / h["ready_m"], 0.0, 1.0)
+		if band.y > band.x:
+			var bh := (band.y - band.x) * opening
+			var bc := (band.x + band.y) * 0.5 if h["air"] else band.x + bh * 0.5
+			var r := wrect(v, o["x"] - 0.08, bc - bh * 0.5, o["w"] + 0.16, bh)
+			draw_rect(r, Color(0.02, 0.01, 0.05))
+			var rim := Color(0.7, 0.3, 1.0)
+			if hole_is_shrinking(h):
+				rim = Color(1.0, 0.3, 0.4)
+			draw_rect(r, rim, false, 3.0)
+		# timer ring
+		if h["open_m"] > 0.0:
+			var left := clampf((h["open_m"] - h["ran"]) / h["open_m"], 0.0, 1.0)
+			var c := w2s(v, o["x"] + o["w"] * 0.5, Tuning.WALL_H * 0.5 + 0.9)
+			draw_arc(c, 0.3 * ppm, -PI / 2, -PI / 2 + TAU * left, 32, Color.WHITE if left > 0.2 else Color(1, 0.3, 0.3), 4)
+	if is_target:
+		var tp := w2s(v, o["x"] + o["w"] * 0.5, Tuning.HOLE_H + 0.3)
+		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
+
+
+func draw_runner(v: Dictionary) -> void:
+	var ppm: float = v["ppm"]
+	var dx := (Tuning.DRAW_W - Tuning.HITBOX_W) * 0.5
+	var r := wrect(v, px - dx, ry, Tuning.DRAW_W, Tuning.DRAW_H)
+	var c := Color(0.5, 0.95, 1.0)
+	if flash_t > 0.0:
+		c = Color(1.0, 0.95, 0.5)
+	if state == "dead":
+		r = Rect2(r.position + Vector2(0, r.size.y * 0.6), Vector2(r.size.x * 1.3, r.size.y * 0.4))
+		c = Color(1.0, 0.45, 0.45)
+	draw_rect(r, c)
+	var eye := r.position + Vector2(r.size.x * 0.62, r.size.y * 0.22)
+	draw_rect(Rect2(eye, Vector2(0.07, 0.12) * ppm), Color(0.05, 0.1, 0.15))
+	draw_rect(Rect2(eye + Vector2(0.11 * ppm, 0), Vector2(0.07, 0.12) * ppm), Color(0.05, 0.1, 0.15))
+
+
+func draw_hud(v: Dictionary) -> void:
+	var size: Vector2 = v["size"]
+	var white := Color.WHITE
+	text_l("BEST %d" % best, Vector2(20, 28), 22, Color(0.8, 0.8, 0.9))
+	text_l("YOU %d" % score(), Vector2(20, 60), 30, white)
+	if combo > 1:
+		text_l("COMBO x%d" % combo, Vector2(20, 94), 20, Color(1, 0.85, 0.2))
+
+	# controls
+	if state == "play" or state == "edit":
+		if control_mode == "buttons" or state == "edit":
+			for which in ["jump", "throw"]:
+				var r := frac_rect(btn_jump if which == "jump" else btn_throw)
+				draw_rect(r, Color(1, 1, 1, 0.12))
+				draw_rect(r, Color(1, 1, 1, 0.5), false, 2.0)
+				text(which.to_upper(), r.get_center(), 24, Color(1, 1, 1, 0.7))
+				if state == "edit":
+					draw_circle(r.position + r.size, 16, Color(1, 0.8, 0.2))
+		else:
+			var dz := dead_zone * size.x
+			if dz > 0.0:
+				draw_rect(Rect2(size.x * 0.5 - dz * 0.5, 0, dz, size.y), Color(1, 1, 1, 0.03))
+			text("JUMP", Vector2(size.x * 0.12, size.y - 30), 18, Color(1, 1, 1, 0.25))
+			text("THROW", Vector2(size.x * 0.88, size.y - 30), 18, Color(1, 1, 1, 0.25))
+		# recharge ring on the throw side
+		var rc := Vector2(size.x - 60, size.y - 90)
+		if control_mode == "buttons":
+			rc = frac_rect(btn_throw).get_center() + Vector2(0, -frac_rect(btn_throw).size.y * 0.5 - 24)
+		draw_arc(rc, 18, 0, TAU, 32, Color(1, 1, 1, 0.15), 4)
+		if recharge <= 0.0:
+			draw_arc(rc, 18, 0, TAU, 32, Color(0.7, 0.4, 1.0), 4)
+
+	# tutorial hints
+	if tutorial and state == "play" and rewind_t < 0.0:
+		tutorial_hint(v)
+
+	if msg_t > 0.0:
+		var c := msg_col
+		c.a = clampf(msg_t * 2.0, 0.0, 1.0)
+		text(msg, Vector2(size.x * 0.5, size.y * 0.22), 34, c)
+	if banner_t > 0.0:
+		text(banner, Vector2(size.x * 0.5, size.y * 0.12), 30, Color(1, 1, 1, clampf(banner_t, 0.0, 1.0)))
+	if rewind_t >= 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.4, 0.6, 1.0, 0.15))
+		text("<< REWIND", Vector2(size.x * 0.5, size.y * 0.35), 36, Color(0.7, 0.85, 1.0))
+
+	if show_debug:
+		var st: Dictionary = Tuning.stage_at(px)
+		var dbg := "%.1f m/s  stage: %s  perfect<=%dms good<=%dms" % [speed, st["name"], int(st["perfect"] * 1000), int(st["good"] * 1000)]
+		if last_grade != "":
+			dbg += "  last: %s %dms" % [last_grade.to_upper(), int(round(last_ttc * 1000))]
+		if dip_mul < 0.999:
+			dbg += "  BREATHER"
+		text_l(dbg, Vector2(20, size.y - 18), 15, Color(1, 1, 1, 0.55))
+
+	# overlays
+	match state:
+		"play":
+			var pr := Rect2(size.x - 70, 10, 60, 60)
+			draw_rect(pr, Color(0, 0, 0, 0.3))
+			text("II", pr.get_center(), 26, white)
+		"ready":
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
+			text("SNAPGAP", Vector2(size.x * 0.5, size.y * 0.3), 64, white)
+			text("Throw a hole. Run through. Get out before it snaps.", Vector2(size.x * 0.5, size.y * 0.42), 22, Color(0.85, 0.85, 0.95))
+			text("TAP TO RUN", Vector2(size.x * 0.5, size.y * 0.6), 34, Color(0.5, 1.0, 0.6))
+			text("Left = jump (hold = higher)   Right = throw hole   Keys: Space / D / Esc", Vector2(size.x * 0.5, size.y * 0.72), 18, Color(0.7, 0.7, 0.8))
+		"dead":
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
+			text(death_cause, Vector2(size.x * 0.5, size.y * 0.3), 52, Color(1, 0.45, 0.45))
+			text("%d   (best %d)" % [score(), best], Vector2(size.x * 0.5, size.y * 0.43), 32, white)
+			if dead_t > 0.3:
+				text("TAP TO RETRY", Vector2(size.x * 0.5, size.y * 0.6), 30, Color(0.5, 1.0, 0.6))
+		"pause":
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.7))
+			text("PAUSED", Vector2(size.x * 0.5, 50), 40, white)
+		"edit":
+			text("Drag a button to move it. Drag the yellow corner to resize.", Vector2(size.x * 0.5, 160), 20, white)
+	for b in ui_buttons():
+		if b["id"] == "pause":
+			continue
+		draw_rect(b["rect"], Color(0.25, 0.3, 0.5, 0.95))
+		draw_rect(b["rect"], Color(1, 1, 1, 0.4), false, 2.0)
+		text(b["label"], b["rect"].get_center(), 22, white)
+
+
+func tutorial_hint(v: Dictionary) -> void:
+	var size: Vector2 = v["size"]
+	var front := px + Tuning.HITBOX_W
+	for o in objs:
+		if o["passed"]:
+			continue
+		var ttc: float = (o["x"] - front) / speed
+		if ttc < 0.0:
+			continue
+		var side := size.x * 0.82 if o["t"] == "wall" else size.x * 0.18
+		var pos := Vector2(side, size.y * 0.55)
+		if control_mode == "buttons":
+			pos = frac_rect(btn_throw if o["t"] == "wall" else btn_jump).get_center()
+		if o["t"] == "wall" and o["hole"] == null and ttc < 1.4:
+			var st: Dictionary = Tuning.stage_at(0.0)
+			var now: bool = ttc <= st["perfect"] and ttc >= Tuning.HOLE_OPEN_S
+			draw_arc(pos, 60.0 + ttc * 60.0, 0, TAU, 48, Color(0.8, 0.5, 1.0, 0.9), 5)
+			text("THROW NOW!" if now else "THROW", pos, 28 if now else 20, Color.WHITE)
+		elif o["t"] == "hurdle" and ttc < 1.0:
+			var now2 := ttc < 0.35
+			draw_arc(pos, 60.0 + ttc * 60.0, 0, TAU, 48, Color(1.0, 0.8, 0.3, 0.9), 5)
+			text("JUMP NOW!" if now2 else "JUMP", pos, 28 if now2 else 20, Color.WHITE)
+		return

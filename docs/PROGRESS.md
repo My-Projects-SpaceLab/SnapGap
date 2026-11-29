@@ -2,6 +2,29 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 4 — 2026-11-29
+
+**Owner answers recorded:** D18 jump hole at tap height with shrinking extra room, D19 tutorial replays only the failed piece, D20 falling off a path end = death.
+
+**Done**
+- First playable Godot prototype in `game/` (see `game/README.md` for controls and the test list): smooth speed, breathers, magic hole with real crush, jump holes, grades + combo, freeze frame, near-miss slow-mo, brick / glass / hurdles / gaps, 6 stages, first-run tutorial with rewind, Mode A (split + dead zone) and Mode B (movable / resizable buttons), pause menu, saving, debug line, stage-jump keys 1–6.
+- `tools/chain_check.py` speed scale synced to the game (3,500 m).
+
+**Not tested yet**
+- The project has not been run: Godot runs only on the owner's laptop (D05). The code was reviewed by hand for Godot 4.3 syntax. First run may show small errors; send them and they get fixed.
+
+**Errors and how they were handled**
+- Tried to download Godot into the cloud session to self-test; blocked, and the owner already has Godot. Dropped the download; owner tests instead.
+
+**Not done yet**
+- Wood, red brick, steel walls; floating coin bricks; up/down paths; path-end sections; coins/score economy; art; sound.
+- Checker is not yet stage-aware (the game's per-stage open metres are not checked automatically).
+
+**Next**
+- Owner runs `game/` and reports feel + any errors.
+- Fix, then tune numbers from the debug line.
+- Then: floating coin bricks, up/down, wood and red brick stages.
+
 ## Session 3 — 2026-11-29
 
 **Owner answers recorded:** D13 tutorial with rewind, D14 jump holes, D15 breathers as speed dips, D16 death per material, D17 path-end sections. Hard parts can start from ~2k.

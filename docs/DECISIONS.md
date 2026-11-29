@@ -71,3 +71,24 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 
 ## D17 — Path-end sections from ~8k (2026-11-29, owner)
 - **Decision:** ground disappears for 10–20 s; only floating bricks, up/down and jump holes; then ground returns. See `docs/PACING.md` phase D.
+
+## D18 — Jump hole = your height at the tap, plus shrinking extra room (2026-11-29, owner; replaces the D14 "predicted height" idea)
+- **Decision:** throwing while in the air (feet above 0.30 m) makes the hole at the runner's height at the moment of the tap, with 0.45 m extra above the head and below the feet. From a later stage that extra room shrinks: to 0 over 2 s (from 2,200 m), then over 1 s (from 3,500 m). Too slow = stuck / hit / crushed.
+- **Why:** it is a "trick" the player learns later; at first it is generous, then it asks for speed.
+- **Rejected:** predicted height at the wall (my suggestion). The owner's version makes the player's timing matter more.
+
+## D19 — Tutorial replays only the failed piece (2026-11-29, owner)
+
+## D20 — Falling off the end of a path = death (2026-11-29, owner)
+
+## D21 — Jump release detail (2026-11-29, my interpretation of D07)
+- **Decision:** releasing the jump cuts upward speed to 2.0 m/s, so the fall starts right away. A tap always gives at least 0.10 s of rise (about 0.8 m), so a quick tap still clears a 0.5 m hurdle.
+- **Why:** a pure "release = instant fall" would make a tap only a few cm high. Both numbers are in `game/scripts/tuning.gd` for tuning.
+
+## D22 — Input judged on the next physics tick (2026-11-29)
+- **Decision:** touches are acted on at the next 120 Hz physics tick (≤ 8.3 ms later), with agile event flushing on and input accumulation off. A Perfect can be off by at most one tick.
+- **Other option:** timestamp each touch and correct for the delay. Godot 4 events carry no timestamp, so the correction would be a guess. Revisit if testers feel lag.
+
+## D23 — Prototype draws everything in code (2026-11-29)
+- **Decision:** one scene, one script (`game/scripts/main.gd`) draws grey boxes and HUD with `_draw()`. No art, no extra scenes yet.
+- **Why:** fastest to test the feel; nothing to break when art comes in (week 4).

@@ -13,7 +13,7 @@ import math
 # ---------------- base constants (tune here) ----------------
 SPEED_START = 6.0          # m/s
 SPEED_GAIN = 6.0           # m/s added at infinity (cap = start + gain)
-SPEED_SCALE = 1200.0       # metres; bigger = slower ramp
+SPEED_SCALE = 3500.0       # metres; bigger = slower ramp (game uses 3500 for ~10k runs; GDD had 1200)
 HITBOX_W = 0.44            # m
 THROW_RANGE = 8.0          # m
 RECHARGE_M = 2.1           # m of running
