@@ -6,9 +6,9 @@ extends Node2D
 
 const Tuning = preload("res://scripts/tuning.gd")
 const SAVE_PATH := "user://snapgap.cfg"
-const VIEW_H_M := 11.25          # metres visible vertically
+const VIEW_H_M := 12.5           # metres visible vertically (16:9 -> 22 m wide)
 const GROUND_FRAC := 0.75        # ground line at 75% of screen height
-const RUNNER_FRAC := 0.35        # runner at 35% of screen width
+const RUNNER_FRAC := 0.28        # runner at 28%: 16 m ahead = 1.23 s at 13 m/s
 
 # ---------------- saved data ----------------
 var best := 0
@@ -58,6 +58,8 @@ var next_breather_m := Tuning.BREATHER_FIRST_M
 var breather_t := -1.0
 var dip_mul := 1.0
 var run_time := 0.0
+var origin := 0.0                # px where this run started (tutorial flows into the run)
+var tscale := 1.0                # game time scale, eased (near-miss slow-mo)
 
 # tutorial
 var tut_finish_x := 0.0
@@ -134,7 +136,14 @@ func reset_world() -> void:
 	tut_done_t = -1.0
 	rewind_t = -1.0
 	next_spawn_x = 25.0
-	speed = Tuning.SPEED_START
+	speed = 0.0                    # D26: every run starts from standing and speeds up smoothly
+	origin = 0.0
+	tscale = 1.0
+
+
+func run_m() -> float:
+	## metres run in THIS run (stages, speed curve and score use this)
+	return px - origin
 
 
 func start_run() -> void:
@@ -144,19 +153,41 @@ func start_run() -> void:
 	state = "play"
 
 
+func continue_into_run() -> void:
+	## After the tutorial: no reset, no jump in position or speed. The run just carries on.
+	tutorial = false
+	rng.seed = randi()
+	objs.clear()
+	origin = px
+	points = 0
+	combo = 1
+	last_stage = -1
+	next_breather_m = Tuning.BREATHER_FIRST_M
+	next_spawn_x = px + 20.0
+	tut_done_t = -1.0
+
+
 func start_tutorial() -> void:
+	## D25: every piece gets its own segment: [seg start] -- 3 s run-up -- [piece] -- landing room --
+	## A fail rewinds to the start of THAT piece's segment, so you never go back past a piece you cleared.
 	reset_world()
 	tutorial = true
 	state = "play"
-	var x := 22.0
+	var v := Tuning.speed_at(0.0) * Tuning.TUTORIAL_SPEED
+	var runup := Tuning.TUT_RUNUP_S * v
+	var seg := 0.0
+	var x := runup + 9.0           # + ~9 m while speeding up from standing
 	for i in 3:
-		objs.append(make_wall(x, "brick", 14.0, true))
-		x += 18.0
-	x += 6.0
+		var w := make_wall(x, "brick", 12.0, true)
+		w["seg"] = seg
+		objs.append(w)
+		seg = x + w["w"] + Tuning.RECHARGE_M
+		x = seg + runup
 	for i in 3:
-		objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": true, "passed": false})
-		x += 14.0
-	tut_finish_x = x + 4.0
+		objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": true, "passed": false, "seg": seg})
+		seg = x + Tuning.HURDLE_W + Tuning.LAND_FRAC * Tuning.jump_len(v)
+		x = seg + runup
+	tut_finish_x = seg + 2.0
 	show_banner("TAP RIGHT SIDE TO THROW A HOLE")
 
 
@@ -181,8 +212,8 @@ func pick(weights: Dictionary) -> String:
 func spawn_ahead() -> void:
 	while next_spawn_x < px + 45.0:
 		var x := next_spawn_x
-		var st: Dictionary = Tuning.stage_at(x)
-		var v := Tuning.speed_at(x)
+		var st: Dictionary = Tuning.stage_at(x - origin)
+		var v := Tuning.speed_at(x - origin)
 		var kind := pick(st["w"])
 		var length := 0.5
 		match kind:
@@ -196,19 +227,23 @@ func spawn_ahead() -> void:
 				objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": false, "passed": false})
 				length = Tuning.HURDLE_W
 			"pit":
-				var max_w := 0.6 * v * Tuning.full_jump_air()
+				var max_w := Tuning.LAND_FRAC * Tuning.jump_len(v)
 				var w := minf(rng.randf_range(st["pit"][0], st["pit"][1]), max_w)
 				objs.append({"t": "pit", "x": x, "w": w})
 				length = w
 			"hurdle_wall":
 				# hurdle, then a wall close behind it: you are still in the air -> jump hole
 				objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": false, "passed": false})
-				var wx := x + Tuning.HURDLE_W + 0.25 * v
+				var wx := x + Tuning.HURDLE_W + 0.18 * v   # contact ~0.35-0.55 s after take-off = inside the jump-hole window (chain_check)
 				objs.append(make_wall(wx, "brick", st["brick_open_m"]))
 				length = wx - x + Tuning.WALLS["brick"]["thick"]
+		# D28: free space after a piece = what physics needs + reaction time
+		var react := Tuning.REACTION_S * v
+		var need := Tuning.RECHARGE_M + react                       # after a wall: recharge + react
+		if kind in ["hurdle", "pit", "hurdle_wall"]:
+			need = Tuning.LAND_FRAC * Tuning.jump_len(v) + react    # after a jump: landing + react
 		var gap_t := rng.randf_range(st["gap_s"][0], st["gap_s"][1])
-		var min_gap := Tuning.RECHARGE_M + 0.40 * v + 1.0
-		next_spawn_x = x + length + maxf(gap_t * v, min_gap)
+		next_spawn_x = x + length + maxf(gap_t * v, need)
 
 
 # ================= input =================
@@ -244,13 +279,14 @@ func _input(event: InputEvent) -> void:
 			toggle_pause()
 		elif code == KEY_R and k.pressed and state in ["dead", "play", "pause"]:
 			begin()
-		elif k.pressed and code >= KEY_1 and code <= KEY_6 and state in ["ready", "dead"]:
-			# test shortcut: start the run at stage 1..6
+		elif k.pressed and code >= KEY_1 and code <= KEY_7 and state in ["ready", "dead"]:
+			# test shortcut: start the run at stage 1..7
 			start_run()
 			var i := mini(int(code - KEY_1), Tuning.STAGES.size() - 1)
-			px = Tuning.STAGES[i]["from"]
+			origin = -float(Tuning.STAGES[i]["from"])
+			speed = Tuning.speed_at(run_m())
 			next_spawn_x = px + 25.0
-			next_breather_m = maxf(Tuning.BREATHER_FIRST_M, px + 200.0)
+			next_breather_m = maxf(Tuning.BREATHER_FIRST_M, run_m() + 200.0)
 		elif code == KEY_F3 and k.pressed:
 			show_debug = not show_debug
 			write_save()
@@ -466,17 +502,23 @@ func _physics_process(delta: float) -> void:
 	if tut_done_t >= 0.0:
 		tut_done_t += real_dt
 		if tut_done_t > 1.6:
-			start_run()
+			continue_into_run()
 		# keep running on the empty road
 	# freeze frame pauses every game timer equally
 	if freeze > 0.0:
 		freeze -= real_dt
 		return
 
-	var dt := real_dt
+	# near-miss slow-mo eases in and out (D26: no sudden changes)
+	var ts_target := 1.0
 	if slowmo_t > 0.0:
 		slowmo_t -= real_dt
-		dt *= Tuning.NEAR_MISS_SCALE
+		ts_target = Tuning.NEAR_MISS_SCALE
+	if tscale > ts_target:
+		tscale = maxf(ts_target, tscale - Tuning.SLOWMO_IN_RATE * real_dt)
+	else:
+		tscale = minf(ts_target, tscale + Tuning.SLOWMO_OUT_RATE * real_dt)
+	var dt := real_dt * tscale
 
 	step(dt)
 
@@ -485,13 +527,18 @@ func step(dt: float) -> void:
 	run_time += dt
 	# ---- speed: smooth curve x breather dip x tutorial ----
 	update_breather(dt)
-	speed = Tuning.speed_at(px) * dip_mul
+	var target := Tuning.speed_at(run_m()) * dip_mul
 	if tutorial:
-		speed = Tuning.SPEED_START * Tuning.TUTORIAL_SPEED
+		target = Tuning.speed_at(0.0) * Tuning.TUTORIAL_SPEED
+	# D26: speed only ever moves gradually toward its target
+	if speed < target:
+		speed = minf(target, speed + Tuning.ACCEL * dt)
+	else:
+		speed = maxf(target, speed - Tuning.DECEL * dt)
 
 	if not tutorial:
 		spawn_ahead()
-		var si := Tuning.stage_index(px)
+		var si := Tuning.stage_index(run_m())
 		if si != last_stage:
 			if last_stage >= 0:
 				show_banner("NEW: " + Tuning.STAGES[si]["name"])
@@ -550,7 +597,7 @@ func update_breather(dt: float) -> void:
 	if tutorial:
 		dip_mul = 1.0
 		return
-	if breather_t < 0.0 and px >= next_breather_m:
+	if breather_t < 0.0 and run_m() >= next_breather_m:
 		breather_t = 0.0
 		next_breather_m += Tuning.BREATHER_EVERY_M
 	if breather_t >= 0.0:
@@ -635,9 +682,10 @@ func do_throw() -> void:
 	if o.is_empty():
 		say("fizz", Color(0.7, 0.7, 0.8))
 		return
-	var st: Dictionary = Tuning.stage_at(px)
+	var st: Dictionary = Tuning.stage_at(run_m())
 	var front := px + Tuning.HITBOX_W
-	var ttc := maxf(o["x"] - front, 0.0) / speed
+	var sp := maxf(speed, 1.0)     # speed starts at 0 when a run begins
+	var ttc := maxf(o["x"] - front, 0.0) / sp
 	last_ttc = ttc
 	var grade := "early"
 	if ttc < Tuning.HOLE_OPEN_S:
@@ -649,7 +697,7 @@ func do_throw() -> void:
 	last_grade = grade
 
 	var hole := {"ran": 0.0, "age": 0.0, "open_m": o["open_m"],
-		"shrink_m": Tuning.SNAP_SHRINK_S * speed, "ready_m": Tuning.HOLE_OPEN_S * speed,
+		"shrink_m": Tuning.SNAP_SHRINK_S * sp, "ready_m": Tuning.HOLE_OPEN_S * sp,
 		"air": false, "core_b": 0.0, "core_t": Tuning.HOLE_H, "margin": 0.0,
 		"margin_shrink_s": st["jump_shrink_s"]}
 	if not on_ground and ry > Tuning.AIR_HOLE_MIN_Y:
@@ -681,13 +729,13 @@ func do_throw() -> void:
 	freeze = Tuning.FREEZE_PERFECT if grade == "perfect" else Tuning.FREEZE_THROW
 
 	# recharge, linked to speed and to the next wall
-	var rech := Tuning.RECHARGE_M / speed
+	var rech := Tuning.RECHARGE_M / sp
 	var next_x := INF
 	for w in objs:
 		if w["t"] == "wall" and not is_same(w, o) and w["x"] > o["x"]:
 			next_x = minf(next_x, w["x"])
 	if next_x < INF:
-		rech = minf(rech, Tuning.RECHARGE_MAX_FRAC * (next_x - front) / speed)
+		rech = minf(rech, Tuning.RECHARGE_MAX_FRAC * (next_x - front) / sp)
 	recharge = maxf(rech, Tuning.RECHARGE_MIN)
 
 
@@ -777,7 +825,7 @@ func near_miss_check(o: Dictionary) -> void:
 		return
 	# metres left until the shrinking top would have reached the head
 	var crush_at_m: float = h["open_m"] - h["shrink_m"] * (Tuning.HITBOX_H / Tuning.HOLE_H)
-	var left_s: float = (crush_at_m - h["ran"]) / speed
+	var left_s: float = (crush_at_m - h["ran"]) / maxf(speed, 1.0)
 	if left_s < Tuning.NEAR_MISS_S:
 		slowmo_t = Tuning.NEAR_MISS_TIME
 		say("CLOSE CALL!", Color(1.0, 0.5, 1.0))
@@ -788,14 +836,14 @@ func near_miss_check(o: Dictionary) -> void:
 func die(cause: String, o) -> void:
 	Input.vibrate_handheld(60)
 	if tutorial and o != null:
-		# D13/D19: rewind ~8 s before the failed piece, keep pieces already passed
+		# D19/D25: rewind to the start of the failed piece's own segment
 		say(cause, Color(1, 0.4, 0.4))
 		if o["t"] == "wall":
 			o["hole"] = null
 			o["inside"] = false
 			o["passed"] = false
 		rewind_from = px
-		rewind_to = o["x"] - 8.0 * speed
+		rewind_to = o.get("seg", o["x"] - Tuning.TUT_RUNUP_S * speed)
 		rewind_t = 0.0
 		ry = 0.0
 		vy = 0.0
@@ -814,7 +862,7 @@ func die(cause: String, o) -> void:
 
 
 func score() -> int:
-	return int(px) + points
+	return maxi(int(run_m()), 0) + points
 
 
 func say(s: String, c: Color) -> void:
@@ -892,8 +940,6 @@ func _draw() -> void:
 			draw_wall(v, o, is_same(o, target))
 		elif o["t"] == "hurdle":
 			var c := Color(0.95, 0.75, 0.2)
-			if o["passed"] and o["tut"]:
-				c.a = 0.35
 			draw_rect(wrect(v, o["x"], 0.0, o["w"], Tuning.HURDLE_H), c)
 			draw_rect(wrect(v, o["x"], 0.28, o["w"], 0.08), Color(0.15, 0.12, 0.1))
 
@@ -925,8 +971,6 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var col := Color(0.62, 0.3, 0.22)
 	if o["mat"] == "glass":
 		col = Color(0.6, 0.85, 1.0, 0.45)
-	if o["tut"] and o["passed"]:
-		col.a = 0.35
 	draw_rect(wrect(v, o["x"], 0.0, o["w"], Tuning.WALL_H), col)
 	if o["mat"] == "brick":
 		var y := 0.25
@@ -1020,8 +1064,9 @@ func draw_hud(v: Dictionary) -> void:
 		text("<< REWIND", Vector2(size.x * 0.5, size.y * 0.35), 36, Color(0.7, 0.85, 1.0))
 
 	if show_debug:
-		var st: Dictionary = Tuning.stage_at(px)
-		var dbg := "%.1f m/s  stage: %s  perfect<=%dms good<=%dms" % [speed, st["name"], int(st["perfect"] * 1000), int(st["good"] * 1000)]
+		var st: Dictionary = Tuning.stage_at(run_m())
+		var open_s: float = st["brick_open_m"] / maxf(speed, 0.1)
+		var dbg := "%.1f m/s  %dm  stage: %s  hole open %.2fs  perfect<=%dms good<=%dms" % [speed, int(run_m()), st["name"], open_s, int(st["perfect"] * 1000), int(st["good"] * 1000)]
 		if last_grade != "":
 			dbg += "  last: %s %dms" % [last_grade.to_upper(), int(round(last_ttc * 1000))]
 		if dip_mul < 0.999:
@@ -1065,7 +1110,7 @@ func tutorial_hint(v: Dictionary) -> void:
 	for o in objs:
 		if o["passed"]:
 			continue
-		var ttc: float = (o["x"] - front) / speed
+		var ttc: float = (o["x"] - front) / maxf(speed, 1.0)
 		if ttc < 0.0:
 			continue
 		var side := size.x * 0.82 if o["t"] == "wall" else size.x * 0.18

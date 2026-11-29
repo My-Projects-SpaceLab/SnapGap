@@ -11,9 +11,9 @@ Units: metres and seconds. Runner is 1.0 m tall.
 import math
 
 # ---------------- base constants (tune here) ----------------
-SPEED_START = 6.0          # m/s
-SPEED_GAIN = 6.0           # m/s added at infinity (cap = start + gain)
-SPEED_SCALE = 3500.0       # metres; bigger = slower ramp (game uses 3500 for ~10k runs; GDD had 1200)
+SPEED_START = 7.5          # m/s (owner sample start)
+SPEED_GAIN = 5.5           # cap 13 m/s
+SPEED_SCALE = 2500.0       # metres; bigger = slower ramp
 HITBOX_W = 0.44            # m
 THROW_RANGE = 8.0          # m
 RECHARGE_M = 2.1           # m of running
@@ -33,7 +33,7 @@ TIERS = [(900, "T1 slow"), (600, "T2 good"), (450, "T3 average"), (330, "T4 abov
 PHYSICS_HZ = 120
 
 JUMP_V = 8.5
-G_HOLD, G_RELEASE, G_FALL = 18.0, 36.0, 42.0
+G_HOLD, G_RELEASE, G_FALL = 16.5, 36.0, 34.0
 MAX_FALL = 18.0
 
 WALLS = {  # name: (thickness m, open distance m or None = never snaps)
@@ -93,14 +93,14 @@ def main():
     print(f"physics tick {1000/PHYSICS_HZ:.2f} ms\n")
 
     print("== Speed and time ==")
-    for m in [0, 150, 400, 800, 1200, 1600, 2400, 3600]:
+    for m in [0, 150, 350, 600, 900, 1300, 2000, 4000]:
         print(f"{m:>5} m  speed {speed_at(m):6.3f} m/s  reached at {time_to(m):6.1f} s  "
               f"tick moves {speed_at(m)/PHYSICS_HZ*100:5.2f} cm")
     print()
 
     problems = []
     print("== Per-wall chain (times in ms) ==")
-    for m in [0, 400, 800, 1200, 1600, 2400, 3600, 10**6]:
+    for m in [0, 600, 1300, 2000, 4000, 10**6]:
         v = speed_at(m)
         p_hi, g_hi = windows_at(m)
         rng_t = THROW_RANGE / v
@@ -177,7 +177,7 @@ def jump_hole_window(v, thick, hold=True, step=0.002):
 
 def jump_hole_report():
     print("\n== Jump holes: when can the runner pass an air hole? (ms after takeoff) ==")
-    for v in (6.0, 9.0, 12.0):
+    for v in (7.5, 10.0, 13.0):
         for name in ("brick", "wood"):
             thick = WALLS[name][0]
             for hold in (True, False):

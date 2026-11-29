@@ -95,3 +95,27 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 
 ## D24 — Target Godot 4.7 (2026-11-29, owner's laptop has 4.7.2)
 - **Decision:** the project is marked for Godot 4.7 so it opens without the upgrade warning. Code uses only features from 4.3 and later.
+
+## D25 — Tutorial pieces each own a segment; rewind only to that segment (2026-11-29, owner feedback; replaces the 8 s rewind in D13)
+- **Problem:** pieces were placed with fixed gaps while the rewind was a fixed 8 s, so failing hurdle 1 rewound past wall 3, and cleared pieces were drawn faded ("invisible").
+- **Decision:** each tutorial piece has [3 s run-up] → [piece] → [landing / recharge room]. A fail rewinds to the start of that piece's run-up, never past a cleared piece. Nothing is faded. After "YOU'RE READY!" the run carries on from where you are (no reset, no jump in speed).
+
+## D26 — No sudden change, ever (2026-11-29, owner)
+- **Decision:** speed only moves toward its target at max +3 m/s² / −2 m/s². Every run starts from standing and speeds up. Breather dips are eased. Near-miss slow-mo eases in and out instead of cutting.
+- **Kept:** freeze frames (50–80 ms on a throw) as hit feel. Easy to remove if they feel sudden.
+
+## D27 — Faster start, longer jump (2026-11-29, owner)
+- **Speed:** start 7.5 m/s (= owner's 2D sample: 330 px/s with a 44 px runner), cap 13 m/s (was 6 → 12; tutorial at 70% felt like slow motion). Tutorial now runs at full start speed.
+- **Jump:** rise gravity 18 → 16.5, fall gravity 42 → 34. High jump 2.0 → 2.19 m, air time 0.78 → 0.87 s; length at 7.5 m/s = 6.6 m (was 4.7 m at 6 m/s).
+- **View:** runner at 28% of the screen and 12.5 m visible height, so the 16 m ahead are 1.23 s at the 13 m/s cap (fair-warning rule ≥ 1.2 s).
+
+## D28 — Placement comes from physics (2026-11-29, owner)
+- **Decision:** free space after each piece = max(stage spacing, what physics needs):
+  - after a wall: recharge distance + 0.5 s reaction × speed
+  - after a hurdle / gap / hurdle-wall: 60% of a full jump (landing) + 0.5 s reaction × speed
+  - gap width ≤ 60% of a full jump at that speed
+  - hurdle-wall: wall at 0.18 × speed behind the hurdle, so contact lands in the jump-hole window (chain_check)
+
+## D29 — Early variety: stages by seconds, not long distances (2026-11-29, owner)
+- **Problem:** 400 m of walls only (≈ 1 min) was boring.
+- **Decision:** walls + hurdles from 0 m (both were taught in the tutorial), glass + gaps at 150 m (~20 s), tighter at 350, jump holes at 600, shrinking room at 900 / 1,300, expert at 2,000. Each step lasts ~20–40 s. Breathers every 450 m.

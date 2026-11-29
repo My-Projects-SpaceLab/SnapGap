@@ -2,6 +2,26 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 5 — 2026-11-29
+
+**Owner test feedback (first run on Godot 4.7.2):** tutorial rewind went past cleared pieces and they looked invisible; jump too short; ~400 m of walls only; speed felt like slow motion; any speed change must be gradual.
+
+**Fixed**
+- Godot 4.7 parse error (find_target typing).
+- D25 tutorial segments + rewind, D26 no sudden changes, D27 faster start / longer jump / wider look-ahead, D28 physics-based placement, D29 early variety.
+- Debug line now shows how long a brick hole stays open (answer: 11 m of running → 1.47 s at 7.5 m/s, 1.13 s at 9.7 m/s; from 900 m 9.6 m → ~1.0 s at 9.2 m/s, 0.74 s at 13 m/s).
+- `tools/chain_check.py` synced to the new speed and jump.
+
+**Analysed**
+- New jump-hole windows (high jump on brick): 388 ms at 7.5 m/s, 514 ms at 10, 670 ms at 13.
+- Wood / red brick fail the safety rule above ~1,300 m with the GDD open metres. They are not in the game yet; they need their own numbers before they're added.
+
+**Mistake owned**
+- The tutorial layout ignored the rewind distance, and the early stages were planned in metres without checking how many seconds they last. From now on every distance is checked in seconds at the speed it is played at.
+
+**Next**
+- Owner re-tests (`git pull`). Then floating coin bricks, up/down, wood and red brick with their own tuned numbers.
+
 ## Session 4 — 2026-11-29
 
 **Owner answers recorded:** D18 jump hole at tap height with shrinking extra room, D19 tutorial replays only the failed piece, D20 falling off a path end = death.
