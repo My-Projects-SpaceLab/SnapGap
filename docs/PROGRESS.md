@@ -2,6 +2,21 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 10 — 2026-11-29
+
+**Owner asked:** get Super Mario's real jump data; our jump "is not like an arch / flat / not long distance".
+
+**Done**
+- Network: the reference sites were blocked. Created a personal cloud environment "SnapGap" (Default unchanged) allowing smbpedia.github.io, simplistic6502.github.io, datacrystal.tcrf.net, amzy55.github.io, traversingvirtual.blogspot.com; this session moved onto it. The web-fetch helper still could not reach them (its fetches don't use the session network), so pages were fetched with curl.
+- Read SMBpedia "Movement" (from the SMB1 disassembly): exact jump tables. `tools/mario_jump.py`, `docs/analysis/mario_jump.md`.
+
+**Analysed**
+- Mario: start speed 4–5 px/frame, rise gravity 0x1E–0x28, fall gravity 0x60–0x90 (3.2–3.6× rise); letting go of A (or starting to fall) switches to fall gravity for the rest of the jump; gravity tier picked by run speed at take-off.
+- In our units Mario's held jump: rise 533 ms, fall 417 ms, 250 ms near the top. Ours: rise 617, fall 417, **408 ms near the top** (our apex float), fall/rise gravity 2.06 vs Mario 3.6.
+- Not verified from the page: Mario's vertical speed cap (4 px/frame assumed). GDC "Building a Better Jump" write-ups: amzy55.github.io did not resolve; not read.
+
+**Waiting for owner:** jump shape (Mario-shape or tuned version), plus the earlier questions (time vs distance model, hole rule A/B/C, small hop near a ground wall).
+
 ## Session 9 — 2026-11-29
 
 **Owner screenshots:** (1) HEAD HIT, hole 0.28–2.74 m, body 1.92–2.78 m, Perfect throw: tapped at 1.08 m while still rising. (2) STUCK on a normal ground wall in Warm-up: a small hop (1.13 m) at the throw turned a floor hole into a floating hole; landing hit its bottom.

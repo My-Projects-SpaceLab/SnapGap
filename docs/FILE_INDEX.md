@@ -27,3 +27,5 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `docs/analysis/air_hole_physics.md` | Saved output of `air_matrix.py` at 9 m/s (room 0.8 m and 0.45 m), for deciding when the air hole should open and take its height. |
 | `tools/jump_table.py` | Jump chain in time AND metres: rise / top / fall for tap vs hold at 7.5–13 m/s, for the TIME model (current, like Subway) and a DISTANCE model (like Cat Runner), plus where to take off before an air wall (in metres) for hole rules A and B. |
 | `docs/analysis/jump_chain.md` | Saved output of `jump_table.py`. |
+| `tools/mario_jump.py` | Super Mario Bros. (NES) jump simulated frame by frame from the game's own data tables (SMBpedia, from the SMB1 disassembly), converted to SnapGap units (16 px = 1 m runner): height, rise, fall, float time, tap vs hold, per run-speed tier. |
+| `docs/analysis/mario_jump.md` | Mario's jump vs SnapGap's jump vs a "Mario-shape" SnapGap jump, side by side, with the air-hole effect. |
