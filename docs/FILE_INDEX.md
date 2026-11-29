@@ -29,3 +29,5 @@ Every file in the repo, what it covers, in 3–4 lines. Add a row when you add a
 | `docs/analysis/jump_chain.md` | Saved output of `jump_table.py`. |
 | `tools/mario_jump.py` | Super Mario Bros. (NES) jump simulated frame by frame from the game's own data tables (SMBpedia, from the SMB1 disassembly), converted to SnapGap units (16 px = 1 m runner): height, rise, fall, float time, tap vs hold, per run-speed tier. |
 | `docs/analysis/mario_jump.md` | Mario's jump vs SnapGap's jump vs a "Mario-shape" SnapGap jump, side by side, with the air-hole effect. |
+| `tools/jump_design.py` | Jump design by result: set each jump's air time and height (tap, hold, double), get distance at each speed, time left between pieces 20/22/25 m apart, hurdle clearance, widest gap and air-hole take-off spots. Mario's measured jumps for comparison. |
+| `docs/analysis/jump_design.md` | Saved output of `jump_design.py`. |

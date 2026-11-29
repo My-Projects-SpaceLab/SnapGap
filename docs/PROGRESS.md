@@ -2,6 +2,14 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 11 — 2026-11-29
+
+**Owner:** stop thinking in gravity; design jumps by result: a quick small "n" tap, hold = same n with ~0.2 s more air and a bit more distance, maybe a double jump; show tables for Mario and ours; what matters is that players can pass and the play feels great.
+
+**Done:** `tools/jump_design.py` → `docs/analysis/jump_design.md`. Proposal: TAP 400 ms / 0.90 m, HOLD 600 ms / 1.60 m, DOUBLE (tap again at the top) 642 ms / 1.65 m. Mario: tap 350 ms / 1.45–1.77 m, hold 900–950 ms / 4.1–5.2 m.
+
+**Waiting for owner:** confirm or change the three jumps' air time and height.
+
 ## Session 10 — 2026-11-29
 
 **Owner asked:** get Super Mario's real jump data; our jump "is not like an arch / flat / not long distance".
