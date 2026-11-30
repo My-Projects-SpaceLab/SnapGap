@@ -89,13 +89,28 @@ def m_spring_roof(s, x, r):
 
 
 def m_under(s, x, r):
+    # three different ways down there: a hurdle, crumbling floor, or a spring out
     u = sim.BRICK_UNDER[1]
-    s.add("gap", x, width_m=10.0)
-    s.add("brick", x + 0.3, u, width_m=9.5)
-    s.coins_line(x + 2.4, 3, u)
-    s.take(x + 4.0, hold=False, y0=u, coins=3); s.add("hurdle", x + 5.5, u)
-    s.take(x + 7.5, y0=u, coins=3)
-    return x + 12.4
+    kind = r.choice(["hurdle", "crumble", "spring"])
+    if kind == "hurdle":
+        s.add("gap", x, width_m=10.0)
+        s.add("brick", x + 0.3, u, width_m=9.5)
+        s.coins_line(x + 2.4, 3, u)
+        s.take(x + 4.0, hold=False, y0=u, coins=3); s.add("hurdle", x + 5.5, u)
+        s.take(x + 7.5, y0=u, coins=3)
+        return x + 12.4
+    if kind == "crumble":
+        # the floor down there falls away: keep moving, climb out
+        s.add("gap", x, width_m=9.0)
+        s.add("brick", x + 0.3, u, width_m=3.4); s.coins_line(x + 1.6, 2, u)
+        s.take(x + 2.6, hold=False, y0=u)
+        s.add("crumble", x + 4.6, u, width_m=4.2)
+        s.take(x + 6.2, y0=u, coins=3)
+        return x + 11.4
+    s.add("gap", x, width_m=8.0)
+    s.add("brick", x + 0.3, u, width_m=5.6); s.coins_line(x + 1.6, 3, u)
+    s.add("spring", x + 4.2, u)
+    return x + 12.0
 
 
 def m_crumble(s, x, r):
@@ -123,11 +138,26 @@ def m_drop_hop(s, x, r):
     return x + 8.8
 
 
+def m_air(s, x, r):
+    # jump a hurdle and hole the wall right after the top of the jump, in the air
+    p = M.path(True); k = M.peak(p) + int(round(C["AIR_CONTACT_AFTER_PEAK"] / DT))
+    s.take(x, coins=3)
+    s.add("hurdle", x + HB_W + V * C["AIR_HURDLE_AT_S"])
+    s.add("wall", x + HB_W + V * DT * (k + 1), air=True)
+    return x + 7.6
+
+
+def m_glass2(s, x, r):
+    s.add("glass", x); s.add("glass", x + 2.6); s.coins_line(x + 3.4, 2, 0.0)
+    return x + 5.4
+
+
 # name: (function, first stage, "long" piece?)
 LAND = {
     "wall": (m_wall, 0, False), "hop": (m_hop, 0, False), "glass": (m_glass, 0, False),
     "leap": (m_leap, 1, False), "triple": (m_triple, 2, False), "wide": (m_wide, 2, False),
     "under": (m_under, 2, True), "highroad": (m_high_road, 2, True),
+    "air": (m_air, 3, False), "glass2": (m_glass2, 1, False),
     "spring": (m_spring_air, 3, True), "roof": (m_spring_roof, 3, True),
     "wood": (m_wood, 4, False), "crumble": (m_crumble, 4, True),
     "drop": (m_drop, 5, False), "drophop": (m_drop_hop, 5, False), "red": (m_red, 6, False),
@@ -136,14 +166,24 @@ REST = {"easy": 5.0, "medium": 2.6, "hard": 1.2}       # extra metres between mo
 COUNT = {"easy": (2, 3), "medium": (3, 4), "hard": (4, 5)}
 
 
+USED = {}          # how often each move was used so far: rarely used moves are picked first
+
+
+def pick_move(names, r):
+    w = [1.0 / (1.0 + USED.get(k, 0)) ** 2 for k in names]
+    return r.choices(names, weights=w)[0]
+
+
 def land_combo(name, stage, tier, r):
     names = [k for k, (f, st, lng) in LAND.items() if st <= stage]
     newest = [k for k in names if LAND[k][1] >= max(stage - 1, 0)]
     for _ in range(12):
         n = r.randint(*COUNT[tier])
-        seq = [r.choice(newest)] if newest else []
+        seq = [pick_move(newest, r)] if newest else []
         while len(seq) < n:
-            k = r.choice(names)
+            k = pick_move(names, r)
+            if k in seq and LAND[k][2]:
+                continue                     # a long move at most once per combo
             if seq and k == seq[-1]:
                 continue
             if sum(LAND[q][2] for q in seq + [k]) > 2:
@@ -160,6 +200,8 @@ def land_combo(name, stage, tier, r):
             for k in seq:
                 x = LAND[k][0](s, x, rr) + REST[tier] + extra
             if ok(s):
+                for k in seq:
+                    USED[k] = USED.get(k, 0) + 1
                 return s
     return None
 
