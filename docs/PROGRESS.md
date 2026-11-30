@@ -12,8 +12,10 @@ Update at the end of every work session. Newest session on top.
 - The sea: water sections end to end over one growing water pit, splash death, water drawn with waves and land cliffs; two exit sections climb back to land at 7,000 m. Key 0 starts a test run at the sea.
 - Gaps that touch count as one (game and checkers). Checker continues the sea after a water section (like the game).
 - Crystals every 5 Perfect in a row; the test bench shows "+1 CRYSTAL (test: not saved)".
-- `tools/combos.py`: 29 land combo sections (s50–s78, stages 2–8, medium / hard), 12 sea sections (s80–s91), 2 sea exits (s95, s96). Faster take-off fit (coarse then fine).
-- All 75 sections pass the bot at 8 / 10 / 13 m/s with every coin. Full build: about 4 minutes.
+- `tools/combos.py`: land combo sections (s50–s72, stages 2–8, medium / hard), 12 sea sections (s80–s91), 2 sea exits (s95, s96). Faster take-off fit (coarse then fine).
+- Owner: too many combos had the under-ground move, they looked alike. Now every move is picked less the more it was used, a long move at most once per combo, three under-ground variants (hurdle, crumbling floor, spring out), two new moves (hurdle + air wall, double glass). Under-ground now in 3 of 23 land combos.
+- All 69 sections pass the bot at 8 / 10 / 13 m/s with every coin. Full build: about 20 minutes.
+- What looked like "under-ground in every chunk" in the editor was one chunk (s22) showing over another (s60): the files are clean.
 
 **Not tested in Godot yet.**
 

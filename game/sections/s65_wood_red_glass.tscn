@@ -1,0 +1,51 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/glass.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/red.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wood.tscn" id="5"]
+
+[node name="s65_wood_red_glass" type="Node2D"]
+script = ExtResource("1")
+stage_from = 6
+difficulty = "hard"
+weight = 1.0
+design_speed = 8.0
+notes = "Combo (hard): wood, red, glass, red."
+
+[node name="wood1" parent="." instance=ExtResource("5")]
+position = Vector2(128.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(147.2, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(192.0, -27.5)
+
+[node name="red1" parent="." instance=ExtResource("4")]
+position = Vector2(460.8, -0.0)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(537.6, -27.5)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(582.4, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(627.2, -27.5)
+
+[node name="glass1" parent="." instance=ExtResource("3")]
+position = Vector2(755.2, -0.0)
+
+[node name="red2" parent="." instance=ExtResource("4")]
+position = Vector2(985.6, -0.0)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1062.4, -27.5)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1107.2, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1152.0, -27.5)
