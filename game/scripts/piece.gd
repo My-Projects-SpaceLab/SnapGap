@@ -75,11 +75,15 @@ func lands_on_me() -> bool:
 		for hold in [true, false]:
 			var pts: PackedVector2Array = jump_points(design_speed(), hold, y0)
 			var prev_feet := INF
+			var g := Tuning.LAND_GRACE_X * PX
 			for q in pts:
 				var feet: float = c.position.y + q.y + Tuning.HITBOX_H * 0.5 * PX   # px, up = negative
 				var left: float = c.position.x + q.x - Tuning.HITBOX_W * 0.5 * PX
-				if prev_feet != INF and prev_feet <= position.y and feet >= position.y:
-					if left + Tuning.HITBOX_W * PX > position.x and left < position.x + width_m * PX:
+				if prev_feet != INF and left + Tuning.HITBOX_W * PX + g > position.x and left - g < position.x + width_m * PX:
+					var vy_m := (prev_feet - feet) / PX / Tuning.DT        # m/s, up = positive
+					var crossing := vy_m <= 0.0 and prev_feet <= position.y and feet >= position.y
+					var pop := vy_m <= Tuning.LAND_SNAP_VY and feet > position.y and feet <= position.y + Tuning.LAND_SNAP_UP * PX
+					if crossing or pop:
 						return true
 				prev_feet = feet
 	return false

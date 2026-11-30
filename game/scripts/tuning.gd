@@ -39,6 +39,11 @@ const MAX_FALL := 18.0
 const COYOTE := 0.085                 # late-jump grace after running off an edge (s)
 const JUMP_BUFFER := 0.12             # a tap this long before landing still jumps (s)
 const APEX_VY := 1.0                  # |vertical speed| below this = "at the top" (coach cue)
+# Forgiving landing on bricks and steps ("if it looks like you're on it, you're on it"):
+const LAND_GRACE_X := 0.2             # a brick / step counts this much wider on each side for landing
+const LAND_SNAP_UP := 0.25            # feet up to this far BELOW the top still pop up onto it...
+const LAND_SNAP_VY := 2.0             # ...when rising slower than this (near the top) or falling
+const JUMP_HINT_STAGES := 2           # stages 0..2 show a glowing hint on the ground at take-off spots
 
 # ============================ MAGIC HOLE ============================
 const THROW_RANGE := 8.0

@@ -1005,8 +1005,8 @@ func runner_physics(dt: float) -> void:
 	# walked off the end of a block you were standing on
 	if on_ground and ry > 0.001 and not standing_on_block():
 		on_ground = false
-	# landing on top of a block (one-way: only when coming down onto its top)
-	if not on_ground and vy <= 0.0:
+	# landing on top of a block (one-way; forgiving near its edges and near the top of a jump)
+	if not on_ground and vy <= Tuning.LAND_SNAP_VY:
 		var top := block_landing(prev_ry)
 		if top >= 0.0:
 			land(top)
@@ -1030,23 +1030,31 @@ func land(top: float) -> void:
 	bot_hold = false
 
 
+func over_block(o: Dictionary) -> bool:
+	## horizontally over a block's top, with the landing grace on both sides
+	var g := Tuning.LAND_GRACE_X
+	return px + Tuning.HITBOX_W + g > o["x"] and px - g < o["x"] + o["w"]
+
+
 func standing_on_block() -> bool:
 	for o in objs:
-		if o["t"] == "block" and px + Tuning.HITBOX_W > o["x"] and px < o["x"] + o["w"] and absf(ry - o["y1"]) < 0.01:
+		if o["t"] == "block" and over_block(o) and absf(ry - o["y1"]) < 0.01:
 			return true
 	return false
 
 
 func block_landing(prev_y: float) -> float:
-	## top of the block the runner comes down onto this tick, or -1
+	## top of the block the runner lands on this tick, or -1:
+	##   coming down through its top, or (forgiving) feet just below the top near the jump's peak
 	var best := -1.0
 	for o in objs:
-		if o["t"] != "block":
+		if o["t"] != "block" or not over_block(o):
 			continue
-		if px + Tuning.HITBOX_W > o["x"] and px < o["x"] + o["w"]:
-			var top: float = o["y1"]
-			if prev_y >= top - 0.02 and ry <= top and top > best:
-				best = top
+		var top: float = o["y1"]
+		var crossing: bool = vy <= 0.0 and prev_y >= top - 0.02 and ry <= top
+		var pop: bool = ry < top and ry >= top - Tuning.LAND_SNAP_UP
+		if (crossing or pop) and top > best:
+			best = top
 	return best
 
 
@@ -1544,7 +1552,13 @@ func _draw() -> void:
 					draw_line(a2, a2 + Vector2(0, -(o["y1"] - o["y0"]) * ppm), Color(0.5, 0.25, 0.12), 2)
 					bx += 0.5
 				draw_rect(Rect2(br.position, Vector2(br.size.x, 3)), Color(0.95, 0.65, 0.4))
-		elif o["t"] == "mark" and (show_debug or not test_tpl.is_empty()):
+		elif o["t"] == "mark" and not tutorial and (Tuning.stage_index(run_m()) <= Tuning.JUMP_HINT_STAGES or show_debug or not test_tpl.is_empty()):
+			# a small glowing arrow on the surface: "jump here"
+			var hp := w2s(v, o["x"] + Tuning.HITBOX_W * 0.5, o["y"])
+			var glow := Color(0.5, 1.0, 0.6, 0.55)
+			draw_colored_polygon(PackedVector2Array([hp + Vector2(-9, -2), hp + Vector2(9, -2), hp + Vector2(0, -16)]), glow)
+			if not (show_debug or not test_tpl.is_empty()):
+				continue
 			var pts := Piece.jump_points(maxf(speed, 1.0), not o["tap"], o["y"])
 			var line := PackedVector2Array()
 			for q in pts:

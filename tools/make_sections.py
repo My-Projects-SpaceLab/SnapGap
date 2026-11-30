@@ -151,10 +151,10 @@ def check(sec, v):
                 vy -= C["G_FALL"] * DT
             vy = max(vy, -C["MAX_FALL"])
             ry += vy * DT
-        if on_ground and ry > 0.001 and not any(px + HB_W > b["x"] and px < b["x"] + b["w"] and abs(ry - b["y1"]) < 0.01 for b in blocks):
+        if on_ground and ry > 0.001 and not any(sim.over_block(b, px) and abs(ry - b["y1"]) < 0.01 for b in blocks):
             on_ground = False
-        if not on_ground and vy <= 0:
-            tops = [b["y1"] for b in blocks if px + HB_W > b["x"] and px < b["x"] + b["w"] and prev >= b["y1"] - 0.02 and ry <= b["y1"]]
+        if not on_ground and vy <= C["LAND_SNAP_VY"]:
+            tops = [b["y1"] for b in blocks if sim.land_ok(b, px, prev, ry, vy)]
             if tops:
                 ry, vy, on_ground, held = max(tops), 0.0, True, False
         over = any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)

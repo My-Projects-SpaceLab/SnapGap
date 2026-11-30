@@ -225,6 +225,21 @@ def hole_band(h):
     return (c - half, c + half)
 
 
+def over_block(b, px):
+    g = C["LAND_GRACE_X"]
+    return px + HB_W + g > b["x"] and px - g < b["x"] + b["w"]
+
+
+def land_ok(b, px, prev_ry, ry, vy):
+    """main.gd block_landing: coming down through the top, or feet just below it near the peak"""
+    if not over_block(b, px):
+        return False
+    top = b["y1"]
+    crossing = vy <= 0 and prev_ry >= top - 0.02 and ry <= top
+    pop = top - C["LAND_SNAP_UP"] <= ry < top
+    return crossing or pop
+
+
 def grade_of(ttc, perfect, good):
     if ttc < C["HOLE_OPEN_S"]:
         return "late"
@@ -303,10 +318,10 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
             vy = max(vy, -C["MAX_FALL"])
             ry += vy * DT
         # blocks: walk off an edge / land on top (one-way)
-        if on_ground and ry > 0.001 and not any(px + HB_W > b["x"] and px < b["x"] + b["w"] and abs(ry - b["y1"]) < 0.01 for b in blocks):
+        if on_ground and ry > 0.001 and not any(over_block(b, px) and abs(ry - b["y1"]) < 0.01 for b in blocks):
             on_ground = False
-        if not on_ground and vy <= 0:
-            tops = [b["y1"] for b in blocks if px + HB_W > b["x"] and px < b["x"] + b["w"] and prev_ry >= b["y1"] - 0.02 and ry <= b["y1"]]
+        if not on_ground and vy <= C["LAND_SNAP_VY"]:
+            tops = [b["y1"] for b in blocks if land_ok(b, px, prev_ry, ry, vy)]
             if tops:
                 ry, vy, on_ground, held = max(tops), 0.0, True, False
         supported = not any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)

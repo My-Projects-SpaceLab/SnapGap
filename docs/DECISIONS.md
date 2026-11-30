@@ -234,3 +234,10 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **Mix:** 60% of the track comes from sections (`SECTION_SHARE`), the rest from generated patterns; each section has `stage_from` and `weight`.
 - **Test bench:** `scenes/play_section.tscn` plays one chosen section on a loop (+ / − speed, B autopilot, white jump paths).
 - **Starter set:** 11 sections written by `tools/make_sections.py` from the real jump physics; a perfect-timing bot passes all of them at 8, 10 and 13 m/s and collects every coin.
+
+## D55 — Forgiving landing + jump-spot hints (2026-11-30, owner: "it looks like I'm on the brick but I fall")
+- **Problem:** the runner is drawn 0.60 m wide (and stretched on take-off) but its hitbox is 0.44 m, and landing needed an exact downward crossing of the top. What the player saw didn't match the rule.
+- **Decision:** bricks and steps count 0.2 m wider on each side for landing (`LAND_GRACE_X`); feet up to 0.25 m below the top pop up onto it when near the jump's peak or falling (`LAND_SNAP_UP`, `LAND_SNAP_VY`). Same rule in the game, the editor's green / red brick outline, `tools/sim.py` and `tools/make_sections.py`.
+- **Jump spots:** the player always chooses when to jump. Take-off markers guide the autopilot and coins; in stages 0–2 (and the test bench) they also show a small glowing arrow on the ground. Later stages rely on coins and shapes.
+- **Editor:** take-off markers snap to the ground or the top of a brick / step; arcs start at the marker's real height; bricks show green (reachable) or red (nothing lands on it).
+- **Result:** step window 267 → 317 ms, brick gap 358 → 417 ms; all 11 sections still pass at 8 / 10 / 13 m/s.
