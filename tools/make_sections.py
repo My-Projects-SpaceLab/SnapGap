@@ -101,23 +101,43 @@ class Section:
             f.write("\n".join(lines) + "\n")
 
 
+WALL_KINDS = ("wall", "glass", "wood", "red", "dropwall")
+C_WALLS = {k: sim.WALLS[k] for k in ("wood", "red")}   # tuning.gd WALLS
+
+
+def wall_width(it):
+    k = it["kind"]
+    if k in C_WALLS:
+        return C_WALLS[k]["thick"]
+    return max(it.get("width_m", 0.0), 0.3 if k == "glass" else 0.5)
+
+
 def check(sec, v, info=None):
     """MACHINE bot plays the section at speed v: jumps at each take-off marker (hold or tap),
     throws at each wall 0.21 s before contact. Same rules as the game (hole rule B, blocks one-way,
     steps solid, gaps, glass holes never close). Returns (passed, coins_taken, coins_total)."""
     sc = v / V
     brick_t = sim.BRICK_LOW[1] - sim.BRICK_LOW[0]
-    walls, hurdles, pits, blocks, coins, takes = [], [], [], [], [], []
+    walls, hurdles, pits, blocks, coins, takes, springs = [], [], [], [], [], [], []
     x0 = 6.0
+    spans = [(i["x"], i["x"] + wall_width(i)) for i in sec.items if i["kind"] in WALL_KINDS]
     for it in sorted(sec.items, key=lambda i: i["x"]):
         x = x0 + it["x"] * sc
         k = it["kind"]
+        if k in ("coin", "power"):          # coins inside a wall keep their place in it (walls don't stretch)
+            for a, b in spans:
+                if a <= it["x"] <= b:
+                    x = x0 + a * sc + (it["x"] - a)
         if k == "takeoff":
             takes.append((x, not it.get("tap", False)))
-        elif k in ("wall", "glass"):
-            ww = max(it.get("width_m", 0.0), 0.5 if k == "wall" else 0.3)
-            walls.append(dict(x=x, w=ww, hole=None, base=it["y"],
-                              open_m=(sim.wide_open_m(10.4, ww) if k == "wall" else -1.0)))
+        elif k in WALL_KINDS:
+            ww = wall_width(it)
+            om = -1.0 if k == "glass" else (C_WALLS[k]["open_m"] if k in ("wood", "red") else sim.wide_open_m(10.4, ww))
+            walls.append(dict(x=x, w=ww, hole=None, base=it["y"], open_m=om, mat=k))
+        elif k == "spring":
+            springs.append(dict(x=x, w=C["SPRING_W"], y=it["y"]))
+        elif k == "crumble":
+            blocks.append(dict(x=x, w=it["width_m"] * sc, y0=it["y"] - brick_t, y1=it["y"], solid=False, crumble=True))
         elif k == "hurdle":
             hurdles.append(dict(x=x, w=C["HURDLE_W"], base=it["y"]))
         elif k == "gap":
@@ -130,6 +150,7 @@ def check(sec, v, info=None):
             coins.append([x, it["y"], False])
     end = x0 + max(i["x"] + i.get("width_m", 0.0) for i in sec.items) * sc + 6.0   # past gaps / bricks too
     px, ry, vy, on_ground, held, released, jbuf, coyote = 0.0, 0.0, 0.0, True, False, False, 0.0, 0.0
+    spring_air = False
     ti = 0
 
     def fail(why):
@@ -143,33 +164,49 @@ def check(sec, v, info=None):
             jbuf, held = C["JUMP_BUFFER"], takes[ti][1]
             ti += 1
         front = px + HB_W
-        for w in walls:
-            if w["hole"] is None and w["x"] + w["w"] > px and w["base"] <= ry + HB_H:
-                if (w["x"] - front) / v <= 0.21:
+        for w in walls:                     # one hole at a time: only the nearest wall not yet passed
+            if w["x"] + w["w"] > px and w["base"] <= ry + HB_H:
+                if w["hole"] is None and (w["x"] - front) / v <= 0.21:
                     w["hole"] = dict(ran=0.0, ready_m=C["HOLE_OPEN_S"] * v, shrink_m=C["SNAP_SHRINK_S"] * v,
                                      open_m=w["open_m"], locked=False, margin=0.8, floor_snap=1.0,
                                      air=False, floor=True, core_b=0.0, core_t=C["HOLE_H"], base=w["base"])
                 break
+        # spring pads fire before a jump
+        if on_ground:
+            for sp in springs:
+                if abs(ry - sp["y"]) < 0.02 and px + HB_W > sp["x"] + 0.1 and px < sp["x"] + sp["w"] - 0.1:
+                    vy, on_ground, coyote, jbuf, released, spring_air = C["SPRING_V"], False, 0.0, 0.0, False, True
+                    break
         # physics
         jbuf -= DT
         coyote = C["COYOTE"] if on_ground else coyote - DT
         if jbuf > 0 and coyote > 0:
-            vy, on_ground, jbuf, coyote, released = C["JUMP_V"], False, 0.0, 0.0, False
+            vy, on_ground, jbuf, coyote, released, spring_air = C["JUMP_V"], False, 0.0, 0.0, False, False
         prev = ry
         if not on_ground:
             gk = 1.0 - C["AIR_ASSIST"] if sim.near_holed(walls, px) else 1.0
             if vy > 0:
-                released = released or not held
+                released = (released or not held) and not spring_air
                 vy -= (C["G_RELEASE"] if released else C["G_HOLD"]) * gk * DT
             else:
                 vy -= C["G_FALL"] * gk * DT
             vy = max(vy, -C["MAX_FALL"])
             ry += vy * DT
-        ry, vy, on_ground, landed, dead = sim.ground_step(px, ry, vy, prev, on_ground, blocks, pits)
+        live = [b for b in blocks if not b.get("gone")]
+        ry, vy, on_ground, landed, dead = sim.ground_step(px, ry, vy, prev, on_ground, live, pits)
         if landed:
-            held = False
+            held, spring_air = False, False
         if dead:
             return fail('fell / hit the edge')
+        # crumbling bricks: start when stood on, gone CRUMBLE_S later
+        for b in live:
+            if b.get("crumble"):
+                if "t" not in b and on_ground and sim.over_block(b, px) and abs(ry - b["y1"]) < 0.01:
+                    b["t"] = C["CRUMBLE_S"]
+                elif "t" in b:
+                    b["t"] -= DT
+                    if b["t"] <= 0:
+                        b["gone"] = True
         px += v * DT
         for w in walls:
             h = w["hole"]
@@ -357,6 +394,117 @@ def s38():
 OWNER_STYLE = (s30, s31, s32, s33, s34, s35, s36, s37, s38)
 
 
+# ---------- new pieces (D68): spring pads, crumbling bricks, drop / wood / red walls ----------
+U_TOP = sim.BRICK_UNDER[1]
+
+def spring_path(y0=0.0):
+    y, vy, out = y0, C["SPRING_V"], []
+    while True:
+        vy -= (C["G_HOLD"] if vy > 0 else C["G_FALL"]) * DT
+        vy = max(vy, -C["MAX_FALL"]); y += vy * DT
+        if vy < 0 and y <= max(0.0, y0) and len(out) > 5: break
+        out.append(y)
+    return out
+
+def spring_wall_x(sx, after_peak=0.05):
+    p = spring_path(); k = max(range(len(p)), key=lambda i: p[i]) + int(round(after_peak / DT))
+    return sx + 0.1 - HB_W + HB_W + V * DT * (k + 1)
+
+def spring_coins(s, sx, n=4, y0=0.0):
+    p = spring_path(y0); k0 = max(range(len(p)), key=lambda i: p[i])
+    stp = max(int(round(C["COIN_SPACING"] / (V * DT))), 1)
+    for i in range(n):
+        k = max(k0 - (n - 1) * stp + i * stp, 0)
+        s.add("coin", sx + 0.1 - HB_W + V * DT * (k + 1) + HB_W / 2, p[k] + HB_H / 2)
+
+def c40():
+    s = Section("s40_spring_shot", 2, 1.2, "Spring pad throws you high: hole the wall at the top of the flight. Then a hop.")
+    s.add("spring", 3.0); spring_coins(s, 3.0)
+    s.add("wall", spring_wall_x(3.0), air=True)
+    s.take(15.0, coins=3); s.add("hurdle", 16.6)
+    s.add("wall", 21.0); s.coins_line(22.2, 3, 0.0)
+    return s
+
+def c41():
+    s = Section("s41_crumble_hops", 3, 1.0, "Bricks over a gap fall 0.4 s after you land: hop, hop, hop, off.")
+    s.take(-0.6, hold=False)
+    s.add("gap", 0.0, width_m=20.0)
+    xs = [0.6, 5.2, 9.8, 14.4]
+    for i, bx in enumerate(xs):
+        s.add("crumble", bx, 1.0, width_m=2.2)
+        s.coins_line(bx + 0.5, 2, 1.0)
+        s.take(bx + 1.0, y0=1.0, hold=(i == len(xs) - 1))
+    return s
+
+def c42():
+    s = Section("s42_drop_rain", 5, 1.0, "Walls fall from the sky right in front of you: hole each one after it lands.")
+    s.add("dropwall", 4.0); s.coins_line(5.2, 3, 0.0)
+    s.take(9.2, hold=False, coins=3); s.add("hurdle", 10.8)
+    s.add("dropwall", 15.0, width_m=3.0); s.coins_line(15.6, 4, 0.0)
+    s.add("dropwall", 23.0); s.coins_line(24.2, 3, 0.0)
+    return s
+
+def c43():
+    s = Section("s43_wood_and_glass", 3, 1.0, "Thick wood (its hole closes sooner), glass, wood again, a hop in between.")
+    s.add("wood", 3.0); s.coins_line(3.3, 2, 0.0)
+    s.add("glass", 9.5)
+    s.take(13.0, hold=False, coins=3); s.add("hurdle", 14.6)
+    s.add("wood", 18.5); s.coins_line(18.8, 2, 0.0)
+    return s
+
+def c44():
+    s = Section("s44_spring_to_roof", 3, 1.0, "Spring up onto a high brick roof, hole the wall standing on it, drop down.")
+    s.add("spring", 3.0); spring_coins(s, 3.0, 3)
+    s.add("brick", 7.5, 2.5, width_m=9.0)
+    s.add("wall", 11.8, 2.5); s.coins_line(13.0, 3, 2.5)
+    s.add("wall", 22.0); s.coins_line(23.2, 3, 0.0)
+    return s
+
+def c45():
+    s = Section("s45_pit_spring", 4, 1.0, "Drop into the gap, a spring down there shoots you out over the edge, straight into a falling wall.")
+    s.add("gap", 3.0, width_m=10.0)
+    s.add("brick", 3.3, U_TOP, width_m=7.5)
+    s.coins_line(5.0, 3, U_TOP)
+    s.add("spring", 9.4, U_TOP)
+    s.add("dropwall", 21.0); s.coins_line(22.2, 3, 0.0)
+    return s
+
+def c46():
+    s = Section("s46_red_alert", 6, 1.0, "Red walls snap shut fast: throw late. Tap between them, a glass to breathe.")
+    s.add("red", 4.0); s.coins_line(5.2, 3, 0.0)
+    s.take(9.0, hold=False, coins=3); s.add("hurdle", 10.6)
+    s.add("red", 14.5); s.coins_line(15.7, 3, 0.0)
+    s.add("glass", 20.0)
+    s.add("red", 25.0); s.coins_line(26.2, 3, 0.0)
+    return s
+
+def c47():
+    s = Section("s47_crumble_to_spring", 5, 1.0, "Crumbling bricks over a gap, land on a spring, air-hole at the top.")
+    s.take(-0.6, hold=False)
+    s.add("gap", 0.0, width_m=10.0)
+    s.add("crumble", 0.6, 1.0, width_m=2.2); s.coins_line(1.0, 2, 1.0); s.take(1.6, y0=1.0, hold=False)
+    s.add("crumble", 5.2, 1.0, width_m=2.2); s.coins_line(5.6, 2, 1.0); s.take(6.2, y0=1.0)
+    sx = 12.0
+    s.add("spring", sx); spring_coins(s, sx, 3)
+    s.add("wall", spring_wall_x(sx), air=True)
+    return s
+
+def c48():
+    s = Section("s48_gauntlet", 6, 0.7, "Everything: drop wall, spring, air hole, crumbling landing, wood wall.")
+    s.add("dropwall", 3.0); s.coins_line(4.2, 2, 0.0)
+    sx = 8.5
+    s.add("spring", sx); spring_coins(s, sx, 3)
+    s.add("wall", spring_wall_x(sx), air=True)
+    s.take(17.0)
+    s.add("gap", 18.0, width_m=6.5)
+    s.add("crumble", 18.8, 1.0, width_m=2.6); s.coins_line(19.4, 2, 1.0); s.take(20.4, y0=1.0)
+    s.add("wood", 31.0); s.coins_line(31.3, 2, 0.0)
+    return s
+
+
+CREATIVE = (c40, c41, c42, c43, c44, c45, c46, c47, c48)
+
+
 def main():
     held, tap = path(True), path(False)
     kH, kT = peak(held), peak(tap)
@@ -507,6 +655,8 @@ def main():
     S.append(s)
 
     for f in OWNER_STYLE:
+        S.append(fit(f()))
+    for f in CREATIVE:
         S.append(fit(f()))
 
     for sec in S:

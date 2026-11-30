@@ -58,6 +58,7 @@ AIR_GRADE_ROOM = load_literal(TUNING, "AIR_GRADE_ROOM")
 BRICK_LOW = load_literal(TUNING, "BRICK_LOW")
 BRICK_HIGH = load_literal(TUNING, "BRICK_HIGH")
 BRICK_UNDER = load_literal(TUNING, "BRICK_UNDER")
+WALLS = load_literal(TUNING, "WALLS")
 BRICK_UNDER2 = load_literal(TUNING, "BRICK_UNDER2")
 BRICK_ROW_LEN = load_literal(TUNING, "BRICK_ROW_LEN")
 
@@ -200,6 +201,13 @@ def build(kind, x, v, open_m=9.6, margin=0.8):
     if kind == "wall":
         walls.append(dict(x=x, w=BRICK_T, open_m=open_m, hole=None, air=False))
         end = x + BRICK_T
+        coins = [[end + 0.8 + i * 0.7, 0.45, False] for i in range(3)]
+    elif kind in ("wood_wall", "red_wall", "drop_wall"):
+        mat = {"wood_wall": "wood", "red_wall": "red", "drop_wall": "brick"}[kind]
+        th = WALLS[mat]["thick"]
+        om = open_m if mat == "brick" else WALLS[mat]["open_m"]
+        walls.append(dict(x=x, w=th, open_m=om, hole=None, air=False))
+        end = x + th
         coins = [[end + 0.8 + i * 0.7, 0.45, False] for i in range(3)]
     elif kind in ("wide_wall", "big_wall"):
         ww = C["WIDE_WALL_W"] if kind == "wide_wall" else C["BIG_WALL_W"]
@@ -431,7 +439,7 @@ def tick_of_x(x, v):
 
 def analyse(kind, v, margin, open_m):
     walls, hurdles, pits, coins, take, end = build(kind, PIECE_X, v, open_m, margin)
-    needs_jump = kind not in ("wall", "wide_wall", "big_wall")
+    needs_jump = kind not in ("wall", "wide_wall", "big_wall", "wood_wall", "red_wall", "drop_wall")
     needs_throw = bool(walls)
     if not needs_jump:
         ok_t = [t for t in range(0, tick_of_x(end, v)) if play(kind, v, None, t, margin=margin, open_m=open_m)[0]]
@@ -497,7 +505,8 @@ def human_pass_rate(kind, v, st, skill, n, rnd):
     return ok / n, (perf / thrown if thrown else None)
 
 
-PIECE_OF = {"wall": "wall", "glass": "wall", "wide_wall": "wide_wall", "big_wall": "big_wall", "hurdle": "hurdle", "pit": "pit",
+PIECE_OF = {"wall": "wall", "glass": "wall", "wide_wall": "wide_wall", "big_wall": "big_wall",
+            "wood_wall": "wood_wall", "red_wall": "red_wall", "drop_wall": "drop_wall", "spring_wall": None, "hurdle": "hurdle", "pit": "pit",
             "hurdle_wall": "hurdle_wall", "bridge": "bridge", "step": "step", "step_up": "step_up",
             "brick_row": None, "brick_stairs": None, "brick_gap": "brick_gap"}
 BLOCK_KINDS = ("step", "step_up", "brick_gap", "brick_row", "brick_stairs")
@@ -525,7 +534,7 @@ def stage_mix(st):
 def skills_report(n=300):
     import random
     rnd = random.Random(7)
-    kinds = ["wall", "wide_wall", "big_wall", "hurdle", "pit", "hurdle_wall", "bridge", "step", "step_up", "brick_gap"]
+    kinds = ["wall", "wide_wall", "big_wall", "wood_wall", "red_wall", "drop_wall", "hurdle", "pit", "hurdle_wall", "bridge", "step", "step_up", "brick_gap"]
     ends = [s["from"] for s in STAGES[1:]] + [STAGES[-1]["from"] + 2000.0]
     print("\n== Skill tiers: pass rate per piece (Perfect rate on throws) ==")
     reach = {}
@@ -536,7 +545,8 @@ def skills_report(n=300):
             v = speed_at((st["from"] + ends[si]) / 2)
             rates, row = {}, []
             for k in kinds:
-                if k in ("hurdle_wall", "bridge", "step", "step_up", "brick_gap", "wide_wall", "big_wall") and not any(
+                if k in ("hurdle_wall", "bridge", "step", "step_up", "brick_gap", "wide_wall", "big_wall",
+                         "wood_wall", "red_wall", "drop_wall") and not any(
                         k in [pc[0] for pc in PATTERNS[n_]["pieces"]] for n_ in st["p"]):
                     continue
                 r, pr = human_pass_rate(k, v, st, skill, n, rnd)

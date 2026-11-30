@@ -24,7 +24,7 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `game/scenes/coin_lab.tscn` | Coin lab scene: open it and press F6. |
 | `game/scripts/piece.gd` + `game/scenes/pieces/*.tscn` | Draggable track pieces for hand-made sections (wall, glass, hurdle, gap, brick, step, coin, power, takeoff). They draw themselves in the editor; take-off markers draw the jump path. |
 | `game/scripts/section.gd` | A hand-made section's root: grid, height guides, stage / weight / design speed, "Snap coins to jump paths" button. |
-| `game/sections/*.tscn` | The hand-made sections the game uses (23: starters s01–s22 incl. under-ground s21/s22, and s30–s38 = medium / hard in the owner's style; add your own here). |
+| `game/sections/*.tscn` | The hand-made sections the game uses (32: starters s01–s22, s30–s38 in the owner's style, s40–s48 with the new pieces; add your own here). |
 | `game/scripts/play_section.gd` + `game/scenes/play_section.tscn` | Test bench: plays one section on a loop. Pick it in the Inspector, press F6. |
 
 ## Design and analysis
@@ -52,3 +52,4 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `.gitignore` | Keeps Godot's cache, exports and Python caches out of git. |
 | `tools/character_preview.py` | Renders `docs/character_preview.png`: the character from `main.gd` draw_runner with the same shapes, in run / jump / fall poses and all 3 forms. Lets us check the look without Godot. |
 | `docs/character_preview.png` | That preview picture. |
+| `game/scenes/pieces/wood.tscn`, `red.tscn`, `dropwall.tscn`, `spring.tscn`, `crumble.tscn` | The new editor pieces (D68). Drag them into a section like the others: walls snap to the surface under them, the spring shows its launch arc, the crumbling brick shows green / red reachability. |

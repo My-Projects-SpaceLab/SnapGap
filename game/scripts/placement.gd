@@ -5,7 +5,7 @@ extends RefCounted
 
 const Tuning = preload("res://scripts/tuning.gd")
 
-const JUMP_PIECES := ["hurdle", "pit", "hurdle_wall", "bridge", "brick_row", "brick_stairs",
+const JUMP_PIECES := ["hurdle", "pit", "hurdle_wall", "bridge", "brick_row", "brick_stairs", "spring_wall",
 	"step", "step_up", "brick_gap"]
 
 
@@ -19,6 +19,10 @@ static func make_wall(x: float, mat: String, open_m: float, tut := false, w := -
 
 static func make_hurdle(x: float) -> Dictionary:
 	return {"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": false, "passed": false}
+
+
+static func make_spring(x: float, y: float) -> Dictionary:
+	return {"t": "spring", "x": x, "w": Tuning.SPRING_W, "y": y, "passed": false, "push": 0.0}
 
 
 static func make_block(x: float, w: float, y0: float, y1: float, solid: bool) -> Dictionary:
@@ -95,6 +99,37 @@ static func place(out: Array, kind: String, x: float, st: Dictionary, v: float,
 			out.append(make_wall(x, "brick", st["brick_open_m"], false, ww))
 			coin_line(out, x + 0.6, int(ww / Tuning.COIN_LINE_GAP), Tuning.HITBOX_H * 0.5)   # coins inside the tunnel
 			res["end"] = x + ww
+		"wood_wall", "red_wall", "drop_wall":
+			# D68: wood = thick, closes sooner; red = snaps fast; drop = falls from the sky just before you
+			var mat := "wood" if kind == "wood_wall" else ("red" if kind == "red_wall" else "brick")
+			var om: float = st["brick_open_m"] if mat == "brick" else Tuning.WALLS[mat]["open_m"]
+			var dw := make_wall(x, mat, om)
+			if kind == "drop_wall":
+				dw["drop_y"] = Tuning.DROP_FROM_Y
+			out.append(dw)
+			var e2: float = x + dw["w"]
+			coin_line(out, e2 + Tuning.COIN_SPACING, Tuning.COINS_AFTER_WALL, Tuning.HITBOX_H * 0.5)
+			res["end"] = e2
+		"spring_wall":
+			# D68: a spring pad throws you high; a wall waits just after the top of that arc:
+			# hole it in the air while you fly (the physics chain: pad -> arc -> air hole -> landing)
+			var sp_path := Tuning.spring_path()
+			var sk := 0
+			for k in sp_path.size():
+				if sp_path[k] > sp_path[sk]:
+					sk = k
+			out.append(make_spring(x, 0.0))
+			var l0 := x + 0.1 - Tuning.HITBOX_W            # runner's left edge when the pad fires
+			var kc2 := sk + int(round(Tuning.AIR_CONTACT_AFTER_PEAK / Tuning.DT))
+			var wx2 := l0 + Tuning.HITBOX_W + v * Tuning.DT * (kc2 + 1)
+			var w2 := make_wall(wx2, "brick", st["brick_open_m"])
+			w2["air"] = true
+			out.append(w2)
+			var stp := maxi(int(round(Tuning.COIN_SPACING / (v * Tuning.DT))), 1)
+			for i in Tuning.COINS_AIR:
+				var k2 := clampi(sk - (Tuning.COINS_AIR - 1) * stp + i * stp, 0, sp_path.size() - 1)
+				coin(out, l0 + v * Tuning.DT * (k2 + 1) + Tuning.HITBOX_W * 0.5, sp_path[k2] + Tuning.HITBOX_H * 0.5)
+			res["end"] = maxf(wx2 + Tuning.WALLS["brick"]["thick"], l0 + Tuning.HITBOX_W + v * Tuning.DT * sp_path.size())
 		"glass":
 			out.append(make_wall(x, "glass", -1.0))     # needs a hole; the hole never closes
 			res["end"] = x + Tuning.WALLS["glass"]["thick"]

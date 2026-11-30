@@ -2,6 +2,24 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 18 — 2026-11-30 (new pieces, creative sections, power-ups, crystals)
+
+**Owner:** wanted NEW creative sections with new objects (not medium / hard copies; s30–s38 may stay); their own chunks have no take-offs on purpose (the player times it); chunks must join with flat ground; coins inside a wall must not move with speed; you could throw 2–3 holes ahead: stop it; power-ups: double score, shield until hit, magnet, auto hole 7 s from 1,000 m in the first game and 500 m after; timer bars; evolution by items (7 Perfect in a row = 1; new best over 1,000 m = 1, or 2 if +300 m; 30 for Gapster, 70 for Gaplord); new obstacles and walls.
+
+**Done** (D65–D68)
+- One hole at a time: only the nearest wall you have not passed can be holed.
+- Coins (and power-ups) inside a wall keep their exact place in it at any speed (walls never stretch).
+- 0.6 s of flat ground before every section (sections may start with a gap or a take-off before 0).
+- Power-ups: double = score x2 (and coins x2); auto hole 7 s, appears from 1,000 m in the first game, 500 m after; each active power shows its name and a depleting bar (blinks near the end).
+- Crystals: shards from 7 Perfect in a row and from new bests past 1,000 m; HUD bar to the next form; "+N crystals" on the death screen; saved.
+- New pieces: spring pad, crumbling brick, drop wall, wood wall, red wall (game, editor pieces, generated patterns, bot checker, skill sim). Brought in by distance: spring 350 m, wood 600 m, drop 1,300 m, red 2,000 m.
+- Tuned with the skill sim: wood hole 7.8 m, red 7.0 m (first tries 6.8 / 5.8 let only ~10% of average players through).
+- 9 new sections s40–s48 built around the new pieces. All 32 sections pass at 8 / 10 / 13 m/s with every coin.
+
+**Skill sim (typical run, before the wood / red tuning):** beginner 606 m, average 739 m, good 1,443 m, pro 3,319 m.
+
+**Not tested in Godot yet.**
+
 ## Session 17 — 2026-11-30 (wide walls, speed curve, owner chunks, the character)
 
 **Owner:** sent 5 chunks (s12–s16); walls they made 3–4 m wide did not behave like a tunnel; the hole should stay open longer on wider walls and less with speed; training: only the failed piece comes back, ~7 s before it; speed ~9 at 45 s, 10 at 60 s, 11 at 80 s; introduce other walls slowly; use their character and its evolutions (no extra powers from the art).

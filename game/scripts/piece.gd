@@ -7,7 +7,8 @@ extends Node2D
 const Tuning = preload("res://scripts/tuning.gd")
 const PX := Tuning.SECTION_PX_PER_M
 
-@export_enum("wall", "glass", "hurdle", "gap", "brick", "step", "coin", "power", "takeoff") var kind: String = "wall":
+@export_enum("wall", "glass", "hurdle", "gap", "brick", "step", "coin", "power", "takeoff",
+	"wood", "red", "dropwall", "spring", "crumble") var kind: String = "wall":
 	set(value):
 		kind = value
 		queue_redraw()
@@ -37,22 +38,24 @@ func _process(_delta: float) -> void:
 		# the top of a brick / step under them (drag them up onto a brick and they snap to its top)
 		if kind in ["gap", "step"] and position.y != 0.0:
 			position.y = 0.0
-		if kind in ["wall", "glass", "hurdle"]:
+		if kind in ["wall", "glass", "hurdle", "wood", "red", "dropwall"]:
 			var w_m: float = Tuning.HURDLE_W if kind == "hurdle" else wall_w()
 			var gy := surface_y(position.x + w_m * 0.5 * PX, position.y)
 			if gy != position.y:
 				position.y = gy
 		# a take-off marker sits on a surface: the ground, or the top of a brick / step under it
-		if kind == "takeoff":
-			var sy := surface_y(position.x + Tuning.HITBOX_W * 0.5 * PX, position.y)
+		if kind in ["takeoff", "spring"]:
+			var sy := surface_y(position.x + (Tuning.HITBOX_W if kind == "takeoff" else Tuning.SPRING_W) * 0.5 * PX, position.y)
 			if sy != position.y:
 				position.y = sy
 		queue_redraw()
 
 
 func wall_w() -> float:
-	## wall / glass: width_m (0.5 / 0.3 = normal; wider = a wide wall, D62)
-	return maxf(width_m, Tuning.WALLS["brick" if kind == "wall" else "glass"]["thick"])
+	## wall / glass: width_m (0.5 / 0.3 = normal; wider = a wide wall, D62). wood / red: fixed thickness.
+	if kind in ["wood", "red"]:
+		return Tuning.WALLS[kind]["thick"]
+	return maxf(width_m, Tuning.WALLS["glass" if kind == "glass" else "brick"]["thick"])
 
 
 func surface_y(x_px: float, near_y: float) -> float:
@@ -65,7 +68,7 @@ func surface_y(x_px: float, near_y: float) -> float:
 		if c == self or not ("kind" in c):
 			continue
 		var top := INF
-		if c.kind == "brick":
+		if c.kind in ["brick", "crumble"]:
 			top = c.position.y
 		elif c.kind == "step":
 			top = -c.height_m * PX
@@ -143,6 +146,39 @@ func _draw() -> void:
 				draw_rect(Rect2(0, -Tuning.HOLE_H * PX, wall_w() * PX, Tuning.HOLE_H * PX), Color(0.2, 0.1, 0.25, 0.35))
 			if air:
 				draw_rect(Rect2(-4, -2.6 * PX, wall_w() * PX + 8, 1.6 * PX), Color(0.75, 0.4, 1.0, 0.35))
+		"wood", "red", "dropwall":
+			var wh2 := (Tuning.WALL_H + position.y / PX) * PX
+			var wc := Color(0.55, 0.37, 0.2) if kind == "wood" else (Color(0.72, 0.1, 0.14) if kind == "red" else Color(0.62, 0.3, 0.22))
+			draw_rect(Rect2(0, -wh2, wall_w() * PX, wh2), wc)
+			if kind == "dropwall":
+				# falls from the sky just before you reach it: arrow down
+				var mx := wall_w() * 0.5 * PX
+				draw_line(Vector2(mx, -wh2 - 1.5 * PX), Vector2(mx, -wh2 - 0.3 * PX), Color(1, 0.4, 0.3), 4)
+				draw_colored_polygon(PackedVector2Array([Vector2(mx, -wh2), Vector2(mx - 12, -wh2 - 18), Vector2(mx + 12, -wh2 - 18)]), Color(1, 0.4, 0.3))
+			if air:
+				draw_rect(Rect2(-4, -2.6 * PX, wall_w() * PX + 8, 1.6 * PX), Color(0.75, 0.4, 1.0, 0.35))
+		"spring":
+			draw_rect(Rect2(0, -Tuning.SPRING_H * PX, Tuning.SPRING_W * PX, Tuning.SPRING_H * PX), Color(0.3, 0.3, 0.35))
+			draw_rect(Rect2(0, -(Tuning.SPRING_H + 0.08) * PX, Tuning.SPRING_W * PX, 0.08 * PX), Color(0.35, 1.0, 0.55))
+			if Engine.is_editor_hint():
+				# the launch arc (always the same): body-centre path
+				var sp := Tuning.spring_path()
+				var v2 := design_speed()
+				var l0 := 0.1 - Tuning.HITBOX_W
+				var pts := PackedVector2Array()
+				for k in sp.size():
+					pts.append(Vector2((l0 + v2 * Tuning.DT * (k + 1) + Tuning.HITBOX_W * 0.5) * PX, -(sp[k] + Tuning.HITBOX_H * 0.5) * PX))
+				if pts.size() > 1:
+					draw_polyline(pts, Color(0.5, 1.0, 0.7, 0.85), 3.0)
+		"crumble":
+			var cr := Rect2(0, 0, width_m * PX, (Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]) * PX)
+			draw_rect(cr, Color(0.7, 0.42, 0.25))
+			var cxp := 0.35 * PX
+			while cxp < width_m * PX:
+				draw_polyline(PackedVector2Array([Vector2(cxp, 0), Vector2(cxp + 6, 6), Vector2(cxp + 1, 12), Vector2(cxp + 7, cr.size.y)]), Color(0.35, 0.18, 0.1), 2.0)
+				cxp += 0.7 * PX
+			if Engine.is_editor_hint():
+				draw_rect(cr.grow(3), Color(0.3, 1.0, 0.4) if lands_on_me() else Color(1.0, 0.25, 0.25), false, 3.0)
 		"glass":
 			var gh := (Tuning.WALL_H + position.y / PX) * PX
 			draw_rect(Rect2(0, -gh, wall_w() * PX, gh), Color(0.6, 0.85, 1.0, 0.5))

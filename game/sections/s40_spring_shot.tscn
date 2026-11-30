@@ -1,0 +1,61 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/spring.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="6"]
+
+[node name="s40_spring_shot" type="Node2D"]
+script = ExtResource("1")
+stage_from = 2
+weight = 1.2
+design_speed = 8.0
+notes = "Spring pad throws you high: hole the wall at the top of the flight. Then a hop."
+
+[node name="spring1" parent="." instance=ExtResource("4")]
+position = Vector2(192.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(261.1, -118.7)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(312.3, -159.2)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(363.5, -183.6)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(414.7, -191.7)
+
+[node name="wall1" parent="." instance=ExtResource("6")]
+position = Vector2(454.4, -0.0)
+air = true
+
+[node name="takeoff1" parent="." instance=ExtResource("5")]
+position = Vector2(903.7, -0.0)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(1045.8, -119.2)
+
+[node name="hurdle1" parent="." instance=ExtResource("3")]
+position = Vector2(1062.4, -0.0)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1097.0, -127.6)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1148.2, -114.0)
+
+[node name="wall2" parent="." instance=ExtResource("6")]
+position = Vector2(1344.0, -0.0)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1420.8, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1465.6, -27.5)
+
+[node name="coin10" parent="." instance=ExtResource("2")]
+position = Vector2(1510.4, -27.5)

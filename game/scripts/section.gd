@@ -56,8 +56,14 @@ func length_m() -> float:
 	for c in get_children():
 		if "kind" in c:
 			var w := 0.5
-			if c.kind in ["gap", "brick", "step", "wall", "glass"]:
+			if c.kind in ["gap", "brick", "step", "wall", "glass", "crumble"]:
 				w = c.width_m
+			elif c.kind in ["wood", "red"]:
+				w = Tuning.WALLS[c.kind]["thick"]
+			elif c.kind == "spring":
+				w = Tuning.SPRING_W
+			elif c.kind == "dropwall":
+				w = maxf(c.width_m, 0.5)
 			end = maxf(end, c.position.x / PX + w)
 	return end
 

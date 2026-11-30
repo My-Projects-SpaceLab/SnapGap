@@ -1,0 +1,54 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/brick.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/spring.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="5"]
+
+[node name="s44_spring_to_roof" type="Node2D"]
+script = ExtResource("1")
+stage_from = 3
+weight = 1.0
+design_speed = 8.0
+notes = "Spring up onto a high brick roof, hole the wall standing on it, drop down."
+
+[node name="spring1" parent="." instance=ExtResource("4")]
+position = Vector2(192.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("3")]
+position = Vector2(312.3, -159.2)
+
+[node name="coin2" parent="." instance=ExtResource("3")]
+position = Vector2(363.5, -183.6)
+
+[node name="coin3" parent="." instance=ExtResource("3")]
+position = Vector2(414.7, -191.7)
+
+[node name="brick1" parent="." instance=ExtResource("2")]
+position = Vector2(480.0, -160.0)
+width_m = 9.0
+
+[node name="wall1" parent="." instance=ExtResource("5")]
+position = Vector2(755.2, -160.0)
+
+[node name="coin4" parent="." instance=ExtResource("3")]
+position = Vector2(832.0, -187.5)
+
+[node name="coin5" parent="." instance=ExtResource("3")]
+position = Vector2(876.8, -187.5)
+
+[node name="coin6" parent="." instance=ExtResource("3")]
+position = Vector2(921.6, -187.5)
+
+[node name="wall2" parent="." instance=ExtResource("5")]
+position = Vector2(1408.0, -0.0)
+
+[node name="coin7" parent="." instance=ExtResource("3")]
+position = Vector2(1484.8, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("3")]
+position = Vector2(1529.6, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("3")]
+position = Vector2(1574.4, -27.5)

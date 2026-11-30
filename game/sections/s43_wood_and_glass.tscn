@@ -1,0 +1,52 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/glass.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wood.tscn" id="6"]
+
+[node name="s43_wood_and_glass" type="Node2D"]
+script = ExtResource("1")
+stage_from = 3
+weight = 1.0
+design_speed = 8.0
+notes = "Thick wood (its hole closes sooner), glass, wood again, a hop in between."
+
+[node name="wood1" parent="." instance=ExtResource("6")]
+position = Vector2(192.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(211.2, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(256.0, -27.5)
+
+[node name="glass1" parent="." instance=ExtResource("3")]
+position = Vector2(608.0, -0.0)
+
+[node name="takeoff1" parent="." instance=ExtResource("5")]
+position = Vector2(826.9, -0.0)
+tap = true
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(887.9, -67.1)
+
+[node name="hurdle1" parent="." instance=ExtResource("4")]
+position = Vector2(934.4, -0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(939.1, -82.7)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(990.3, -69.5)
+
+[node name="wood2" parent="." instance=ExtResource("6")]
+position = Vector2(1184.0, -0.0)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1203.2, -27.5)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1248.0, -27.5)

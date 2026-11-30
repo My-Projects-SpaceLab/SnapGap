@@ -275,3 +275,25 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 ## D64 — The character (2026-11-30, owner's art)
 - **Decision:** drawn in code (no image files yet): teal long-eared creature, two-colour eyes, galaxy belly (the holes come from it: it glows with the combo and flares on a throw), crystal on the forehead. Forms by best distance (`FORMS`): Gappi 0 m, Gapster 800 m (crystal crown), Gaplord 2,000 m (big crown, floating shards). Only the look comes from the art; no extra powers.
 
+## D65 — One hole at a time; wall coins; joining sections (2026-11-30, owner)
+- **One hole:** only the nearest wall you have not passed can be holed; pressing again before you are through it does nothing (fizz). Same in the bot checker.
+- **Wall coins:** walls keep their real width at any speed, so coins and power-ups inside a wall keep their place in it; only positions between pieces stretch with speed.
+- **Joining:** every section gets `SECTION_LEAD_S` (0.6 s) of flat ground before its first piece.
+
+## D66 — Power-ups (2026-11-30, owner)
+- Double = score x2 (coins x2 too). Shield = protects until you get hit once. Magnet = 8 s. Auto hole = Perfect holes by themselves for 7 s (on the ground or in a jump); appears from 1,000 m in the first game ever, from 500 m in every game after.
+- HUD: each active power shows its name and a bar that empties (blinks in the last quarter).
+
+## D67 — Evolution by crystal shards (2026-11-30, owner)
+- 7 Perfect throws in a row = 1 shard. A new best distance (run of at least 1,000 m) = 1 shard, or 2 if it beats the old best by more than 300 m (the first time past 1,000 m counts as 2).
+- Gapster at 30 shards, Gaplord at 70. HUD bar shows shards toward the next form. Saved.
+
+## D68 — New pieces (2026-11-30, owner: "new obstacles and new walls")
+- **Spring pad:** launches you; the rise always uses the light gravity, so the arc is always the same (peak about 2.6 m). It fires before a jump. Generated as spring + air wall just after the top of the arc (hole it while flying).
+- **Crumbling brick:** falls 0.4 s after you land on it.
+- **Drop wall:** waits in the sky (shadow and arrow on the ground), slams down 0.55 s before you reach it; it can be holed only after it lands.
+- **Wood wall:** 1.5 m thick, its hole closes sooner (7.8 m of running after the throw): "STUCK".
+- **Red wall:** its hole snaps shut fast (7.0 m): throw late.
+- **Introduced by distance:** spring 350 m, wood 600 m, drop 1,300 m, red 2,000 m.
+- **Sections:** s40–s48.
+

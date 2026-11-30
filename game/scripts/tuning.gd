@@ -27,11 +27,18 @@ const HITBOX_H := 0.86
 const DRAW_W := 0.6
 const DRAW_H := 1.0
 # D64: the character evolves with your best distance (forms drawn in main.gd draw_runner)
+# D67: evolution by crystal shards (not by distance).
+#   every ITEM_STREAK Perfect throws in a row = 1 shard
+#   a new best distance (the run must reach ITEM_BEST_MIN_M): +1, or +2 if it beats it by more than ITEM_BEST_BIG_M
+#   (the first time you pass ITEM_BEST_MIN_M counts as a big one)
 const FORMS := [
-	{"name": "GAPPI", "best_m": 0.0},
-	{"name": "GAPSTER", "best_m": 800.0},
-	{"name": "GAPLORD", "best_m": 2000.0},
+	{"name": "GAPPI", "items": 0},
+	{"name": "GAPSTER", "items": 30},
+	{"name": "GAPLORD", "items": 70},
 ]
+const ITEM_STREAK := 7
+const ITEM_BEST_MIN_M := 1000.0
+const ITEM_BEST_BIG_M := 300.0
 const DT := 1.0 / 120.0               # physics tick (project setting physics_ticks_per_second)
 
 # ============================ JUMP ============================
@@ -78,14 +85,27 @@ const WALL_H := 5.0
 # D62: wide walls. The hole is a tunnel: it stays open longer by exactly the run through the
 # extra width (+ WIDE_OPEN_EXTRA_M), so the margin in metres is the same and in seconds it shrinks
 # as speed grows. Inside when it closes = stuck. In sections, set a wall's width_m (0.5 = normal).
+# D68: new pieces, brought in one by one with distance (see STAGES / PATTERNS)
+#   wood wall: 1.5 m thick and its hole closes sooner ("STUCK")
+#   red wall: thin, but its hole snaps shut fast: throw late (Perfect)
+#   drop wall: falls from the sky DROP_LEAD_S before you reach it; it can be holed only once it has landed
+#   spring pad: launches you, always the same high arc (light gravity on the way up)
+#   crumbling brick: falls CRUMBLE_S after you land on it
+const DROP_LEAD_S := 0.55
+const DROP_FALL_S := 0.12
+const DROP_FROM_Y := 7.0
+const SPRING_V := 11.5
+const SPRING_W := 1.2
+const SPRING_H := 0.18
+const CRUMBLE_S := 0.4
 const WIDE_WALL_W := 3.0
 const BIG_WALL_W := 4.5
 const WIDE_OPEN_EXTRA_M := 1.0
 const WALLS := {
 	"brick": {"thick": 0.5, "open_m": 9.6, "death": "CRUSHED"},
 	"glass": {"thick": 0.3, "open_m": -1.0, "death": "SMASHED INTO GLASS"},   # hole never closes
-	"wood": {"thick": 1.5, "open_m": 6.8, "death": "STUCK"},
-	"red": {"thick": 0.5, "open_m": 5.8, "death": "CRUSHED"},
+	"wood": {"thick": 1.5, "open_m": 7.8, "death": "STUCK"},          # D68: harder than brick, fair (sim)
+	"red": {"thick": 0.5, "open_m": 7.0, "death": "CRUSHED"},           # D68: snaps fast: throw late
 }
 const HURDLE_H := 0.5
 const HURDLE_W := 0.3
@@ -137,11 +157,12 @@ const POWER_ABOVE_COINS := 0.25
 const POWER_R := 0.35
 const POWERS := {
 	"magnet": {"time": 8.0, "color": Color(1.0, 0.4, 0.8)},     # pulls coins in
-	"shield": {"time": -1.0, "color": Color(0.4, 1.0, 0.6)},    # survive one crash
-	"auto": {"time": 6.0, "color": Color(0.75, 0.5, 1.0)},      # holes open by themselves (you still jump)
-	"double": {"time": 10.0, "color": Color(1.0, 0.85, 0.2)},   # coins x2
+	"shield": {"time": -1.0, "color": Color(0.4, 1.0, 0.6)},    # protects you until you get hit once
+	"auto": {"time": 7.0, "color": Color(0.75, 0.5, 1.0), "from_m": 1000.0, "from_m_later": 500.0},   # first game: 1,000 m; every game after: 500 m   # Perfect holes by themselves, on the ground or in a jump (you still jump)
+	"double": {"time": 10.0, "color": Color(1.0, 0.85, 0.2)},   # score x2 (and coins x2)
 }
 const POWER_LABELS := {"magnet": "M", "shield": "S", "auto": "A", "double": "x2"}
+const POWER_NAMES := {"magnet": "MAGNET", "shield": "SHIELD", "auto": "AUTO HOLE", "double": "DOUBLE SCORE"}
 const MAGNET_R := 4.0
 const MAGNET_PULL := 14.0             # m/s
 const SHIELD_INVULN_S := 0.6
@@ -173,6 +194,8 @@ const FIRST_PIECE_M := 25.0
 # ============================ HAND-MADE SECTIONS ============================
 # Sections are scenes in res://sections/ built by hand in the editor (see section.gd).
 const SECTION_PX_PER_M := 64.0        # editor scale: 1 m = 64 px
+const SECTION_LEAD_S := 0.6          # flat ground (seconds of running) before a section's first piece
+const WALL_KINDS := ["wall", "glass", "wood", "red", "dropwall"]   # section piece kinds that are walls
 const SECTION_SHARE := 0.6            # chance the next block of track is a hand-made section (else a pattern)
 
 # ============================ TUTORIAL ============================
@@ -231,6 +254,11 @@ const PATTERNS := {
 	"step_hole": {"wall_only": false, "pieces": [["step", 0.1], ["wall", 0.0]]},
 	"bricks_hole": {"min_speed": 8.5, "wall_only": false, "pieces": [["brick_row", 0.1], ["wall", 0.0]]},
 	"wide": {"min_speed": 8.5, "wall_only": true, "pieces": [["wide_wall", 0.0]]},
+	"spring": {"wall_only": false, "pieces": [["spring_wall", 0.0]]},
+	"wood": {"wall_only": true, "pieces": [["wood_wall", 0.0]]},
+	"drop": {"wall_only": true, "pieces": [["drop_wall", 0.0]]},
+	"drop_hop": {"wall_only": false, "pieces": [["drop_wall", 0.1], ["hurdle", 0.0]]},
+	"red": {"wall_only": true, "pieces": [["red_wall", 0.0]]},
 	"big": {"min_speed": 9.5, "wall_only": true, "pieces": [["big_wall", 0.0]]},
 }
 
@@ -250,27 +278,27 @@ const STAGES := [
 	{"from": 350.0, "name": "Rhythm", "rest_s": [0.6, 1.4], "air_margin": 0.8, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop": 1.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 2.0, "glass_run": 1.0,
 			"leap": 2.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "triple": 2.0, "slalom": 2.0,
-			"steps": 1.0, "bricks": 1.0, "stairs": 1.0, "brick_gap": 1.0, "step_hole": 1.0, "wide": 2.0},
+			"steps": 1.0, "bricks": 1.0, "stairs": 1.0, "brick_gap": 1.0, "step_hole": 1.0, "wide": 2.0, "spring": 2.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
 	{"from": 600.0, "name": "Air holes", "rest_s": [0.6, 1.4], "air_margin": 1.0, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap": 1.0, "leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 1.0, "air_hole": 4.0,
-			"stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0},
+			"stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "spring": 1.0, "wood": 2.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
 	{"from": 900.0, "name": "Bridges", "rest_s": [0.6, 1.3], "air_margin": 0.8, "floor_snap": 0.8,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0,
-			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 2.0},
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 2.0, "spring": 1.0, "wood": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "pit": [1.8, 2.8]},
 	{"from": 1300.0, "name": "Faster", "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0,
-			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0},
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 2.0, "drop_hop": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
 	{"from": 2000.0, "name": "Expert", "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
-			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0},
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
 		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
 ]
 
@@ -327,6 +355,21 @@ static func held_path() -> PackedFloat32Array:
 			break
 		arr.append(y)
 	_held = arr
+	return arr
+
+
+static func spring_path() -> PackedFloat32Array:
+	## feet height per tick after a spring pad (light gravity up, normal down), from y = 0
+	var y := 0.0
+	var vy := SPRING_V
+	var arr := PackedFloat32Array()
+	for i in 2000:
+		var g := G_HOLD if vy > 0.0 else G_FALL
+		vy = maxf(vy - g * DT, -MAX_FALL)
+		y += vy * DT
+		if y <= 0.0:
+			break
+		arr.append(y)
 	return arr
 
 
