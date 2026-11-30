@@ -35,7 +35,54 @@ func _process(_delta: float) -> void:
 		# ground pieces always stand on the ground (use Godot's grid snap in the toolbar if you like)
 		if kind in ["wall", "glass", "hurdle", "gap", "step"] and position.y != 0.0:
 			position.y = 0.0
+		# a take-off marker sits on a surface: the ground, or the top of a brick / step under it
+		if kind == "takeoff":
+			var sy := surface_y(position.x + Tuning.HITBOX_W * 0.5 * PX, position.y)
+			if sy != position.y:
+				position.y = sy
 		queue_redraw()
+
+
+func surface_y(x_px: float, near_y: float) -> float:
+	## y (px) of the surface closest to near_y at x: the ground (0) or a brick / step top
+	var best := 0.0
+	var p := get_parent()
+	if p == null:
+		return best
+	for c in p.get_children():
+		if c == self or not ("kind" in c):
+			continue
+		var top := INF
+		if c.kind == "brick":
+			top = c.position.y
+		elif c.kind == "step":
+			top = -c.height_m * PX
+		if top != INF and x_px >= c.position.x and x_px <= c.position.x + c.width_m * PX:
+			if absf(top - near_y) < absf(best - near_y):
+				best = top
+	return best
+
+
+func lands_on_me() -> bool:
+	## brick only: does any take-off arc (hold or tap) come DOWN onto this brick's top?
+	var p := get_parent()
+	if p == null:
+		return false
+	for c in p.get_children():
+		if not ("kind" in c) or c.kind != "takeoff":
+			continue
+		var y0: float = -c.position.y / PX
+		for hold in [true, false]:
+			var pts: PackedVector2Array = jump_points(design_speed(), hold, y0)
+			var prev_feet := INF
+			for q in pts:
+				var feet: float = c.position.y + q.y + Tuning.HITBOX_H * 0.5 * PX   # px, up = negative
+				var left: float = c.position.x + q.x - Tuning.HITBOX_W * 0.5 * PX
+				if prev_feet != INF and prev_feet <= position.y and feet >= position.y:
+					if left + Tuning.HITBOX_W * PX > position.x and left < position.x + width_m * PX:
+						return true
+				prev_feet = feet
+	return false
 
 
 func design_speed() -> float:
@@ -79,7 +126,11 @@ func _draw() -> void:
 			draw_rect(Rect2(0, 0, width_m * PX, 2.0 * PX), Color(0.05, 0.03, 0.08))
 			draw_rect(Rect2(0, -4, width_m * PX, 4), Color(1, 0.3, 0.3, 0.8))
 		"brick":
-			draw_rect(Rect2(0, 0, width_m * PX, (Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]) * PX), Color(0.78, 0.45, 0.25))
+			var br := Rect2(0, 0, width_m * PX, (Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]) * PX)
+			draw_rect(br, Color(0.78, 0.45, 0.25))
+			if Engine.is_editor_hint():
+				# green = some jump arc lands on it; red = nothing can reach it
+				draw_rect(br.grow(3), Color(0.3, 1.0, 0.4) if lands_on_me() else Color(1.0, 0.25, 0.25), false, 3.0)
 		"step":
 			draw_rect(Rect2(0, -height_m * PX, width_m * PX, height_m * PX), Color(0.45, 0.4, 0.42))
 		"coin":
@@ -90,7 +141,8 @@ func _draw() -> void:
 			draw_line(Vector2(Tuning.HITBOX_W * 0.5 * PX, 0), Vector2(Tuning.HITBOX_W * 0.5 * PX, -0.4 * PX), Color(0.4, 1.0, 0.5), 4)
 			if Engine.is_editor_hint():
 				var v := design_speed()
-				var hold_pts := jump_points(v, not tap, 0.0)
+				var y0 := -position.y / PX
+				var hold_pts := jump_points(v, not tap, y0)
 				if hold_pts.size() > 1:
 					# feet path: from the ground, up, and back to the ground (the real "n")
 					var feet := PackedVector2Array([Vector2(Tuning.HITBOX_W * 0.5 * PX, 0)])
@@ -99,7 +151,7 @@ func _draw() -> void:
 						feet.append(hold_pts[i] + Vector2(0, Tuning.HITBOX_H * 0.5 * PX))
 						if hold_pts[i].y < hold_pts[top_i].y:
 							top_i = i
-					feet.append(Vector2(hold_pts[-1].x + v * Tuning.DT * PX, 0))
+					feet.append(Vector2(hold_pts[-1].x + v * Tuning.DT * PX, y0 * PX))
 					draw_polyline(feet, Color(0.5, 1.0, 0.6, 0.5), 2.0)
 					# ghost runner at the top of the jump
 					var c := hold_pts[top_i]
@@ -107,6 +159,6 @@ func _draw() -> void:
 					# body-centre path: coins on this line are collected
 					draw_polyline(hold_pts, Color(1, 1, 1, 0.85) if not tap else Color(0.7, 0.7, 0.7, 0.85), 3.0)
 				if not tap:
-					var tap_pts := jump_points(v, false, 0.0)
+					var tap_pts := jump_points(v, false, y0)
 					if tap_pts.size() > 1:
 						draw_polyline(tap_pts, Color(0.7, 0.7, 0.7, 0.4), 2.0)

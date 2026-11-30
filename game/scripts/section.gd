@@ -67,7 +67,7 @@ func snap_coins() -> void:
 	var paths: Array = []
 	for c in get_children():
 		if "kind" in c and c.kind == "takeoff":
-			var pts: PackedVector2Array = c.jump_points(design_speed, not c.tap, 0.0)
+			var pts: PackedVector2Array = c.jump_points(design_speed, not c.tap, -c.position.y / PX)
 			var moved := PackedVector2Array()
 			for p in pts:
 				moved.append(p + c.position)

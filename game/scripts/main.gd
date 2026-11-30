@@ -1545,7 +1545,7 @@ func _draw() -> void:
 					bx += 0.5
 				draw_rect(Rect2(br.position, Vector2(br.size.x, 3)), Color(0.95, 0.65, 0.4))
 		elif o["t"] == "mark" and (show_debug or not test_tpl.is_empty()):
-			var pts := Piece.jump_points(maxf(speed, 1.0), not o["tap"], 0.0)
+			var pts := Piece.jump_points(maxf(speed, 1.0), not o["tap"], o["y"])
 			var line := PackedVector2Array()
 			for q in pts:
 				line.append(w2s(v, o["x"] + q.x / Tuning.SECTION_PX_PER_M, o["y"] - q.y / Tuning.SECTION_PX_PER_M))
