@@ -6,7 +6,7 @@ extends Node2D
 ##   3. Put a TAKEOFF marker where the player should jump: it draws the jump path live
 ##      (white = full hold, grey = tap) at this section's design speed.
 ##   4. Press "Snap coins to jump paths" in the Inspector to put every coin exactly on a path.
-##   5. Test it: open scenes/play_section.tscn, choose this section in the Inspector, press F6.
+##   5. Test it: with this section open, press F6 (Run Current Scene). It plays on a loop.
 ## The game stretches the section with speed, so its timing stays the same at any speed.
 ## 1 m = 64 px. The ground is y = 0; up is negative y.
 
@@ -26,6 +26,24 @@ const PX := Tuning.SECTION_PX_PER_M
 			c.queue_redraw()
 @export_multiline var notes := ""
 @export_tool_button("Snap coins to jump paths") var snap_action = snap_coins
+
+
+func _ready() -> void:
+	# Pressing F6 on a section: open the test bench and play THIS section on a loop.
+	if not Engine.is_editor_hint() and get_tree().current_scene == self and scene_file_path != "":
+		_start_bench.call_deferred()
+
+
+func _start_bench() -> void:
+	var bench_scene := load("res://scenes/play_section.tscn") as PackedScene
+	var mine := load(scene_file_path) as PackedScene
+	if bench_scene == null or mine == null:
+		return
+	var bench := bench_scene.instantiate()
+	bench.set("section", mine)
+	get_tree().root.add_child(bench)
+	get_tree().current_scene = bench
+	queue_free()
 
 
 func _process(_delta: float) -> void:
