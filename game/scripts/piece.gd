@@ -92,6 +92,19 @@ func _draw() -> void:
 				var v := design_speed()
 				var hold_pts := jump_points(v, not tap, 0.0)
 				if hold_pts.size() > 1:
+					# feet path: from the ground, up, and back to the ground (the real "n")
+					var feet := PackedVector2Array([Vector2(Tuning.HITBOX_W * 0.5 * PX, 0)])
+					var top_i := 0
+					for i in hold_pts.size():
+						feet.append(hold_pts[i] + Vector2(0, Tuning.HITBOX_H * 0.5 * PX))
+						if hold_pts[i].y < hold_pts[top_i].y:
+							top_i = i
+					feet.append(Vector2(hold_pts[-1].x + v * Tuning.DT * PX, 0))
+					draw_polyline(feet, Color(0.5, 1.0, 0.6, 0.5), 2.0)
+					# ghost runner at the top of the jump
+					var c := hold_pts[top_i]
+					draw_rect(Rect2(c - Vector2(Tuning.DRAW_W, Tuning.DRAW_H) * 0.5 * PX, Vector2(Tuning.DRAW_W, Tuning.DRAW_H) * PX), Color(0.5, 0.95, 1.0, 0.25))
+					# body-centre path: coins on this line are collected
 					draw_polyline(hold_pts, Color(1, 1, 1, 0.85) if not tap else Color(0.7, 0.7, 0.7, 0.85), 3.0)
 				if not tap:
 					var tap_pts := jump_points(v, false, 0.0)
