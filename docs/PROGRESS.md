@@ -2,6 +2,21 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 15 — 2026-11-30 (hand-made sections)
+
+**Owner:** the coin lab was a frozen picture; the game feels artificial, like a demo; wants to move coins and see the runner play it; wants real game-making workflow.
+
+**Done** (D54)
+- Piece scenes + `piece.gd` (draggable, draws itself in the editor, take-off markers draw the jump path live).
+- `section.gd` (grid, height guides, "Snap coins to jump paths" button, stage / weight / design speed).
+- Game loads `res://sections/*.tscn`, stretches them by speed, mixes them 60/40 with patterns.
+- `scenes/play_section.tscn` test bench.
+- 11 starter sections (`tools/make_sections.py`), bot-checked at 8 / 10 / 13 m/s.
+
+**Laptop access:** owner tried to share the RSE folder; this session still sees no shared folders (Claude desktop app → Settings → Claude Code → Remote Control; the page may not offer folders in every version). Fallback: a script the owner runs in RSE that exports chunk object positions to a small file.
+
+**Not tested in Godot yet.**
+
 ## Session 14 — 2026-11-30 (Build 2)
 
 **Owner feedback / asks:** better already; start speed 7.9–8 and smoother climb; all constants in one file; never mention reference names; coins: work in a test file first; glass needs a hole and must not auto-break; player-facing labels only in dev mode; power-ups (magnet, shield, auto-hole, double); late-jump grace 10–20% less; build Build 2.

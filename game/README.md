@@ -22,6 +22,15 @@ Mode A ignores touches in the middle 12% of the screen (pause menu: 10 / 12 / 15
 - Coins on the real jump path and on top of bricks. BEST flag on the track.
 - First-run tutorial with rewind. Every number is in `scripts/tuning.gd`.
 
+## Make your own sections (how the track is designed)
+1. In the FileSystem panel open `sections/`, right-click a section → Duplicate (or open one to edit).
+2. Drag pieces from `scenes/pieces/` into the 2D view; move them with the mouse.
+3. A **takeoff** piece draws the jump path from that spot (white = hold, grey = tap; tick "tap" in the Inspector).
+4. Select the section's root node → Inspector → **Snap coins to jump paths**.
+5. Set **stage_from** (first stage it may appear in) and **weight** in the Inspector. Save.
+6. Test it: open `scenes/play_section.tscn`, drag your section file into its **Section** field, press **F6**.
+   On the test bench: **+ / −** speed, **B** autopilot, white lines = jump paths. The game picks up every file in `sections/` automatically.
+
 ## Coin lab
 Open `scenes/coin_lab.tscn` and press **F6**. One piece, frozen, with the exact jump paths (white = full hold, grey = tap) through its coins. Left / Right = piece, Up / Down = speed, T = tap path, R = reroll. It uses the same `scripts/placement.gd` as the game.
 

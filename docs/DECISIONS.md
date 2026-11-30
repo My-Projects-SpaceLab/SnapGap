@@ -226,3 +226,11 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Steps are solid (side trips you), tap pieces: 0.5 m and 1.0 m; length grows with speed so there is room to land and tap again. Planned take-off 0.20 s before a step = centre of its timing window.
 - Pieces: brick row, brick stairs, step, step up, brick gap (gap too wide to jump, bricks over it), step → hole, bricks → hole.
 - **Bot:** all pass at 8–13 m/s. Windows: step / step up 267 ms, brick gap 300–358 ms. Typical run: BEGINNER 556 m, AVERAGE 911 m, GOOD 1,403 m, PRO 2,122 m.
+
+## D54 — Hand-made sections, built in the Godot editor (2026-11-30, owner: "feels artificial")
+- **Problem:** the whole track was generated from code and formulas, so it felt like a demo. Real games are built from short sections designed by hand in the editor, then stitched together.
+- **Decision:** a section is a scene in `game/sections/` (20–40 m). You drag piece scenes from `game/scenes/pieces/` (wall, glass, hurdle, gap, brick, step, coin, power, takeoff) into it with the mouse. A take-off marker draws the real jump path live (hold white, tap grey); the Inspector button "Snap coins to jump paths" puts coins exactly on a path.
+- **Speed:** sections are designed at 8 m/s; the game stretches positions by (speed / 8), so every jump, coin and gap keeps its timing at any speed. Heights never change.
+- **Mix:** 60% of the track comes from sections (`SECTION_SHARE`), the rest from generated patterns; each section has `stage_from` and `weight`.
+- **Test bench:** `scenes/play_section.tscn` plays one chosen section on a loop (+ / − speed, B autopilot, white jump paths).
+- **Starter set:** 11 sections written by `tools/make_sections.py` from the real jump physics; a perfect-timing bot passes all of them at 8, 10 and 13 m/s and collects every coin.

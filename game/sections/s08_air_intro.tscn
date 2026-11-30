@@ -1,0 +1,39 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="5"]
+
+[node name="s08_air_intro" type="Node2D"]
+script = ExtResource("1")
+stage_from = 3
+weight = 2.0
+design_speed = 8.0
+notes = "Air hole: jump the hurdle, throw at the top. The coins show the height."
+
+[node name="takeoff1" parent="." instance=ExtResource("4")]
+position = Vector2(192.0, -0.0)
+
+[node name="hurdle1" parent="." instance=ExtResource("3")]
+position = Vector2(297.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(308.5, -109.0)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(359.7, -125.4)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(410.9, -124.4)
+
+[node name="wall1" parent="." instance=ExtResource("5")]
+position = Vector2(425.0, -0.0)
+air = true
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(462.1, -96.3)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(513.3, -39.6)

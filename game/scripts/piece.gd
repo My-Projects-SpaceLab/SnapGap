@@ -1,0 +1,99 @@
+@tool
+extends Node2D
+## One track piece inside a hand-made section (see section.gd).
+## Drag a piece scene from scenes/pieces/ into a section scene and move it with the mouse.
+## 1 m = 64 px. The ground is y = 0; up is negative y (Godot's 2D convention).
+
+const Tuning = preload("res://scripts/tuning.gd")
+const PX := Tuning.SECTION_PX_PER_M
+
+@export_enum("wall", "glass", "hurdle", "gap", "brick", "step", "coin", "power", "takeoff") var kind: String = "wall":
+	set(value):
+		kind = value
+		queue_redraw()
+## gap / brick / step: length along the track (m)
+@export var width_m := 2.0:
+	set(value):
+		width_m = value
+		queue_redraw()
+## step: its height (m). (A brick's height is where you put it: its node is the brick's TOP.)
+@export var height_m := 1.25:
+	set(value):
+		height_m = value
+		queue_redraw()
+## wall: this wall is meant to be holed in the air (coach + autopilot use it)
+@export var air := false
+## takeoff: draw / play a TAP (grey) instead of a full hold (white)
+@export var tap := false:
+	set(value):
+		tap = value
+		queue_redraw()
+
+
+func _process(_delta: float) -> void:
+	if Engine.is_editor_hint():
+		# ground pieces always stand on the ground (use Godot's grid snap in the toolbar if you like)
+		if kind in ["wall", "glass", "hurdle", "gap", "step"] and position.y != 0.0:
+			position.y = 0.0
+		queue_redraw()
+
+
+func design_speed() -> float:
+	var p := get_parent()
+	if p != null and "design_speed" in p:
+		return p.design_speed
+	return Tuning.SPEED_START
+
+
+static func jump_points(v: float, hold: bool, y_start: float) -> PackedVector2Array:
+	## runner centre along a jump, in local pixels from the take-off spot (same physics as the game)
+	var pts := PackedVector2Array()
+	var y := y_start
+	var vy := Tuning.JUMP_V
+	var x := 0.0
+	for i in 600:
+		if vy > 0.0:
+			vy -= (Tuning.G_HOLD if hold else Tuning.G_RELEASE) * Tuning.DT
+		else:
+			vy -= Tuning.G_FALL * Tuning.DT
+		vy = maxf(vy, -Tuning.MAX_FALL)
+		y += vy * Tuning.DT
+		x += v * Tuning.DT
+		if y <= 0.0:
+			break
+		pts.append(Vector2((x + Tuning.HITBOX_W * 0.5) * PX, -(y - y_start + Tuning.HITBOX_H * 0.5) * PX))
+	return pts
+
+
+func _draw() -> void:
+	match kind:
+		"wall":
+			draw_rect(Rect2(0, -Tuning.WALL_H * PX, Tuning.WALLS["brick"]["thick"] * PX, Tuning.WALL_H * PX), Color(0.62, 0.3, 0.22))
+			if air:
+				draw_rect(Rect2(-4, -2.6 * PX, Tuning.WALLS["brick"]["thick"] * PX + 8, 1.6 * PX), Color(0.75, 0.4, 1.0, 0.35))
+		"glass":
+			draw_rect(Rect2(0, -Tuning.WALL_H * PX, Tuning.WALLS["glass"]["thick"] * PX, Tuning.WALL_H * PX), Color(0.6, 0.85, 1.0, 0.5))
+		"hurdle":
+			draw_rect(Rect2(0, -Tuning.HURDLE_H * PX, Tuning.HURDLE_W * PX, Tuning.HURDLE_H * PX), Color(0.95, 0.75, 0.2))
+		"gap":
+			draw_rect(Rect2(0, 0, width_m * PX, 2.0 * PX), Color(0.05, 0.03, 0.08))
+			draw_rect(Rect2(0, -4, width_m * PX, 4), Color(1, 0.3, 0.3, 0.8))
+		"brick":
+			draw_rect(Rect2(0, 0, width_m * PX, (Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]) * PX), Color(0.78, 0.45, 0.25))
+		"step":
+			draw_rect(Rect2(0, -height_m * PX, width_m * PX, height_m * PX), Color(0.45, 0.4, 0.42))
+		"coin":
+			draw_circle(Vector2.ZERO, Tuning.COIN_R * PX, Color(1.0, 0.82, 0.2))
+		"power":
+			draw_circle(Vector2.ZERO, Tuning.POWER_R * PX, Color(0.75, 0.5, 1.0))
+		"takeoff":
+			draw_line(Vector2(Tuning.HITBOX_W * 0.5 * PX, 0), Vector2(Tuning.HITBOX_W * 0.5 * PX, -0.4 * PX), Color(0.4, 1.0, 0.5), 4)
+			if Engine.is_editor_hint():
+				var v := design_speed()
+				var hold_pts := jump_points(v, not tap, 0.0)
+				if hold_pts.size() > 1:
+					draw_polyline(hold_pts, Color(1, 1, 1, 0.85) if not tap else Color(0.7, 0.7, 0.7, 0.85), 3.0)
+				if not tap:
+					var tap_pts := jump_points(v, false, 0.0)
+					if tap_pts.size() > 1:
+						draw_polyline(tap_pts, Color(0.7, 0.7, 0.7, 0.4), 2.0)

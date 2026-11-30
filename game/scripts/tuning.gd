@@ -145,6 +145,11 @@ const MAX_SAME_IN_ROW := 2            # never 3 of the same piece in a row
 const SPAWN_AHEAD_M := 50.0
 const FIRST_PIECE_M := 25.0
 
+# ============================ HAND-MADE SECTIONS ============================
+# Sections are scenes in res://sections/ built by hand in the editor (see section.gd).
+const SECTION_PX_PER_M := 64.0        # editor scale: 1 m = 64 px
+const SECTION_SHARE := 0.6            # chance the next block of track is a hand-made section (else a pattern)
+
 # ============================ TUTORIAL ============================
 const TUT_RUNUP_S := 3.0
 const TUT_WALL_OPEN_M := 12.0

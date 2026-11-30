@@ -22,6 +22,10 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `game/scenes/main.tscn` | The game scene. |
 | `game/scripts/coin_lab.gd` | Coin lab: shows one piece frozen with the exact jump paths drawn through its coins. Arrow keys switch piece / speed. |
 | `game/scenes/coin_lab.tscn` | Coin lab scene: open it and press F6. |
+| `game/scripts/piece.gd` + `game/scenes/pieces/*.tscn` | Draggable track pieces for hand-made sections (wall, glass, hurdle, gap, brick, step, coin, power, takeoff). They draw themselves in the editor; take-off markers draw the jump path. |
+| `game/scripts/section.gd` | A hand-made section's root: grid, height guides, stage / weight / design speed, "Snap coins to jump paths" button. |
+| `game/sections/*.tscn` | The hand-made sections the game uses (11 starters; add your own here). |
+| `game/scripts/play_section.gd` + `game/scenes/play_section.tscn` | Test bench: plays one section on a loop. Pick it in the Inspector, press F6. |
 
 ## Design and analysis
 | Path | What it is |
@@ -44,4 +48,5 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/air_matrix.py` | Air-hole pass / fail map (writes the table in `docs/analysis/air_hole_physics.md`). |
 | `tools/jump_table.py` | Jump chain in time and metres, two models (writes `docs/analysis/jump_chain.md`). |
 | `tools/jump_design.py` | Jump design by result (writes `docs/analysis/jump_design.md`). |
+| `tools/make_sections.py` | Writes the 11 starter sections from the real jump physics and bot-checks each at 8 / 10 / 13 m/s. |
 | `.gitignore` | Keeps Godot's cache, exports and Python caches out of git. |

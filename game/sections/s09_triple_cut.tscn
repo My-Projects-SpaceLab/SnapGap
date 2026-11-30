@@ -1,0 +1,48 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="5"]
+
+[node name="s09_triple_cut" type="Node2D"]
+script = ExtResource("1")
+stage_from = 2
+weight = 1.0
+design_speed = 8.0
+notes = "Hole, hole, hole on the beat, then a tap."
+
+[node name="wall1" parent="." instance=ExtResource("5")]
+position = Vector2(256.0, -0.0)
+
+[node name="wall2" parent="." instance=ExtResource("5")]
+position = Vector2(704.0, -0.0)
+
+[node name="wall3" parent="." instance=ExtResource("5")]
+position = Vector2(1152.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(1235.2, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(1280.0, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(1324.8, -27.5)
+
+[node name="takeoff1" parent="." instance=ExtResource("4")]
+position = Vector2(1600.0, -0.0)
+tap = true
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(1661.0, -67.1)
+
+[node name="hurdle1" parent="." instance=ExtResource("3")]
+position = Vector2(1702.6, -0.0)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(1712.2, -82.7)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1763.4, -69.5)

@@ -1,0 +1,87 @@
+@tool
+extends Node2D
+## A hand-made section of track (20-40 m). Build it in the Godot editor:
+##   1. Duplicate a file in sections/ (or make a new scene with a Node2D root and this script).
+##   2. Drag piece scenes from scenes/pieces/ into the 2D view; move them with the mouse.
+##   3. Put a TAKEOFF marker where the player should jump: it draws the jump path live
+##      (white = full hold, grey = tap) at this section's design speed.
+##   4. Press "Snap coins to jump paths" in the Inspector to put every coin exactly on a path.
+##   5. Test it: open scenes/play_section.tscn, choose this section in the Inspector, press F6.
+## The game stretches the section with speed, so its timing stays the same at any speed.
+## 1 m = 64 px. The ground is y = 0; up is negative y.
+
+const Tuning = preload("res://scripts/tuning.gd")
+const PX := Tuning.SECTION_PX_PER_M
+
+## first stage this section may appear in (0 = Warm-up, 1 = Leaps, 2 = Rhythm, 3 = Air holes, ...)
+@export_range(0, 6) var stage_from := 0
+## how often it is picked compared to other sections
+@export var weight := 1.0
+## the speed you designed it at (m/s); the game stretches it for other speeds
+@export var design_speed := 8.0:
+	set(value):
+		design_speed = value
+		queue_redraw()
+		for c in get_children():
+			c.queue_redraw()
+@export_multiline var notes := ""
+@export_tool_button("Snap coins to jump paths") var snap_action = snap_coins
+
+
+func _process(_delta: float) -> void:
+	if Engine.is_editor_hint():
+		queue_redraw()
+
+
+func length_m() -> float:
+	var end := 0.0
+	for c in get_children():
+		if "kind" in c:
+			var w := 0.5
+			if c.kind in ["gap", "brick", "step"]:
+				w = c.width_m
+			end = maxf(end, c.position.x / PX + w)
+	return end
+
+
+func snap_coins() -> void:
+	## move every coin to the nearest point on any take-off marker's jump path
+	var paths: Array = []
+	for c in get_children():
+		if "kind" in c and c.kind == "takeoff":
+			var pts: PackedVector2Array = c.jump_points(design_speed, not c.tap, 0.0)
+			var moved := PackedVector2Array()
+			for p in pts:
+				moved.append(p + c.position)
+			paths.append(moved)
+	if paths.is_empty():
+		return
+	for c in get_children():
+		if "kind" in c and c.kind == "coin":
+			var best: Vector2 = c.position
+			var best_d := INF
+			for path in paths:
+				for p in path:
+					var d := absf(p.x - c.position.x)
+					if d < best_d:
+						best_d = d
+						best = p
+			if best_d < 1.5 * PX:
+				c.position = best
+
+
+func _draw() -> void:
+	if not Engine.is_editor_hint():
+		return
+	var L := maxf(length_m(), 10.0) + 2.0
+	# ground and metre grid
+	draw_line(Vector2(-2 * PX, 0), Vector2(L * PX, 0), Color(0.75, 0.45, 0.32), 3)
+	for m in range(-2, int(L) + 1):
+		var big := m % 5 == 0
+		draw_line(Vector2(m * PX, 0), Vector2(m * PX, -(12 if big else 6)), Color(1, 1, 1, 0.5 if big else 0.25), 1)
+	# height guides: runner, hurdle, low bricks, high bricks
+	for h in [Tuning.HITBOX_H, Tuning.BRICK_LOW[1], Tuning.BRICK_HIGH[1]]:
+		draw_dashed_line(Vector2(-2 * PX, -h * PX), Vector2(L * PX, -h * PX), Color(1, 1, 1, 0.12), 1, 8)
+	# section start and end
+	draw_line(Vector2(0, 0), Vector2(0, -5 * PX), Color(0.4, 1, 0.5, 0.5), 2)
+	draw_line(Vector2(length_m() * PX, 0), Vector2(length_m() * PX, -5 * PX), Color(1, 0.5, 0.4, 0.5), 2)

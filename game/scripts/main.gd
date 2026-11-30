@@ -6,6 +6,7 @@ extends Node2D
 
 const Tuning = preload("res://scripts/tuning.gd")
 const Placement = preload("res://scripts/placement.gd")
+const Piece = preload("res://scripts/piece.gd")
 
 # ---------------- saved data ----------------
 var best := 0
@@ -91,6 +92,11 @@ var next_power_m := Tuning.POWER_FIRST_M
 var power_t := {}                # kind -> seconds left (magnet / auto / double)
 var shield_on := false
 var invuln_t := 0.0
+# hand-made sections (res://sections/*.tscn) and the section test bench
+var sections: Array = []
+var last_section := ""
+var test_tpl := {}                # set by play_section.gd: play only this section, on a loop
+var test_speed := 0.0
 var players: Array = []
 var next_player := 0
 
@@ -112,6 +118,7 @@ func _ready() -> void:
 	Input.use_accumulated_input = false
 	load_save()
 	build_sounds()
+	load_sections()
 	reset_world()
 
 
@@ -272,6 +279,21 @@ func spawn_ahead() -> void:
 		var m := next_spawn_x - origin
 		var st: Dictionary = Tuning.stage_at(m)
 		var v := maxf(Tuning.speed_at(m), 1.0)
+		if not test_tpl.is_empty():
+			v = maxf(test_speed, 1.0)
+		# a hand-made section, or a generated pattern
+		var tpl: Dictionary = test_tpl
+		if tpl.is_empty() and rng.randf() < Tuning.SECTION_SHARE:
+			tpl = pick_section(Tuning.stage_index(m))
+		if not tpl.is_empty():
+			var end_s := place_section(tpl, next_spawn_x, st, v)
+			last_section = tpl["name"]
+			last_kinds.clear()
+			wall_streak = 0
+			last_pattern = ""
+			var need := Tuning.LAND_FRAC * Tuning.jump_len(v) + Tuning.REACTION_S * v
+			next_spawn_x = end_s + need * (1.0 + rng.randf_range(0.0, Tuning.GAP_RANDOM))
+			continue
 		var pname := pick_pattern(st, v)
 		var pat: Dictionary = Tuning.PATTERNS[pname]
 		var pieces: Array = pat["pieces"]
@@ -308,6 +330,104 @@ func spawn_ahead() -> void:
 			wall_streak += 1
 		else:
 			wall_streak = 0
+
+
+# ================= hand-made sections =================
+func load_sections() -> void:
+	## every scene in res://sections/ becomes a section template
+	sections.clear()
+	var dir := DirAccess.open("res://sections")
+	if dir == null:
+		return
+	for f in dir.get_files():
+		var fname := f.trim_suffix(".remap")
+		if not fname.ends_with(".tscn"):
+			continue
+		var ps := load("res://sections/" + fname) as PackedScene
+		if ps != null:
+			var t := section_template(ps)
+			if not (t["items"] as Array).is_empty():
+				sections.append(t)
+
+
+func section_template(ps: PackedScene) -> Dictionary:
+	## read a section scene into plain data, in metres (x from the section start, y up)
+	var root := ps.instantiate()
+	var items: Array = []
+	var k_px: float = Tuning.SECTION_PX_PER_M
+	for c in root.get_children():
+		if not ("kind" in c):
+			continue
+		var pos: Vector2 = c.position
+		items.append({"kind": c.kind, "x": pos.x / k_px, "y": -pos.y / k_px, "w": c.width_m,
+			"h": c.height_m, "air": c.air, "tap": c.tap})
+	items.sort_custom(func(a, b): return a["x"] < b["x"])
+	var t := {"name": ps.resource_path.get_file().get_basename(), "items": items,
+		"stage_from": root.get("stage_from") if "stage_from" in root else 0,
+		"weight": root.get("weight") if "weight" in root else 1.0,
+		"design_speed": root.get("design_speed") if "design_speed" in root else Tuning.SPEED_START,
+		"length": root.call("length_m") if root.has_method("length_m") else 20.0}
+	root.free()
+	return t
+
+
+func pick_section(stage_i: int) -> Dictionary:
+	var pool: Array = []
+	var total := 0.0
+	for t in sections:
+		if t["stage_from"] <= stage_i and t["name"] != last_section:
+			pool.append(t)
+			total += t["weight"]
+	if pool.is_empty():
+		return {}
+	var r := rng.randf() * total
+	for t in pool:
+		r -= t["weight"]
+		if r <= 0.0:
+			return t
+	return pool[-1]
+
+
+func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
+	## Builds a section at x0. Positions stretch with speed (v / design speed), so every jump,
+	## coin and gap keeps its timing at any speed. Heights never change.
+	var sc: float = v / float(t["design_speed"])
+	var last_take := -1.0
+	var brick_t: float = Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]
+	for it in t["items"]:
+		var x: float = x0 + float(it["x"]) * sc
+		var y: float = it["y"]
+		match it["kind"]:
+			"takeoff":
+				last_take = x
+				objs.append({"t": "mark", "x": x, "y": y, "w": 0.0, "take": x, "tap": it["tap"]})
+			"wall":
+				var w := Placement.make_wall(x, "brick", st["brick_open_m"])
+				if it["air"]:
+					w["air"] = true
+					if last_take >= 0.0:
+						w["take"] = last_take
+				objs.append(w)
+			"glass":
+				objs.append(Placement.make_wall(x, "glass", -1.0))
+			"hurdle":
+				objs.append(Placement.make_hurdle(x))
+			"gap":
+				objs.append({"t": "pit", "x": x, "w": float(it["w"]) * sc})
+			"brick":
+				objs.append(Placement.make_block(x, float(it["w"]) * sc, y - brick_t, y, false))
+			"step":
+				objs.append(Placement.make_block(x, float(it["w"]) * sc, 0.0, it["h"], true))
+			"coin":
+				Placement.coin(objs, x, y)
+			"power":
+				if x - origin >= next_power_m:
+					var keys: Array = Tuning.POWERS.keys()
+					objs.append({"t": "power", "k": keys[rng.randi() % keys.size()], "x": x, "y": y, "w": 0.0, "taken": false})
+					next_power_m = x - origin + rng.randf_range(Tuning.POWER_EVERY_M[0], Tuning.POWER_EVERY_M[1])
+				else:
+					Placement.coin(objs, x, y)
+	return x0 + float(t["length"]) * sc
 
 
 func pick_pattern(st: Dictionary, v: float) -> String:
@@ -387,6 +507,9 @@ func _input(event: InputEvent) -> void:
 			say("AUTOPILOT SKILL: " + Tuning.SKILLS[bot_skill]["name"], Color(0.6, 1.0, 0.8))
 		elif code == KEY_M and k.pressed and state in ["ready", "dead"]:
 			start_batch()
+		elif k.pressed and not test_tpl.is_empty() and code in [KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
+			test_speed = clampf(test_speed + (0.5 if code in [KEY_EQUAL, KEY_KP_ADD] else -0.5), 4.0, 16.0)
+			say("SPEED %.1f m/s" % test_speed, Color(0.6, 1.0, 0.8))
 		elif code == KEY_F3 and k.pressed:
 			show_debug = not show_debug
 			write_save()
@@ -400,7 +523,7 @@ func press_jump_or_ui() -> void:
 
 
 func begin() -> void:
-	if tutorial_done:
+	if tutorial_done or not test_tpl.is_empty():
 		start_run()
 	else:
 		start_tutorial()
@@ -583,7 +706,7 @@ func _physics_process(delta: float) -> void:
 		flash_t -= real_dt
 	if state == "dead":
 		dead_t += real_dt
-		if bot_on and not batch_on and dead_t > 1.0:
+		if (bot_on and not batch_on and dead_t > 1.0) or (not test_tpl.is_empty() and dead_t > 0.6):
 			start_run()          # autopilot keeps playing
 		return
 	if state != "play":
@@ -630,6 +753,8 @@ func step(dt: float) -> void:
 	# ---- speed: smooth curve x breather dip x tutorial ----
 	update_breather(dt)
 	var target := Tuning.speed_at(run_m()) * dip_mul
+	if test_speed > 0.0:
+		target = test_speed
 	if fever_t > 0.0:
 		target *= Tuning.FEVER_SPEED      # D41: boost, eased by ACCEL like every speed change
 	if tutorial:
@@ -1214,9 +1339,9 @@ func die(cause: String, o) -> void:
 	state = "dead"
 	dead_t = 0.0
 	var sc := score()
-	if not tutorial and not batch_on and sc > best:
+	if not tutorial and not batch_on and test_tpl.is_empty() and sc > best:
 		best = sc
-	if not tutorial and not batch_on:
+	if not tutorial and not batch_on and test_tpl.is_empty():
 		best_m = maxf(best_m, run_m())
 	coins_total += coins_run
 	write_save()
@@ -1419,6 +1544,13 @@ func _draw() -> void:
 					draw_line(a2, a2 + Vector2(0, -(o["y1"] - o["y0"]) * ppm), Color(0.5, 0.25, 0.12), 2)
 					bx += 0.5
 				draw_rect(Rect2(br.position, Vector2(br.size.x, 3)), Color(0.95, 0.65, 0.4))
+		elif o["t"] == "mark" and (show_debug or not test_tpl.is_empty()):
+			var pts := Piece.jump_points(maxf(speed, 1.0), not o["tap"], 0.0)
+			var line := PackedVector2Array()
+			for q in pts:
+				line.append(w2s(o["x"] + q.x / Tuning.SECTION_PX_PER_M, o["y"] - q.y / Tuning.SECTION_PX_PER_M))
+			if line.size() > 1:
+				draw_polyline(line, Color(1, 1, 1, 0.25), 2.0)
 		elif o["t"] == "power" and not o["taken"]:
 			var pcol: Color = Tuning.POWERS[o["k"]]["color"]
 			var pp := w2s(v, o["x"], o["y"] + sin(run_time * 4.0) * 0.08)

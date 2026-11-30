@@ -1,0 +1,53 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="5"]
+
+[node name="s01_first_steps" type="Node2D"]
+script = ExtResource("1")
+stage_from = 0
+weight = 2.0
+design_speed = 8.0
+notes = "Warm-up. Hole, hop (coins at the top), hole. Lots of room."
+
+[node name="wall1" parent="." instance=ExtResource("5")]
+position = Vector2(320.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(403.2, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(448.0, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(492.8, -27.5)
+
+[node name="takeoff1" parent="." instance=ExtResource("4")]
+position = Vector2(832.0, -0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(974.1, -119.2)
+
+[node name="hurdle1" parent="." instance=ExtResource("3")]
+position = Vector2(1015.7, -0.0)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(1025.3, -127.6)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1076.5, -114.0)
+
+[node name="wall2" parent="." instance=ExtResource("5")]
+position = Vector2(1600.0, -0.0)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1683.2, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1728.0, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1772.8, -27.5)

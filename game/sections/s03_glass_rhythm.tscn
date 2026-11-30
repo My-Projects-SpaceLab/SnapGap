@@ -1,0 +1,48 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/glass.tscn" id="3"]
+
+[node name="s03_glass_rhythm" type="Node2D"]
+script = ExtResource("1")
+stage_from = 0
+weight = 1.0
+design_speed = 8.0
+notes = "Breather: cut, cut, cut. Glass holes never close."
+
+[node name="glass1" parent="." instance=ExtResource("3")]
+position = Vector2(256.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(345.6, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(390.4, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(435.2, -27.5)
+
+[node name="glass2" parent="." instance=ExtResource("3")]
+position = Vector2(704.0, -0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(793.6, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(838.4, -27.5)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(883.2, -27.5)
+
+[node name="glass3" parent="." instance=ExtResource("3")]
+position = Vector2(1152.0, -0.0)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1241.6, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1286.4, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1331.2, -27.5)

@@ -1,0 +1,43 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/brick.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/power.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="6"]
+
+[node name="s05_under_or_over" type="Node2D"]
+script = ExtResource("1")
+stage_from = 1
+weight = 1.5
+design_speed = 8.0
+notes = "Choice: run under the bricks, or hold-jump on top for coins and a power-up."
+
+[node name="takeoff1" parent="." instance=ExtResource("5")]
+position = Vector2(106.2, -0.0)
+
+[node name="brick1" parent="." instance=ExtResource("2")]
+position = Vector2(288.0, -80.0)
+width_m = 4.5
+
+[node name="coin1" parent="." instance=ExtResource("3")]
+position = Vector2(352.0, -107.5)
+
+[node name="power1" parent="." instance=ExtResource("4")]
+position = Vector2(428.8, -123.5)
+
+[node name="coin2" parent="." instance=ExtResource("3")]
+position = Vector2(505.6, -107.5)
+
+[node name="wall1" parent="." instance=ExtResource("6")]
+position = Vector2(896.0, -0.0)
+
+[node name="coin3" parent="." instance=ExtResource("3")]
+position = Vector2(979.2, -27.5)
+
+[node name="coin4" parent="." instance=ExtResource("3")]
+position = Vector2(1024.0, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("3")]
+position = Vector2(1068.8, -27.5)
