@@ -1,0 +1,320 @@
+"""Combo sections: many different chunks built by chaining small hand-made moves ("motifs").
+
+Each motif is a short phrase designed from the real physics (a hop, a leap, a spring shot, a crumble
+chain, a wall on a platform...). A combo chains 2-5 of them with a rest that depends on the tier
+(easy / medium / hard). Every take-off is placed by make_sections.fit() and every combo must pass
+the bot at 8, 10 and 13 m/s with all its coins, or it is thrown away and tried again.
+
+Land combos use only the pieces unlocked at their stage. Water combos (the sea, 5,000-7,000 m)
+start and end on a sea-level platform so they join end to end; one water_exit climbs back to land.
+
+Run through make_sections.py (it writes the files). Same seed = same sections.
+"""
+import random
+
+import make_sections as M
+import sim
+
+C, V, DT, HB_W, HB_H = M.C, M.V, M.DT, M.HB_W, M.HB_H
+S_TOP = -1.0          # tuning.gd SEA_TOP: platforms at sea level
+HURDLE_W = C["HURDLE_W"]
+
+
+def land_after(path_len):
+    return path_len * V * DT
+
+
+# ---------------- land motifs: f(s, x) -> x where the runner is free again ----------------
+def m_wall(s, x, r):
+    s.add("wall", x); s.coins_line(x + 1.2, 3, 0.0)
+    return x + 3.4
+
+
+def m_wide(s, x, r):
+    w = r.choice([3.0, 4.5])
+    s.add("wall", x, width_m=w); s.coins_line(x + 0.6, int(w / C["COIN_LINE_GAP"]), 0.0)
+    return x + w + 2.6
+
+
+def m_glass(s, x, r):
+    s.add("glass", x)
+    return x + 2.4
+
+
+def m_wood(s, x, r):
+    s.add("wood", x); s.coins_line(x + 0.3, 2, 0.0)
+    return x + 4.0
+
+
+def m_red(s, x, r):
+    s.add("red", x); s.coins_line(x + 1.2, 3, 0.0)
+    return x + 3.4
+
+
+def m_drop(s, x, r):
+    s.add("dropwall", x); s.coins_line(x + 1.2, 2, 0.0)
+    return x + 3.4
+
+
+def m_hop(s, x, r):
+    s.take(x, hold=False, coins=3); s.add("hurdle", x + 1.6)
+    return x + 4.2
+
+
+def m_leap(s, x, r):
+    g = r.choice([2.0, 2.5, 3.0])
+    s.take(x, coins=3); s.add("gap", x + 0.8, width_m=g)
+    return x + 0.8 + g + 2.4
+
+
+def m_triple(s, x, r):
+    s.take(x, coins=5)
+    for i in range(3):
+        s.add("hurdle", x + 2.3 + i * 0.35)
+    return x + 6.6
+
+
+def m_spring_air(s, x, r):
+    s.add("spring", x); M.spring_coins(s, x, 3)
+    s.add("wall", M.spring_wall_x(x), air=True)
+    return x + land_after(len(M.spring_path())) + 2.0
+
+
+def m_spring_roof(s, x, r):
+    s.add("spring", x); M.spring_coins(s, x, 3)
+    s.add("brick", x + 4.5, 2.5, width_m=6.0)
+    if r.random() < 0.6:
+        s.add("wall", x + 7.6, 2.5); s.coins_line(x + 8.6, 2, 2.5)
+    return x + 13.0
+
+
+def m_under(s, x, r):
+    u = sim.BRICK_UNDER[1]
+    s.add("gap", x, width_m=10.0)
+    s.add("brick", x + 0.3, u, width_m=9.5)
+    s.coins_line(x + 2.4, 3, u)
+    s.take(x + 4.0, hold=False, y0=u, coins=3); s.add("hurdle", x + 5.5, u)
+    s.take(x + 7.5, y0=u, coins=3)
+    return x + 12.4
+
+
+def m_crumble(s, x, r):
+    n = r.choice([2, 3])
+    s.take(x - 0.6, hold=False)
+    s.add("gap", x, width_m=4.6 * n + 0.6)
+    for i in range(n):
+        bx = x + 0.6 + 4.6 * i
+        s.add("crumble", bx, 1.0, width_m=2.2); s.coins_line(bx + 0.5, 2, 1.0)
+        s.take(bx + 1.6, y0=1.0, hold=(i == n - 1))
+    return x + 4.6 * n + 0.6 + 2.6
+
+
+def m_high_road(s, x, r):
+    top = sim.BRICK_LOW[1]
+    s.take(x, hold=True)
+    s.add("brick", x + 1.6, top, width_m=9.0)
+    s.add("wall", x + 5.5, top); s.coins_line(x + 6.7, 3, top)
+    return x + 12.8
+
+
+def m_drop_hop(s, x, r):
+    s.add("dropwall", x); s.coins_line(x + 1.2, 2, 0.0)
+    s.take(x + 4.6, hold=False, coins=3); s.add("hurdle", x + 6.2)
+    return x + 8.8
+
+
+# name: (function, first stage, "long" piece?)
+LAND = {
+    "wall": (m_wall, 0, False), "hop": (m_hop, 0, False), "glass": (m_glass, 0, False),
+    "leap": (m_leap, 1, False), "triple": (m_triple, 2, False), "wide": (m_wide, 2, False),
+    "under": (m_under, 2, True), "highroad": (m_high_road, 2, True),
+    "spring": (m_spring_air, 3, True), "roof": (m_spring_roof, 3, True),
+    "wood": (m_wood, 4, False), "crumble": (m_crumble, 4, True),
+    "drop": (m_drop, 5, False), "drophop": (m_drop_hop, 5, False), "red": (m_red, 6, False),
+}
+REST = {"easy": 5.0, "medium": 2.6, "hard": 1.2}       # extra metres between motifs at 8 m/s
+COUNT = {"easy": (2, 3), "medium": (3, 4), "hard": (4, 5)}
+
+
+def land_combo(name, stage, tier, r):
+    names = [k for k, (f, st, lng) in LAND.items() if st <= stage]
+    newest = [k for k in names if LAND[k][1] >= max(stage - 1, 0)]
+    for _ in range(12):
+        n = r.randint(*COUNT[tier])
+        seq = [r.choice(newest)] if newest else []
+        while len(seq) < n:
+            k = r.choice(names)
+            if seq and k == seq[-1]:
+                continue
+            if sum(LAND[q][2] for q in seq + [k]) > 2:
+                continue
+            seq.append(k)
+        r.shuffle(seq)
+        if len(set(seq)) < min(3, n):
+            continue
+        for extra in (0.0, 1.0, 2.5):
+            s = M.Section(name + "_" + "_".join(seq[:3]), stage, 1.0,
+                          f"Combo ({tier}): " + ", ".join(seq) + ".", tier, False, "land")
+            x = 2.0
+            rr = random.Random(r.random())
+            for k in seq:
+                x = LAND[k][0](s, x, rr) + REST[tier] + extra
+            if ok(s):
+                return s
+    return None
+
+
+# ---------------- water motifs: the runner is on a sea-level platform that ends at x ----------------
+def plat(s, x, L, coins=0):
+    s.add("brick", x, S_TOP, width_m=L)
+    if coins:
+        s.coins_line(x + (L - (coins - 1) * C["COIN_LINE_GAP"]) / 2, coins, S_TOP)
+    return x + L
+
+
+def w_hop(s, x, r):
+    g = r.choice([1.4, 1.8, 2.2])
+    s.take(x - 0.6, hold=False, y0=S_TOP, coins=3)
+    return plat(s, x + g, r.choice([3.0, 4.0]))
+
+
+def w_leap(s, x, r):
+    g = r.choice([3.0, 3.5])
+    s.take(x - 0.6, y0=S_TOP, coins=3)
+    return plat(s, x + g, 4.0, 2)
+
+
+def w_float(s, x, r):
+    # up onto a floating brick, run, drop back down to sea level
+    s.take(x - 0.8, y0=S_TOP)
+    f = x + 1.0
+    s.add("brick", f, S_TOP + 1.25, width_m=5.0); s.coins_line(f + 1.0, 3, S_TOP + 1.25)
+    return plat(s, f + 6.6, 4.0)
+
+
+def w_stairs(s, x, r):
+    s.take(x - 0.8, y0=S_TOP)
+    a = x + 1.0
+    s.add("brick", a, S_TOP + 1.25, width_m=3.6)
+    s.take(a + 2.2, y0=S_TOP + 1.25)
+    b = a + 4.4
+    s.add("brick", b, S_TOP + 2.5, width_m=4.5); s.coins_line(b + 1.0, 3, S_TOP + 2.5)
+    return plat(s, b + 6.2, 4.0)
+
+
+def w_crumble(s, x, r):
+    n = r.choice([2, 3])
+    s.take(x - 0.6, hold=False, y0=S_TOP)
+    bx = x + 1.2
+    for i in range(n):
+        s.add("crumble", bx, S_TOP, width_m=2.2); s.coins_line(bx + 0.6, 2, S_TOP)
+        s.take(bx + 1.4, y0=S_TOP, hold=False)
+        bx += 3.8
+    return plat(s, bx, 4.0)
+
+
+def w_wall(s, x, r):
+    e = plat(s, x, 7.0)
+    w = r.choice([0.5, 0.5, 3.0])
+    s.add("wall", x + 2.5, S_TOP, width_m=w)
+    s.coins_line(x + 2.5 + (0.6 if w > 1 else 1.2), 3, S_TOP)
+    return e + (w - 0.5)
+
+
+def w_hurdle(s, x, r):
+    e = plat(s, x, 6.0)
+    s.take(x + 1.4, hold=False, y0=S_TOP, coins=3); s.add("hurdle", x + 3.0, S_TOP)
+    return e
+
+
+def w_spring(s, x, r):
+    e = plat(s, x, 2.6)
+    s.add("spring", x + 0.8, S_TOP)
+    M.spring_coins(s, x + 0.8, 3, S_TOP)
+    land = x + 0.8 + land_after(len(M.spring_path(S_TOP)))
+    return plat(s, land - 3.0, 6.0)
+
+
+def w_drop(s, x, r):
+    e = plat(s, x, 7.0)
+    s.add("dropwall", x + 3.0, S_TOP); s.coins_line(x + 4.2, 2, S_TOP)
+    return e
+
+
+def w_short(s, x, r):
+    for i in range(3):
+        s.take(x - 0.5, hold=False, y0=S_TOP, coins=1 if i == 1 else 0)
+        x = plat(s, x + 1.6, 1.8)
+    return x
+
+
+WATER = {"hop": w_hop, "leap": w_leap, "float": w_float, "stairs": w_stairs, "crumble": w_crumble,
+         "wall": w_wall, "hurdle": w_hurdle, "spring": w_spring, "drop": w_drop, "short": w_short}
+W_REST = {"medium": 1.2, "hard": 0.4}
+
+
+def water_combo(name, tier, r, exit_=False):
+    for _ in range(12):
+        n = r.randint(3, 4) if tier == "medium" else r.randint(4, 6)
+        seq = []
+        while len(seq) < n:
+            k = r.choice(list(WATER))
+            if not seq or k != seq[-1]:
+                seq.append(k)
+        zone = "water_exit" if exit_ else "water"
+        s = M.Section(name + ("_" + "_".join(seq[:3]) if not exit_ else ""), 9, 1.0,
+                      ("Back to land: " if exit_ else f"Sea ({tier}): ") + ", ".join(seq) + ".", tier, False, zone)
+        x = plat(s, 0.0, 3.0)
+        rr = random.Random(r.random())
+        for k in seq:
+            x = plat(s, x, W_REST[tier] * 2.0 + 1.0) if W_REST[tier] > 0.5 else x
+            x = WATER[k](s, x, rr)
+        if exit_:
+            # last platform, then a full hold back up onto the land
+            x = plat(s, x, 5.0) - 0.2
+            s.take(x - 2.6, y0=S_TOP)
+            L = x + 0.2
+        else:
+            x = plat(s, x, 3.0)
+            L = x
+        s.add("gap", 0.0, width_m=L)
+        if ok(s):
+            return s
+    return None
+
+
+def ok(s):
+    M.fit(s)
+    for v in (8.0, 10.0, 13.0):
+        passed, got, tot = M.check(s, v)
+        if not passed or got < tot:
+            return False
+    return True
+
+
+# stage: (medium, hard) land combos
+PLAN = {2: (2, 0), 3: (2, 1), 4: (2, 2), 5: (2, 2), 6: (2, 2), 7: (3, 3), 8: (2, 4)}
+
+
+def build_all(seed=2026):
+    r = random.Random(seed)
+    out, i = [], 50
+    for stage, (nm, nh) in PLAN.items():
+        for tier, n in (("medium", nm), ("hard", nh)):
+            for _ in range(n):
+                s = land_combo(f"s{i}", stage, tier, r)
+                if s is not None:
+                    out.append(s)
+                    i += 1
+    i = 80
+    for tier, n in (("medium", 6), ("hard", 6)):
+        for _ in range(n):
+            s = water_combo(f"s{i}_sea", tier, r)
+            if s is not None:
+                out.append(s)
+                i += 1
+    for j in range(2):
+        s = water_combo(f"s{95 + j}_sea_exit", "medium", r, exit_=True)
+        if s is not None:
+            out.append(s)
+    return out

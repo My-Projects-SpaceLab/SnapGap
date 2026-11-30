@@ -45,8 +45,9 @@ def at(take, k):
 
 
 class Section:
-    def __init__(self, name, stage, weight, notes):
+    def __init__(self, name, stage, weight, notes, difficulty="medium", intro=False, zone="land"):
         self.name, self.stage, self.weight, self.notes = name, stage, weight, notes
+        self.difficulty, self.intro, self.zone = difficulty, intro, zone
         self.items = []
 
     def add(self, kind, x, y=0.0, **kw):
@@ -81,8 +82,12 @@ class Section:
             lines.append(f'[ext_resource type="PackedScene" path="res://scenes/pieces/{k}.tscn" id="{ids[k]}"]')
         notes = self.notes.replace('"', "'")
         lines += ["", f'[node name="{self.name}" type="Node2D"]', 'script = ExtResource("1")',
-                  f"stage_from = {self.stage}", f"weight = {self.weight}", f"design_speed = {V}",
+                  f"stage_from = {self.stage}", f'difficulty = "{self.difficulty}"', f"weight = {self.weight}", f"design_speed = {V}",
                   f'notes = "{notes}"']
+        if self.intro:
+            lines.append("intro = true")
+        if self.zone != "land":
+            lines.append(f'zone = "{self.zone}"')
         count = {}
         for it in sorted(self.items, key=lambda i: i["x"]):
             k = it["kind"]
@@ -141,7 +146,7 @@ def check(sec, v, info=None):
         elif k == "hurdle":
             hurdles.append(dict(x=x, w=C["HURDLE_W"], base=it["y"]))
         elif k == "gap":
-            pits.append(dict(x=x, w=it["width_m"] * sc))
+            pits.append(dict(x=x, w=it["width_m"] * sc, water=getattr(sec, "zone", "land") != "land"))
         elif k == "brick":
             blocks.append(dict(x=x, w=it["width_m"] * sc, y0=it["y"] - brick_t, y1=it["y"], solid=False))
         elif k == "step":
@@ -149,6 +154,11 @@ def check(sec, v, info=None):
         elif k in ("coin", "power"):
             coins.append([x, it["y"], False])
     end = x0 + max(i["x"] + i.get("width_m", 0.0) for i in sec.items) * sc + 6.0   # past gaps / bricks too
+    if getattr(sec, "zone", "land") == "water":
+        # in the game the next sea section follows straight on: more sea and a sea-level platform
+        L = x0 + max(i["x"] + i.get("width_m", 0.0) for i in sec.items) * sc
+        pits.append(dict(x=L, w=12.0, water=True))
+        blocks.append(dict(x=L, w=12.0, y0=C["SEA_TOP"] - brick_t, y1=C["SEA_TOP"], solid=False))
     px, ry, vy, on_ground, held, released, jbuf, coyote = 0.0, 0.0, 0.0, True, False, False, 0.0, 0.0
     spring_air = False
     ti = 0
@@ -240,25 +250,36 @@ def check(sec, v, info=None):
     return True, sum(c[2] for c in coins), len(coins)
 
 
-def fit(sec, speeds=(8.0, 10.0, 13.0)):
+def fit(sec, speeds=(13.0, 8.0, 10.0)):
     """Move every take-off added with fit=True (in order) to the middle of the range where the bot
-    gets furthest (passes at all speeds if it can). Then puts its coins on the real path."""
+    gets furthest (passes at all speeds if it can). Then puts its coins on the real path.
+    Coarse scan (0.12 m) then a fine one (0.04 m) around the best spots."""
     for it in [i for i in sec.items if i.get("fit")]:
         x0 = it["x"]
-        scores = []
-        for k in range(-60, 61):
-            it["x"] = round(x0 + k * 0.04, 3)
+
+        def score(x):
+            it["x"] = round(x, 3)
             worst = 1e9
             for v in speeds:
                 inf = {}
                 ok, _, _ = check(sec, v, inf)
-                worst = min(worst, 1e9 if ok else inf["x"])
-            scores.append((worst, it["x"]))
+                if not ok:
+                    worst = min(worst, inf["x"])
+                    break
+            return worst
+
+        coarse = [(score(x0 + k * 0.12), x0 + k * 0.12) for k in range(-20, 21)]
+        top = max(sc for sc, _ in coarse)
+        near = sorted({round(x + d * 0.04, 3) for sc, x in coarse if sc == top for d in range(-3, 4)})
+        scores = [(score(x), x) for x in near]
+        if top == 1e9:                       # keep the whole passing range from the coarse scan too
+            scores += [(sc, round(x, 3)) for sc, x in coarse if sc == top]
+            scores = sorted(set(scores), key=lambda t: t[1])
         best = max(sc for sc, _ in scores)
         xs = [x for sc, x in scores if sc == best]
         it["x"] = xs[len(xs) // 2]
         it["fit"] = False
-        if len(xs) == len(scores):           # the bot passes wherever it is: not a real take-off spot
+        if all(sc == 1e9 for sc, _ in coarse):   # the bot passes wherever it is: not a real take-off spot
             sec.items.remove(it)
             continue
         if it.get("coins"):
@@ -392,6 +413,22 @@ def s38():
 
 
 OWNER_STYLE = (s30, s31, s32, s33, s34, s35, s36, s37, s38)
+
+# name: (stage_from, difficulty, intro). Introduce order (owner): glass, gap, lower gap, spring, wood, drop, red
+TAGS = {
+    "s01_first_steps": (0, "easy", True), "s02_hop_hop_hole": (0, "easy", False), "s03_glass_rhythm": (0, "easy", True),
+    "s04_step_hole": (1, "easy", False), "s05_under_or_over": (1, "medium", False), "s06_step_up": (1, "easy", False),
+    "s07_brick_bridge": (1, "easy", False), "s08_air_intro": (3, "easy", True), "s09_triple_cut": (2, "medium", False),
+    "s10_gap_then_glass": (1, "easy", True), "s11_stairs_high": (2, "medium", False), "s20_high_road": (2, "medium", False),
+    "s21_underground": (2, "easy", True), "s22_deep_down": (4, "hard", False),
+    "s30_leaps_and_stairs": (1, "medium", False), "s31_leaps_and_stairs_hard": (4, "hard", False),
+    "s32_wall_widths": (2, "easy", True), "s33_wall_widths_hard": (5, "hard", False),
+    "s34_sky_bridge": (3, "medium", False), "s35_sky_bridge_hard": (5, "hard", False),
+    "s36_glass_tower": (3, "medium", False), "s37_glass_tower_hard": (5, "hard", False), "s38_wide_leap_hard": (4, "hard", False),
+    "s40_spring_shot": (3, "easy", True), "s41_crumble_hops": (4, "medium", True), "s42_drop_rain": (5, "medium", True),
+    "s43_wood_and_glass": (4, "easy", True), "s44_spring_to_roof": (3, "medium", False), "s45_pit_spring": (4, "medium", False),
+    "s46_red_alert": (6, "medium", True), "s47_crumble_to_spring": (5, "hard", False), "s48_gauntlet": (6, "hard", False),
+}
 
 
 # ---------- new pieces (D68): spring pads, crumbling bricks, drop / wood / red walls ----------
@@ -658,6 +695,13 @@ def main():
         S.append(fit(f()))
     for f in CREATIVE:
         S.append(fit(f()))
+    import combos                       # D69: combo sections (land medium / hard, the sea)
+    S.extend(combos.build_all())
+
+    # D69: stage, difficulty and intro for every section (intro = comes first when its stage starts)
+    for sec in S:
+        if sec.name in TAGS:
+            sec.stage, sec.difficulty, sec.intro = TAGS[sec.name]
 
     for sec in S:
         sec.write()

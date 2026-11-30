@@ -14,7 +14,14 @@ const Tuning = preload("res://scripts/tuning.gd")
 const PX := Tuning.SECTION_PX_PER_M
 
 ## first stage this section may appear in (0 = Warm-up, 1 = Leaps, 2 = Rhythm, 3 = Air holes, ...)
-@export_range(0, 6) var stage_from := 0
+@export_range(0, 10) var stage_from := 0
+## easy / medium / hard: each stage mixes them in its own amounts (tuning.gd STAGES "mix")
+@export_enum("easy", "medium", "hard") var difficulty: String = "medium"
+## intro: played first, once, when the run reaches stage_from (introduces something new)
+@export var intro := false
+## land = normal; water = the sea (5,000-7,000 m: placed end to end, start and end on a sea-level
+## platform, a gap under the whole section); water_exit = the last one, climbs back onto land
+@export_enum("land", "water", "water_exit") var zone: String = "land"
 ## how often it is picked compared to other sections
 @export var weight := 1.0
 ## the speed you designed it at (m/s); the game stretches it for other speeds
@@ -106,6 +113,10 @@ func _draw() -> void:
 	# height guides: runner, low bricks, high bricks, and under the ground (inside gaps) two brick layers
 	for h in [Tuning.HITBOX_H, Tuning.BRICK_LOW[1], Tuning.BRICK_HIGH[1], Tuning.BRICK_UNDER[1], Tuning.BRICK_UNDER2[1]]:
 		draw_dashed_line(Vector2(-2 * PX, -h * PX), Vector2(L * PX, -h * PX), Color(1, 1, 1, 0.12), 1, 8)
+	# sea level (water sections): platforms go on SEA_TOP, the water is just below
+	if zone != "land":
+		draw_dashed_line(Vector2(-2 * PX, -Tuning.SEA_TOP * PX), Vector2(L * PX, -Tuning.SEA_TOP * PX), Color(0.5, 0.8, 1.0, 0.5), 2, 10)
+		draw_rect(Rect2(-2 * PX, -Tuning.WATER_Y * PX, (L + 2) * PX, 2.0 * PX), Color(0.1, 0.3, 0.55, 0.35))
 	# fall line: below this you are dead
 	draw_dashed_line(Vector2(-2 * PX, -Tuning.FALL_DEATH_Y * PX), Vector2(L * PX, -Tuning.FALL_DEATH_Y * PX), Color(1, 0.3, 0.3, 0.35), 2, 10)
 	# section start and end

@@ -297,3 +297,14 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **Introduced by distance:** spring 350 m, wood 600 m, drop 1,300 m, red 2,000 m.
 - **Sections:** s40–s48.
 
+## D69 — The distance plan and the sea (2026-11-30, owner)
+- **Stages** now run to 7,000 m and beyond: Warm-up 0, Leaps 150, Rhythm 350, Air holes 600, Bridges 900, Faster 1,300, Expert 2,000, Mixer 2,800, Hard 3,800, Sea 5,000, Master 7,000.
+- **Introduce order** (owner): glass, gap, lower gap, spring, wood, drop, red. Each section has `difficulty` (easy / medium / hard) and `intro`. When the track reaches a new stage, that stage's intro sections come first, once (introduce); then the stage mixes easy / medium / hard in its own amounts (`mix`) and uses more sections later on (`sections`: 50% at the start, 85% in Hard).
+- **The sea (5,000–7,000 m):** no land. Only `zone = water` sections, placed end to end; each starts and ends on a sea-level platform (`SEA_TOP` -1.0 m) so they join. Water under them (one pit, grown as they are placed). Falling into it = "SPLASH!". At 7,000 m a `water_exit` section climbs back onto land. The stage shortcut 0 starts a test run at the sea.
+- **Gaps that touch count as one** (hitbox over gaps), in the game and the checkers.
+- **Crystals:** 5 Perfect in a row (7 was out of reach). The test bench shows crystals but does not save them.
+
+## D70 — Combo sections (2026-11-30, owner: "more combinations, different layouts, medium and hard")
+- `tools/combos.py`: a library of small moves designed from the physics (land: wall, wide wall, glass, wood, red, drop, hop, leap, triple hurdle, spring shot, spring roof, under-ground run, crumble chain, high road, drop + hop; sea: hop, leap, floating brick, stairs up, crumble line, wall / hurdle / drop wall on a platform, spring, short-platform rhythm).
+- A combo chains 2–6 moves (at least 3 different ones for medium / hard) using only pieces unlocked at its stage, with less rest for harder tiers. Every combo must pass the bot at 8, 10 and 13 m/s with every coin, or it is thrown away. Fixed seed: the same sections every time.
+

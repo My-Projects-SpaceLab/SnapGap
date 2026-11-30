@@ -298,7 +298,7 @@ def ground_step(px, ry, vy, prev, on_ground, blocks, pits):
         tops = [b["y1"] for b in blocks if land_ok(b, px, prev, ry, vy)]
         if tops:
             ry, vy, on_ground, landed = max(tops), 0.0, True, True
-    over = any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)
+    over = over_pits(px, pits)
     if on_ground and abs(ry) <= 0.001 and over:
         on_ground = False
     if not on_ground and vy <= 0 and -0.3 < ry <= 0 and prev >= -0.02 and not over:
@@ -308,7 +308,23 @@ def ground_step(px, ry, vy, prev, on_ground, blocks, pits):
             ry, vy, on_ground, landed = 0.0, 0.0, True, True
         else:
             return ry, vy, on_ground, landed, True
+    cx = px + HB_W / 2
+    if not on_ground and ry < C["SPLASH_Y"] and any(p.get("water") and p["x"] <= cx <= p["x"] + p["w"] for p in pits):
+        return ry, vy, on_ground, landed, True
     return ry, vy, on_ground, landed, ry < C["FALL_DEATH_Y"]
+
+
+def over_pits(px, pits):
+    """main.gd over_pit: the whole hitbox is over gaps (gaps that touch count as one)"""
+    cover, grew = px, True
+    while grew:
+        grew = False
+        for p in pits:
+            if p["x"] <= cover + 0.001 and p["x"] + p["w"] > cover:
+                cover, grew = p["x"] + p["w"], True
+        if cover >= px + HB_W:
+            return True
+    return False
 
 
 def grade_of(ttc, perfect, good):

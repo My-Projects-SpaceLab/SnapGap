@@ -103,6 +103,9 @@ var invuln_t := 0.0
 # hand-made sections (res://sections/*.tscn) and the section test bench
 var sections: Array = []
 var last_section := ""
+var in_water := false            # D69: building the sea right now
+var intro_queue: Array = []      # D69: intro sections waiting to be placed (new stage reached)
+var intro_stage := -1            # highest stage whose intros were queued
 var test_tpl := {}                # set by play_section.gd: play only this section, on a loop
 var test_speed := 0.0
 var players: Array = []
@@ -195,6 +198,9 @@ func reset_world() -> void:
 	tut_done_t = -1.0
 	rewind_t = -1.0
 	next_spawn_x = Tuning.FIRST_PIECE_M
+	in_water = false
+	intro_queue.clear()
+	intro_stage = -1
 	speed = 0.0                    # D26: every run starts from standing and speeds up smoothly
 	origin = 0.0
 	tscale = 1.0
@@ -295,10 +301,31 @@ func spawn_ahead() -> void:
 		var v := maxf(Tuning.speed_at(m), 1.0)
 		if not test_tpl.is_empty():
 			v = maxf(test_speed, 1.0)
+		# D69: the sea (water sections end to end), and the way back onto land
+		var si := Tuning.stage_index(m)
+		var sea := m >= Tuning.WATER_FROM_M and m < Tuning.WATER_TO_M and test_tpl.is_empty()
+		if sea or (not test_tpl.is_empty() and test_tpl["zone"] != "land") or (in_water and test_tpl.is_empty()):
+			var wt: Dictionary = test_tpl
+			if wt.is_empty():
+				wt = pick_section(si, "water" if sea else "water_exit")
+			if wt.is_empty():
+				in_water = false
+			else:
+				in_water = sea or not test_tpl.is_empty()
+				var wend := place_section(wt, next_spawn_x, st, v)
+				last_section = wt["name"]
+				next_spawn_x = wend
+				if not in_water:              # just climbed back onto land
+					next_spawn_x = wend + (Tuning.LAND_FRAC * Tuning.jump_len(v) + Tuning.REACTION_S * v)
+				continue
 		# a hand-made section, or a generated pattern
 		var tpl: Dictionary = test_tpl
-		if tpl.is_empty() and rng.randf() < Tuning.SECTION_SHARE:
-			tpl = pick_section(Tuning.stage_index(m))
+		if tpl.is_empty():
+			queue_intros(si)
+			if not intro_queue.is_empty():
+				tpl = intro_queue.pop_front()
+			elif rng.randf() < float(st.get("sections", Tuning.SECTION_SHARE)):
+				tpl = pick_section(si)
 		if not tpl.is_empty():
 			var end_s := place_section(tpl, next_spawn_x, st, v)
 			last_section = tpl["name"]
@@ -380,26 +407,58 @@ func section_template(ps: PackedScene) -> Dictionary:
 		"stage_from": root.get("stage_from") if "stage_from" in root else 0,
 		"weight": root.get("weight") if "weight" in root else 1.0,
 		"design_speed": root.get("design_speed") if "design_speed" in root else Tuning.SPEED_START,
+		"difficulty": root.get("difficulty") if "difficulty" in root else "medium",
+		"intro": root.get("intro") if "intro" in root else false,
+		"zone": root.get("zone") if "zone" in root else "land",
 		"length": root.call("length_m") if root.has_method("length_m") else 20.0}
 	root.free()
 	return t
 
 
-func pick_section(stage_i: int) -> Dictionary:
+func pick_section(stage_i: int, zone := "land") -> Dictionary:
+	## D69: sections of this zone unlocked by this stage, weighted by weight x the stage's
+	## easy / medium / hard mix. Never the same section twice in a row.
+	var mix: Dictionary = Tuning.STAGES[stage_i].get("mix", {})
 	var pool: Array = []
+	var ws: Array = []
 	var total := 0.0
 	for t in sections:
-		if t["stage_from"] <= stage_i and t["name"] != last_section:
-			pool.append(t)
-			total += t["weight"]
+		if t["zone"] != zone or t["stage_from"] > stage_i or t["name"] == last_section:
+			continue
+		var w: float = float(t["weight"]) * float(mix.get(t["difficulty"], 1.0))
+		if zone != "land":
+			w = float(t["weight"])
+		if w <= 0.0:
+			continue
+		pool.append(t)
+		ws.append(w)
+		total += w
 	if pool.is_empty():
 		return {}
 	var r := rng.randf() * total
-	for t in pool:
-		r -= t["weight"]
+	for i in pool.size():
+		r -= ws[i]
 		if r <= 0.0:
-			return t
+			return pool[i]
 	return pool[-1]
+
+
+func queue_intros(stage_i: int) -> void:
+	## D69: when the track reaches a new stage, its intro sections come first (introduce -> hold -> tighten)
+	while intro_stage < stage_i:
+		intro_stage += 1
+		for t in sections:
+			if t["intro"] and t["zone"] == "land" and int(t["stage_from"]) == intro_stage:
+				intro_queue.append(t)
+
+
+func add_water(x: float, w: float) -> void:
+	## the sea under water sections: one pit, grown end to end
+	for o in objs:
+		if o["t"] == "pit" and o.get("water", false) and absf(o["x"] + o["w"] - x) < 0.05:
+			o["w"] = x + w - o["x"]
+			return
+	objs.append({"t": "pit", "x": x, "w": w, "water": true, "drop": true})
 
 
 func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
@@ -412,7 +471,9 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 	var first := INF
 	for it in t["items"]:
 		first = minf(first, float(it["x"]))
-	x0 += maxf(0.0, Tuning.SECTION_LEAD_S * v - first * sc)
+	var wet: bool = t.get("zone", "land") != "land"
+	if not wet:
+		x0 += maxf(0.0, Tuning.SECTION_LEAD_S * v - first * sc)
 	# walls keep their real width at any speed, so coins inside a wall stay inside it
 	var wall_spans: Array = []
 	for it in t["items"]:
@@ -461,6 +522,8 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 				var hd := Placement.make_hurdle(x)
 				hd["base"] = y
 				objs.append(hd)
+			"gap" when wet:
+				add_water(x, float(it["w"]) * sc)
 			"gap":
 				# a gap with bricks under the ground inside it is meant to be dropped into
 				var drop := false
@@ -544,10 +607,11 @@ func _input(event: InputEvent) -> void:
 			toggle_pause()
 		elif code == KEY_R and k.pressed and state in ["dead", "play", "pause"]:
 			begin()
-		elif k.pressed and code >= KEY_1 and code <= KEY_7 and state in ["ready", "dead"]:
-			# test shortcut: start the run at stage 1..7
+		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
+			# test shortcut: start the run at stage 1..9 (0 = the sea)
 			start_run()
-			var i := mini(int(code - KEY_1), Tuning.STAGES.size() - 1)
+			var i := mini(int(code - KEY_1), Tuning.STAGES.size() - 1) if code != KEY_0 else Tuning.stage_index(Tuning.WATER_FROM_M)
+			intro_stage = i - 1
 			origin = -float(Tuning.STAGES[i]["from"])
 			speed = Tuning.speed_at(run_m())
 			next_spawn_x = px + 25.0
@@ -1049,8 +1113,24 @@ func update_breather(dt: float) -> void:
 
 
 func over_pit() -> bool:
+	## the whole hitbox is over gaps (gaps that touch count as one)
+	var cover := px
+	var grew := true
+	while grew:
+		grew = false
+		for o in objs:
+			if o["t"] == "pit" and o["x"] <= cover + 0.001 and o["x"] + o["w"] > cover:
+				cover = o["x"] + o["w"]
+				grew = true
+		if cover >= px + Tuning.HITBOX_W:
+			return true
+	return false
+
+
+func over_water() -> bool:
+	var cx := px + Tuning.HITBOX_W * 0.5
 	for o in objs:
-		if o["t"] == "pit" and px >= o["x"] and px + Tuning.HITBOX_W <= o["x"] + o["w"]:
+		if o["t"] == "pit" and o.get("water", false) and cx >= o["x"] and cx <= o["x"] + o["w"]:
 			return true
 	return false
 
@@ -1126,6 +1206,9 @@ func runner_physics(dt: float) -> void:
 		else:
 			die("HIT THE EDGE", null)
 			return
+	if not on_ground and ry < Tuning.SPLASH_Y and over_water():
+		die("SPLASH!", null)
+		return
 	if ry < Tuning.FALL_DEATH_Y:
 		die("FELL!", null)
 
@@ -1834,6 +1917,25 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 	var size: Vector2 = v["size"]
 	if b.x < 0.0 or a.x > size.x:
 		return
+	if p.get("water", false):
+		# D69: the sea: water below the platforms, land cliffs where it starts and ends
+		var ws := w2s(v, p["x"], Tuning.WATER_Y)
+		var x0 := maxf(a.x, 0.0)
+		var x1 := minf(b.x, size.x)
+		draw_rect(Rect2(x0, ws.y, x1 - x0, size.y - ws.y), Color(0.1, 0.28, 0.5))
+		draw_rect(Rect2(x0, ws.y + 18, x1 - x0, size.y - ws.y), Color(0.07, 0.2, 0.4))
+		var t := Time.get_ticks_msec() / 1000.0
+		var pts := PackedVector2Array()
+		var xx := x0
+		while xx <= x1 + 8.0:
+			pts.append(Vector2(xx, ws.y + sin(xx * 0.05 + t * 3.0) * 3.0))
+			xx += 8.0
+		if pts.size() > 1:
+			draw_polyline(pts, Color(0.6, 0.85, 1.0, 0.8), 3.0)
+		var edge2 := Color(0.3, 0.17, 0.15)
+		draw_rect(Rect2(a.x - 5, a.y, 5, size.y - a.y), edge2)
+		draw_rect(Rect2(b.x, b.y, 5, size.y - b.y), edge2)
+		return
 	draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.09, 0.06, 0.1))
 	# depth bands so it reads as a hole, not as the sky
 	var y := -0.75
@@ -1929,7 +2031,11 @@ func gappi_form() -> int:
 
 
 func gain_items(n: int, why: String) -> void:
-	if tutorial or batch_on or not test_tpl.is_empty() or n <= 0:
+	if tutorial or batch_on or n <= 0:
+		return
+	if not test_tpl.is_empty():
+		# test bench: show it, but it does not count
+		popup(px + 1.5, ry + 2.4, "+%d CRYSTAL (test: not saved)" % n, Color(0.75, 0.65, 1.0))
 		return
 	items += n
 	items_run += n
