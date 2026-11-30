@@ -246,3 +246,20 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **Editor:** drag a wall / glass / hurdle onto a brick or step and it snaps to its top (like take-off markers). Gaps and steps stay on the ground.
 - **Game:** a raised piece only blocks where it stands; runners underneath pass. Holes are measured from the wall's foot (`base`): standing on the brick gives a normal hole from the brick's top. Throw aim and the autopilot skip walls entirely above the runner's head.
 - **New starter:** `s20_high_road` (stage 2): a long brick row with a wall on it (high road, coins) and a ground wall after it (low road). Bot passes at 8 / 10 / 13 m/s.
+
+## D57 — Air assist near a holed wall (2026-11-30, owner)
+- **Decision:** while in the air, gravity is 12% lighter (`AIR_ASSIST`) when a wall you have already holed starts within 3 m ahead (`AIR_ASSIST_M`) or you are inside it. All gravity phases (hold, release, fall).
+- **Why:** passing an air hole should feel possible; the timing of the throw and the jump still decides it. The editor's jump paths do not include it (they show the plain jump, so designs never rely on it).
+
+## D58 — Late-throw grace (2026-11-30, owner: "a milli-second late at high speed")
+- **Decision:** a throw up to 40 ms (`LATE_GRACE_S`) shorter than the 0.12 s ripple still opens exactly when you reach the wall. Graded "late": smallest room, no points, combo reset; dev label "JUST IN TIME". Later than that = "TOO LATE! BONK" as before.
+
+## D59 — Under the ground (2026-11-30, owner)
+- **Decision:** bricks can sit inside gaps below the ground: `BRICK_UNDER` (top -1.25 m) and `BRICK_UNDER2` (top -2.5 m). From -1.25 only a full hold climbs out (a tap hits the edge); from -2.5 you climb via the upper layer. Fall line `FALL_DEATH_Y` -3.0 m.
+- **Cliff edge:** below the ground and reaching the far side of a gap = "HIT THE EDGE", unless the feet are within `LAND_SNAP_UP` of the top (pop up onto it).
+- **Pieces on them:** hurdles (and take-off markers) snap onto under-ground bricks like on any brick.
+- **Starters:** `s21_underground`, `s22_deep_down`.
+
+## D60 — Gaps look like holes in the ground (2026-11-30, owner)
+- **Decision:** a gap is drawn as dark earth with depth bands and a cliff face on both sides (ground ends "--|"), not as the background sky.
+

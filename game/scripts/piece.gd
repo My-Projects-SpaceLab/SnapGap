@@ -72,6 +72,8 @@ func surface_y(x_px: float, near_y: float) -> float:
 
 func lands_on_me() -> bool:
 	## brick only: does any take-off arc (hold or tap) come DOWN onto this brick's top?
+	if position.y > 0.0:
+		return true          # under the ground (inside a gap): you reach it by dropping in
 	var p := get_parent()
 	if p == null:
 		return false
@@ -109,6 +111,7 @@ static func jump_points(v: float, hold: bool, y_start: float) -> PackedVector2Ar
 	var y := y_start
 	var vy := Tuning.JUMP_V
 	var x := 0.0
+	var top := y_start
 	for i in 600:
 		if vy > 0.0:
 			vy -= (Tuning.G_HOLD if hold else Tuning.G_RELEASE) * Tuning.DT
@@ -117,7 +120,9 @@ static func jump_points(v: float, hold: bool, y_start: float) -> PackedVector2Ar
 		vy = maxf(vy, -Tuning.MAX_FALL)
 		y += vy * Tuning.DT
 		x += v * Tuning.DT
-		if y <= 0.0:
+		top = maxf(top, y)
+		# ends on the ground, or (from under the ground, when it cannot clear it) back where it started
+		if vy < 0.0 and y <= (0.0 if top > 0.0 else y_start):
 			break
 		pts.append(Vector2((x + Tuning.HITBOX_W * 0.5) * PX, -(y - y_start + Tuning.HITBOX_H * 0.5) * PX))
 	return pts
@@ -136,7 +141,11 @@ func _draw() -> void:
 		"hurdle":
 			draw_rect(Rect2(0, -Tuning.HURDLE_H * PX, Tuning.HURDLE_W * PX, Tuning.HURDLE_H * PX), Color(0.95, 0.75, 0.2))
 		"gap":
-			draw_rect(Rect2(0, 0, width_m * PX, 2.0 * PX), Color(0.05, 0.03, 0.08))
+			# the hole goes down to the fall line; bricks can be placed inside it (under the ground)
+			var deep := -Tuning.FALL_DEATH_Y * PX
+			draw_rect(Rect2(0, 0, width_m * PX, deep), Color(0.09, 0.06, 0.1))
+			draw_rect(Rect2(-5, 0, 5, deep), Color(0.3, 0.17, 0.15))              # cliff faces
+			draw_rect(Rect2(width_m * PX, 0, 5, deep), Color(0.3, 0.17, 0.15))
 			draw_rect(Rect2(0, -4, width_m * PX, 4), Color(1, 0.3, 0.3, 0.8))
 		"brick":
 			var br := Rect2(0, 0, width_m * PX, (Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]) * PX)

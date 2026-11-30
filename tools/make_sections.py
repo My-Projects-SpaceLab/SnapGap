@@ -22,13 +22,15 @@ OUT = os.path.join(os.path.dirname(__file__), "..", "game", "sections")
 
 
 def path(hold, y0=0.0):
-    """feet height per tick for a jump from height y0 (same physics as the game)"""
-    y, vy, out = y0, C["JUMP_V"], []
+    """feet height per tick for a jump from height y0 (same physics as the game).
+    Ends on the ground, or (from under the ground, if the jump cannot clear it) back at y0."""
+    y, vy, out, top = y0, C["JUMP_V"], [], y0
     for _ in range(2000):
         vy -= (C["G_HOLD"] if (hold and vy > 0) else (C["G_RELEASE"] if vy > 0 else C["G_FALL"])) * DT
         vy = max(vy, -C["MAX_FALL"])
         y += vy * DT
-        if y <= 0:
+        top = max(top, y)
+        if vy < 0 and y <= (0.0 if top > 0.0 else y0):
             break
         out.append(y)
     return out
@@ -121,7 +123,7 @@ def check(sec, v):
             blocks.append(dict(x=x, w=it["width_m"] * sc, y0=0.0, y1=it["height_m"], solid=True))
         elif k in ("coin", "power"):
             coins.append([x, it["y"], False])
-    end = x0 + max(i["x"] for i in sec.items) * sc + 6.0
+    end = x0 + max(i["x"] + i.get("width_m", 0.0) for i in sec.items) * sc + 6.0   # past gaps / bricks too
     px, ry, vy, on_ground, held, released, jbuf, coyote = 0.0, 0.0, 0.0, True, False, False, 0.0, 0.0
     ti = 0
     while px < end:
@@ -144,25 +146,18 @@ def check(sec, v):
             vy, on_ground, jbuf, coyote, released = C["JUMP_V"], False, 0.0, 0.0, False
         prev = ry
         if not on_ground:
+            gk = 1.0 - C["AIR_ASSIST"] if sim.near_holed(walls, px) else 1.0
             if vy > 0:
                 released = released or not held
-                vy -= (C["G_RELEASE"] if released else C["G_HOLD"]) * DT
+                vy -= (C["G_RELEASE"] if released else C["G_HOLD"]) * gk * DT
             else:
-                vy -= C["G_FALL"] * DT
+                vy -= C["G_FALL"] * gk * DT
             vy = max(vy, -C["MAX_FALL"])
             ry += vy * DT
-        if on_ground and ry > 0.001 and not any(sim.over_block(b, px) and abs(ry - b["y1"]) < 0.01 for b in blocks):
-            on_ground = False
-        if not on_ground and vy <= C["LAND_SNAP_VY"]:
-            tops = [b["y1"] for b in blocks if sim.land_ok(b, px, prev, ry, vy)]
-            if tops:
-                ry, vy, on_ground, held = max(tops), 0.0, True, False
-        over = any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)
-        if on_ground and ry <= 0.001 and over:
-            on_ground = False
-        if not on_ground and vy <= 0 and -0.3 < ry <= 0 and not over:
-            ry, vy, on_ground, held = 0.0, 0.0, True, False
-        if ry < C["FALL_DEATH_Y"]:
+        ry, vy, on_ground, landed, dead = sim.ground_step(px, ry, vy, prev, on_ground, blocks, pits)
+        if landed:
+            held = False
+        if dead:
             return False, sum(c[2] for c in coins), len(coins)
         px += v * DT
         for w in walls:
@@ -316,6 +311,34 @@ def main():
     s.coins_line(rx + 8.3, 3, top)
     s.add("wall", rx + rw + 4.0)                    # the low road's wall, after the bricks
     s.coins_line(rx + rw + 5.3, 3, 0.0)
+    S.append(s)
+
+    # 21. Under the ground: drop into a gap onto bricks below, hop the hurdle down there,
+    #     then a FULL hold to climb back out (a tap cannot reach the ground: you hit the edge).
+    u, d = sim.BRICK_UNDER[1], sim.BRICK_UNDER2[1]
+    s = Section("s21_underground", 2, 1.0, "Drop into the gap, hop the hurdle below, full hold to climb out. A tap hits the edge.")
+    s.add("wall", 3.0); s.coins_line(4.3, 3, 0.0)
+    gx, ge = 9.0, 19.0
+    s.add("gap", gx, width_m=ge - gx)
+    s.add("brick", gx + 0.3, u, width_m=ge - gx - 0.5)
+    s.coins_line(11.6, 3, u)
+    tp = path(False, u); hx = 14.5
+    s.jump(hx + C["HURDLE_W"] / 2 - HB_W / 2 - (peak(tp) + 1) * V * DT, hold=False, y0=u, coins=3)
+    s.add("hurdle", hx, u)
+    s.jump(16.5, y0=u, coins=3)                     # bot window 16.0-17.0 m at 8/10/13 m/s
+    s.add("wall", ge + 5.0); s.coins_line(ge + 6.3, 3, 0.0)
+    S.append(s)
+
+    # 22. Deep down: two layers. Fall to the deep bricks, climb to the upper ones, climb out, hole a wall.
+    s = Section("s22_deep_down", 4, 0.8, "Two layers below the ground: fall deep, climb up, climb out, then a hole.")
+    gx, ge = 4.0, 20.0
+    s.add("gap", gx, width_m=ge - gx)
+    s.add("brick", gx + 0.3, d, width_m=7.0)        # deep: 4.3 .. 11.3
+    s.add("brick", 10.0, u, width_m=ge - 10.0 - 0.2)  # upper: 10 .. 19.8
+    s.coins_line(7.4, 2, d)
+    s.jump(9.0, y0=d, coins=3)
+    s.jump(16.8, y0=u, coins=3)                     # bot window 15.8-18.0 m
+    s.add("wall", ge + 5.0); s.coins_line(ge + 6.3, 3, 0.0)
     S.append(s)
 
     for sec in S:

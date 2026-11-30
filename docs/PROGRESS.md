@@ -2,6 +2,26 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 16 — 2026-11-30 (late grace, air assist, under the ground)
+
+**Owner:** at high speed / close calls the throw is sometimes a hair too late; make passing an air hole a little easier (gravity 10–15% lighter near the wall) but timing mistakes stay the player's; gaps should end with a cliff edge, not a black screen; bricks below the ground inside gaps with obstacles; make medium / hard chunks like mine.
+
+**Done** (D57–D60)
+- Late-throw grace: up to 40 ms too late still opens just in time (no points, combo reset; dev label "JUST IN TIME").
+- Air assist: gravity 12% lighter while in the air near a wall you have holed (3 m before it until through).
+- Under the ground: two brick layers inside gaps (top -1.25 m, -2.5 m); fall line -3 m; cliff edge: hitting the far side of a gap below the ground = "HIT THE EDGE" (feet within 0.25 m pop up onto it).
+- Gaps drawn as dark earth with cliff faces on both sides.
+- Editor: gap shows its depth, guides for both under layers and the fall line, under-ground bricks are always green, take-off arcs from under the ground.
+- New starters `s21_underground` (stage 2) and `s22_deep_down` (stage 4). All 14 sections pass at 8 / 10 / 13 m/s with every coin.
+- Autopilot no longer jumps over a gap that has bricks inside it.
+- Fixed in the section checker: it stopped before the end of long gaps / bricks.
+
+**Skill sim (typical run):** beginner 579 m, average 797 m, good 1,594 m, pro > 4,000 m (before: 556 / 911 / 1,403 / 2,122). The grace mostly helps players who are already near perfect.
+
+**Waiting on the owner:** their own chunk files (`game/sections/s12_*.tscn`, `s13_*.tscn`) to make medium / hard versions.
+
+**Not tested in Godot yet.**
+
 ## Session 15 — 2026-11-30 (hand-made sections)
 
 **Owner:** the coin lab was a frozen picture; the game feels artificial, like a demo; wants to move coins and see the runner play it; wants real game-making workflow.

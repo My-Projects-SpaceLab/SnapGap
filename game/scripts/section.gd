@@ -97,9 +97,11 @@ func _draw() -> void:
 	for m in range(-2, int(L) + 1):
 		var big := m % 5 == 0
 		draw_line(Vector2(m * PX, 0), Vector2(m * PX, -(12 if big else 6)), Color(1, 1, 1, 0.5 if big else 0.25), 1)
-	# height guides: runner, hurdle, low bricks, high bricks
-	for h in [Tuning.HITBOX_H, Tuning.BRICK_LOW[1], Tuning.BRICK_HIGH[1]]:
+	# height guides: runner, low bricks, high bricks, and under the ground (inside gaps) two brick layers
+	for h in [Tuning.HITBOX_H, Tuning.BRICK_LOW[1], Tuning.BRICK_HIGH[1], Tuning.BRICK_UNDER[1], Tuning.BRICK_UNDER2[1]]:
 		draw_dashed_line(Vector2(-2 * PX, -h * PX), Vector2(L * PX, -h * PX), Color(1, 1, 1, 0.12), 1, 8)
+	# fall line: below this you are dead
+	draw_dashed_line(Vector2(-2 * PX, -Tuning.FALL_DEATH_Y * PX), Vector2(L * PX, -Tuning.FALL_DEATH_Y * PX), Color(1, 0.3, 0.3, 0.35), 2, 10)
 	# section start and end
 	draw_line(Vector2(0, 0), Vector2(0, -5 * PX), Color(0.4, 1, 0.5, 0.5), 2)
 	draw_line(Vector2(length_m() * PX, 0), Vector2(length_m() * PX, -5 * PX), Color(1, 0.5, 0.4, 0.5), 2)

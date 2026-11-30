@@ -57,6 +57,8 @@ SKILLS = load_literal(TUNING, "SKILLS")
 AIR_GRADE_ROOM = load_literal(TUNING, "AIR_GRADE_ROOM")
 BRICK_LOW = load_literal(TUNING, "BRICK_LOW")
 BRICK_HIGH = load_literal(TUNING, "BRICK_HIGH")
+BRICK_UNDER = load_literal(TUNING, "BRICK_UNDER")
+BRICK_UNDER2 = load_literal(TUNING, "BRICK_UNDER2")
 BRICK_ROW_LEN = load_literal(TUNING, "BRICK_ROW_LEN")
 
 
@@ -241,6 +243,43 @@ def land_ok(b, px, prev_ry, ry, vy):
     return crossing or pop
 
 
+def near_holed(walls, px):
+    """main.gd near_holed_wall (D57): a holed wall ahead within AIR_ASSIST_M, or under you"""
+    front = px + HB_W
+    return any(w["hole"] is not None and w["x"] - front <= C["AIR_ASSIST_M"] and w["x"] + w["w"] > px
+               for w in walls)
+
+
+def ready_m_for(ttc, v):
+    """main.gd do_throw (D58): a throw up to LATE_GRACE_S too late still opens just in time"""
+    if C["HOLE_OPEN_S"] - C["LATE_GRACE_S"] <= ttc < C["HOLE_OPEN_S"]:
+        return max(ttc * v - 0.01, 0.0)
+    return C["HOLE_OPEN_S"] * v
+
+
+def ground_step(px, ry, vy, prev, on_ground, blocks, pits):
+    """main.gd runner_physics after the move: blocks (also under the ground), gaps, cliff edges.
+    Returns (ry, vy, on_ground, landed, dead)."""
+    landed = False
+    if on_ground and abs(ry) > 0.001 and not any(over_block(b, px) and abs(ry - b["y1"]) < 0.01 for b in blocks):
+        on_ground = False
+    if not on_ground and vy <= C["LAND_SNAP_VY"]:
+        tops = [b["y1"] for b in blocks if land_ok(b, px, prev, ry, vy)]
+        if tops:
+            ry, vy, on_ground, landed = max(tops), 0.0, True, True
+    over = any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)
+    if on_ground and abs(ry) <= 0.001 and over:
+        on_ground = False
+    if not on_ground and vy <= 0 and -0.3 < ry <= 0 and prev >= -0.02 and not over:
+        ry, vy, on_ground, landed = 0.0, 0.0, True, True
+    if not on_ground and ry < -0.001 and not over:
+        if ry >= -C["LAND_SNAP_UP"] and vy <= C["LAND_SNAP_VY"]:
+            ry, vy, on_ground, landed = 0.0, 0.0, True, True
+        else:
+            return ry, vy, on_ground, landed, True
+    return ry, vy, on_ground, landed, ry < C["FALL_DEATH_Y"]
+
+
 def grade_of(ttc, perfect, good):
     if ttc < C["HOLE_OPEN_S"]:
         return "late"
@@ -295,11 +334,12 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
                         tgt = w
                     break
             if tgt is not None:
-                g_ = grade_of(max(tgt["x"] - front, 0.0) / v, perfect, good)
+                ttc_ = max(tgt["x"] - front, 0.0) / v
+                g_ = grade_of(ttc_, perfect, good)
                 if info is not None:
                     info["grade"] = g_
                 h = dict(ran=0.0, open_m=tgt["open_m"], shrink_m=C["SNAP_SHRINK_S"] * v,
-                         ready_m=C["HOLE_OPEN_S"] * v, locked=False, air=False, floor=True,
+                         ready_m=ready_m_for(ttc_, v), locked=False, air=False, floor=True,
                          core_b=0.0, core_t=C["HOLE_H"], margin=margin * AIR_GRADE_ROOM[g_],
                          floor_snap=floor_snap)
                 tgt["hole"] = h
@@ -311,28 +351,21 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
             vy, on_ground, coyote, jbuf, rise_t, released = C["JUMP_V"], False, 0.0, 0.0, 0.0, False
         prev_ry = ry
         if not on_ground:
+            gk = 1.0 - C["AIR_ASSIST"] if near_holed(walls, px) else 1.0
             if vy > 0:
                 rise_t += DT
                 if not held:
                     released = True
-                vy -= (C["G_RELEASE"] if released else C["G_HOLD"]) * DT
+                vy -= (C["G_RELEASE"] if released else C["G_HOLD"]) * gk * DT
             else:
-                vy -= C["G_FALL"] * DT
+                vy -= C["G_FALL"] * gk * DT
             vy = max(vy, -C["MAX_FALL"])
             ry += vy * DT
-        # blocks: walk off an edge / land on top (one-way)
-        if on_ground and ry > 0.001 and not any(over_block(b, px) and abs(ry - b["y1"]) < 0.01 for b in blocks):
-            on_ground = False
-        if not on_ground and vy <= C["LAND_SNAP_VY"]:
-            tops = [b["y1"] for b in blocks if land_ok(b, px, prev_ry, ry, vy)]
-            if tops:
-                ry, vy, on_ground, held = max(tops), 0.0, True, False
-        supported = not any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)
-        if on_ground and ry <= 0.001 and not supported:
-            on_ground = False
-        if not on_ground and vy <= 0 and -0.3 < ry <= 0 and supported:
-            ry, vy, on_ground, held = 0.0, 0.0, True, False
-        if ry < C["FALL_DEATH_Y"]:
+        # blocks (one-way, also under the ground), gaps, cliff edges
+        ry, vy, on_ground, landed, dead = ground_step(px, ry, vy, prev_ry, on_ground, blocks, pits)
+        if landed:
+            held = False
+        if dead:
             return False, 0, len(coins)
         # --- move + holes age ---
         px += v * DT

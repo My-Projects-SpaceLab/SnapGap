@@ -418,7 +418,12 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 				hd["base"] = y
 				objs.append(hd)
 			"gap":
-				objs.append({"t": "pit", "x": x, "w": float(it["w"]) * sc})
+				# a gap with bricks under the ground inside it is meant to be dropped into
+				var drop := false
+				for it2 in t["items"]:
+					if it2["kind"] == "brick" and float(it2["y"]) < 0.0 and float(it2["x"]) >= float(it["x"]) and float(it2["x"]) < float(it["x"]) + float(it["w"]):
+						drop = true
+				objs.append({"t": "pit", "x": x, "w": float(it["w"]) * sc, "drop": drop})
 			"brick":
 				objs.append(Placement.make_block(x, float(it["w"]) * sc, y - brick_t, y, false))
 			"step":
@@ -881,7 +886,7 @@ func bot_think() -> void:
 	var front := px + Tuning.HITBOX_W
 	for o in objs:
 		var t: String = o["t"]
-		var jumpy: bool = o.has("take") or t == "hurdle" or t == "pit"
+		var jumpy: bool = o.has("take") or t == "hurdle" or (t == "pit" and not o.get("drop", false))
 		if not jumpy or o.get("bot_j", false):
 			continue
 		var take: float = o.get("take", o["x"] - Tuning.HITBOX_W - 0.25 * sp)
@@ -996,32 +1001,52 @@ func runner_physics(dt: float) -> void:
 		play("jump")
 	var prev_ry := ry
 	if not on_ground:
+		var gk := 1.0 - Tuning.AIR_ASSIST if near_holed_wall() else 1.0
 		if vy > 0.0:
 			rise_t += dt
 			# light gravity while held; letting go switches to the heavier one for the
 			# rest of the rise (rounded stop). Tap = 0.86 m, full hold = 1.56 m.
 			if not jump_held():
 				jump_released = true
-			vy -= (Tuning.G_RELEASE if jump_released else Tuning.G_HOLD) * dt
+			vy -= (Tuning.G_RELEASE if jump_released else Tuning.G_HOLD) * gk * dt
 		else:
-			vy -= Tuning.G_FALL * dt
+			vy -= Tuning.G_FALL * gk * dt
 		vy = maxf(vy, -Tuning.MAX_FALL)
 		ry += vy * dt
 	# walked off the end of a block you were standing on
-	if on_ground and ry > 0.001 and not standing_on_block():
+	if on_ground and absf(ry) > 0.001 and not standing_on_block():
 		on_ground = false
 	# landing on top of a block (one-way; forgiving near its edges and near the top of a jump)
+	# (blocks can be under the ground too, inside a gap)
 	if not on_ground and vy <= Tuning.LAND_SNAP_VY:
 		var top := block_landing(prev_ry)
-		if top >= 0.0:
+		if top > -INF:
 			land(top)
 	var supported := not over_pit()
-	if on_ground and ry <= 0.001 and not supported:
+	if on_ground and absf(ry) <= 0.001 and not supported:
 		on_ground = false
-	if not on_ground and vy <= 0.0 and ry <= 0.0 and ry > -0.3 and supported:
+	if not on_ground and vy <= 0.0 and ry <= 0.0 and prev_ry >= -0.02 and ry > -0.3 and supported:
 		land(0.0)
+	# below the ground and running into the far side of a gap: the cliff
+	if not on_ground and ry < -0.001 and supported:
+		if ry >= -Tuning.LAND_SNAP_UP and vy <= Tuning.LAND_SNAP_VY:
+			land(0.0)                  # feet just under the edge: forgiving pop up onto it
+		else:
+			die("HIT THE EDGE", null)
+			return
 	if ry < Tuning.FALL_DEATH_Y:
 		die("FELL!", null)
+
+
+func near_holed_wall() -> bool:
+	## D57: in the air near (or inside) a wall you have already holed -> gravity a little lighter
+	var front := px + Tuning.HITBOX_W
+	for o in objs:
+		if o["t"] != "wall" or o["hole"] == null or o["passed"] or o["broken"]:
+			continue
+		if o["x"] - front <= Tuning.AIR_ASSIST_M and o["x"] + o["w"] > px:
+			return true
+	return false
 
 
 func land(top: float) -> void:
@@ -1051,7 +1076,7 @@ func standing_on_block() -> bool:
 func block_landing(prev_y: float) -> float:
 	## top of the block the runner lands on this tick, or -1:
 	##   coming down through its top, or (forgiving) feet just below the top near the jump's peak
-	var best := -1.0
+	var best := -INF
 	for o in objs:
 		if o["t"] != "block" or not over_block(o):
 			continue
@@ -1104,8 +1129,10 @@ func do_throw() -> void:
 	var ttc := maxf(o["x"] - front, 0.0) / sp
 	last_ttc = ttc
 	var grade := "early"
+	var saved := false                 # D58: a hair too late still opens just in time
 	if ttc < Tuning.HOLE_OPEN_S:
 		grade = "late"
+		saved = ttc >= Tuning.HOLE_OPEN_S - Tuning.LATE_GRACE_S
 	elif ttc <= st["perfect"]:
 		grade = "perfect"
 	elif ttc <= st["good"]:
@@ -1114,7 +1141,8 @@ func do_throw() -> void:
 
 	# D44 rule B: the hole appears now; its height is taken when the ripple finishes (lock_hole)
 	var hole := {"ran": 0.0, "age": 0.0, "open_m": o["open_m"],
-		"shrink_m": Tuning.SNAP_SHRINK_S * sp, "ready_m": Tuning.HOLE_OPEN_S * sp,
+		"shrink_m": Tuning.SNAP_SHRINK_S * sp,
+		"ready_m": maxf(ttc * sp - 0.01, 0.0) if saved else Tuning.HOLE_OPEN_S * sp,
 		"locked": false, "air": false, "floor": true, "core_b": 0.0, "core_t": Tuning.HOLE_H,
 		"margin": st["air_margin"] * Tuning.AIR_GRADE_ROOM[grade],   # D39: better timing = bigger hole
 		"floor_snap": st["floor_snap"], "margin_shrink_s": 0.0, "grade": grade,
@@ -1159,8 +1187,9 @@ func do_throw() -> void:
 			combo = mini(combo + 1, st["max_combo"])
 			flash_t = 0.12
 		"late":
+			combo = 1
 			if show_debug:
-				popup(o["x"], py, "TOO LATE", Color(1, 0.4, 0.4))
+				popup(o["x"], py, "JUST IN TIME" if saved else "TOO LATE", Color(1, 0.6, 0.3) if saved else Color(1, 0.4, 0.4))
 			play("throw")
 	freeze = Tuning.FREEZE_PERFECT if grade == "perfect" else Tuning.FREEZE_THROW
 
@@ -1542,6 +1571,7 @@ func _draw() -> void:
 			pits.append(o)
 	var cur: float = gx
 	for p in pits:
+		draw_pit(v, p)
 		if p["x"] > cur:
 			draw_ground(v, cur, p["x"])
 		cur = maxf(cur, p["x"] + p["w"])
@@ -1628,6 +1658,29 @@ func draw_ground(v: Dictionary, x0: float, x1: float) -> void:
 	var size: Vector2 = v["size"]
 	draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.42, 0.24, 0.2))
 	draw_rect(Rect2(a.x, a.y, b.x - a.x, 6), Color(0.75, 0.45, 0.32))
+
+
+func draw_pit(v: Dictionary, p: Dictionary) -> void:
+	## the inside of a gap: dark earth going down, with the cliff faces of the ground on both sides ("--|  |--")
+	var a := w2s(v, p["x"], 0.0)
+	var b := w2s(v, p["x"] + p["w"], 0.0)
+	var size: Vector2 = v["size"]
+	if b.x < 0.0 or a.x > size.x:
+		return
+	draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.09, 0.06, 0.1))
+	# depth bands so it reads as a hole, not as the sky
+	var y := -0.75
+	while y > -4.0:
+		var q := w2s(v, p["x"], y)
+		draw_line(Vector2(a.x, q.y), Vector2(b.x, q.y), Color(0.14, 0.09, 0.14), 2)
+		y -= 0.75
+	# cliff faces
+	var edge := Color(0.3, 0.17, 0.15)
+	var lip := Color(0.75, 0.45, 0.32)
+	draw_rect(Rect2(a.x - 5, a.y, 5, size.y - a.y), edge)
+	draw_rect(Rect2(b.x, b.y, 5, size.y - b.y), edge)
+	draw_rect(Rect2(a.x - 8, a.y, 8, 6), lip)
+	draw_rect(Rect2(b.x, b.y, 8, 6), lip)
 
 
 func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:

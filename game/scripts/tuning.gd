@@ -44,6 +44,8 @@ const LAND_GRACE_X := 0.2             # a brick / step counts this much wider on
 const LAND_SNAP_UP := 0.25            # feet up to this far BELOW the top still pop up onto it...
 const LAND_SNAP_VY := 2.0             # ...when rising slower than this (near the top) or falling
 const JUMP_HINT_STAGES := 2           # stages 0..2 show a glowing hint on the ground at take-off spots
+const AIR_ASSIST := 0.12              # gravity 12% lighter while in the air near a wall you have holed...
+const AIR_ASSIST_M := 3.0             # ...from this far before it until you are through
 
 # ============================ MAGIC HOLE ============================
 const THROW_RANGE := 8.0
@@ -53,6 +55,7 @@ const RECHARGE_MAX_FRAC := 0.45       # ...and never more than 45% of the time t
 const THROW_EARLY_FIRE := 0.10        # a tap in the last 0.10 s of recharge fires when ready
 const HOLE_H := 1.4                   # normal floor hole height
 const HOLE_OPEN_S := 0.12             # the ripple: contact before it finishes = too late
+const LATE_GRACE_S := 0.04            # a throw up to this much too late still opens just in time (no points)
 const SNAP_SHRINK_S := 0.25           # the top comes down over this time and crushes
 const AIR_HOLE_MIN_Y := 0.30          # feet above this when the hole locks = air hole
 # The hole appears at the click; its height locks when the ripple finishes.
@@ -71,7 +74,7 @@ const WALLS := {
 }
 const HURDLE_H := 0.5
 const HURDLE_W := 0.3
-const FALL_DEATH_Y := -1.5
+const FALL_DEATH_Y := -3.0            # below the lowest under-ground bricks
 # Air pieces are placed on the real held-jump path:
 const AIR_CONTACT_AFTER_PEAK := 0.05  # the wall is touched this long after the top of a held jump
 const AIR_HURDLE_AT_S := 0.15         # the hurdle in front is reached this long after take-off
@@ -80,6 +83,8 @@ const BRIDGE_PIT_TAIL_S := 0.15       # ...and ends this long after the wall
 # Floating bricks (one-way: jump up through them, land on top) [bottom, top]
 const BRICK_LOW := [0.95, 1.25]       # run under it; a hold reaches the top
 const BRICK_HIGH := [2.2, 2.5]        # reachable from the low row
+const BRICK_UNDER := [-1.55, -1.25]   # inside a gap: drop onto it, run, hold-jump back up to the ground
+const BRICK_UNDER2 := [-2.8, -2.5]    # deeper: reach the ground via the BRICK_UNDER layer
 const BRICK_ROW_LEN := [3.0, 4.5]
 const BRICK_ROW_LEN_S := 0.35         # a row is at least this many seconds of running long
 const BRICK_TAKE_S := 0.30            # take off this long before reaching a row
