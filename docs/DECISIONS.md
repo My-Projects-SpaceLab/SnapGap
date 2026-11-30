@@ -180,3 +180,20 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **BEST flag:** a flag stands on the track at your best distance; passing it shows NEW BEST!
 - **Death screen:** "% of your best distance", "SO CLOSE!" from 85%, and why you died (hole band vs your body, throw grade).
 - Not added: ghost runner (GDD "never" list).
+
+## D43 — Jump designed by result, Mario-style (2026-11-30, owner: tap and hold, no double jump)
+- **Decision:** take-off 9.0 m/s; light gravity (25.3) while held and rising; letting go switches to heavier gravity (45) for the rest of the rise (rounded, like Mario's VerticalForceDown); fall gravity 45; no float at the top.
+- **Result:** tap 0.86 m / 400 ms, quick tap (0.08 s) 1.13 m, half hold (0.2 s) 1.43 m, full hold 1.56 m / 617 ms. Length at 7.5 m/s: 3.0 m (tap) to 4.6 m (hold).
+- **Replaces:** D27 / D30 (apex float, hard cut to 2 m/s). **Double jump dropped** (owner: tap + hold is enough).
+
+## D44 — Hole rule B + floor protection that tightens by stage (2026-11-30, owner)
+- **Rule B:** the hole appears at the click (outline at the height it would take); the black locks the runner's height when the 0.12 s ripple finishes. Room = stage room × grade (Perfect 1.0, Good 0.7, Early 0.45).
+- **Floor protection:** if the feet are at or below the stage's `floor_snap` when the hole locks, the hole reaches down to the floor. `floor_snap`: 1.2 m (Warm-up, Leaps) → 1.0 (Rhythm, Air holes) → 0.8 (Bridges) → 0.7 (Faster) → 0.5 (Expert). Owner: early hops forgiven, perfection asked for step by step.
+- **Air walls:** touched 0.05 s after the top of a held jump. Air room by stage: 1.0 m (introduced) → 0.8 → 0.65 → 0.5.
+- **Tuned with the bot:** at introduction BEGINNER passes 45%, AVERAGE 81%, GOOD 95% of air holes. Typical run: BEGINNER 651 m, AVERAGE 914 m, GOOD 1,287 m, PRO 1,644 m.
+
+## D45 — Placement rules C6–C8 built (2026-11-30)
+- C6: between patterns, space = physics need × (1 + random 0–0.5) + the stage's alternating rest (Chrome Dino maxGap 1.5×).
+- C7: never 3 of the same piece in a row across patterns (Dino `maxObstacleDuplication: 2`).
+- C8: groups unlock with speed: double / double hop from 8.0 m/s, slalom 8.5, triple / air double 9.0.
+- Not built yet: C4 floating brick layers, C9 power-ups (no power-ups in the game yet).

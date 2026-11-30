@@ -19,21 +19,23 @@ const DRAW_W := 0.6
 const DRAW_H := 1.0
 
 # ---- jump (D07: hold = rise, release = start falling) ----
-const JUMP_V := 8.5
-const G_HOLD := 16.5              # rising while held (D27: a bit higher / longer than GDD 18)
-const G_RELEASE := 36.0           # rising after release
-const G_FALL := 34.0              # D27: a bit more hang time than GDD 42
+# D43 jump designed by result (Mario-style, no apex float):
+#   tap  (release at once) = 0.86 m high, 400 ms in the air
+#   hold (full)            = 1.56 m high, 617 ms in the air  ("same n, +0.2 s")
+#   holding longer in between = smoothly higher (0.08 s -> 1.13 m, 0.2 s -> 1.43 m)
+# Letting go switches to the heavier gravity for the rest of the rise (rounded, not a dead stop).
+const JUMP_V := 9.0
+const G_HOLD := 25.3              # rising while held
+const G_RELEASE := 45.0           # rising after release (stays until the top, like Mario)
+const G_FALL := 45.0              # falling
 const MAX_FALL := 18.0
-const MIN_RISE := 0.10            # a tap always gives at least this much rise (clears hurdles)
-const JUMP_CUT_V := 2.0           # on release, upward speed is cut to this
 # D30 apex hang: near the top of a HELD jump gravity drops, so you float almost flat for ~0.25 s.
 # That flat moment is the window for an air hole.
-const APEX_VY := 1.0              # |vertical speed| below this = "at the top"
-const APEX_GRAV_MUL := 0.35       # gravity x this while at the top and holding
+const APEX_VY := 1.0              # |vertical speed| below this = "at the top" (coach cue only)
 const DT := 1.0 / 120.0           # physics tick (project setting physics_ticks_per_second = 120)
 # D35: air walls are placed from the real jump path: you touch the wall this long after the top
 # of a held jump, and the hurdle in front is reached this long after take-off.
-const AIR_CONTACT_AFTER_PEAK := 0.10
+const AIR_CONTACT_AFTER_PEAK := 0.05     # tuned with tools/sim.py: beginner 44% / average 82% / good 98% at introduction (D43)
 const AIR_HURDLE_AT_S := 0.15
 const COYOTE := 0.10
 const JUMP_BUFFER := 0.12
@@ -64,6 +66,9 @@ const HURDLE_W := 0.3
 const FALL_DEATH_Y := -1.5
 const COIN_R := 0.25
 const BULLSEYE_M := 0.12          # air hole: pass within 12 cm of its centre = BULLSEYE
+# D44 rule B: the hole appears at the click, and takes the runner's height when its
+# HOLE_OPEN_S ripple finishes. If the feet are at or below the stage's floor_snap then,
+# the hole reaches down to the floor (protection), shrinking stage by stage.
 # D39: the air hole's extra room depends on how well you timed the throw.
 # Perfection is the skill, not a big hole.
 const AIR_GRADE_ROOM := {"perfect": 1.0, "good": 0.7, "early": 0.45, "late": 0.45}
@@ -97,6 +102,8 @@ const SLOWMO_OUT_RATE := 3.0
 # ---- placement (D28): space after each piece comes from physics, not guesses ----
 const REACTION_S := 0.5           # time to see the next piece and act
 const LAND_FRAC := 0.6            # after a jump piece you may land up to 60% of a full jump later
+const GAP_RANDOM := 0.5           # C6: between patterns, space = need x (1 + random 0..0.5) (Chrome Dino max 1.5x)
+const MAX_SAME_IN_ROW := 2        # C7: never 3 of the same piece in a row across patterns
 
 # ---- tutorial (D25) ----
 const TUT_RUNUP_S := 3.0          # each tutorial piece has its own 3 s run-up; rewind goes to its start
@@ -113,22 +120,23 @@ const BREATHER_UP_S := 3.0
 # pieces: [kind, extra seconds after it]. The space after each piece is ALWAYS at least what
 # physics needs (recharge + reaction after a wall, landing + reaction after a jump), plus the extra.
 # wall_only = patterns with no jumping, used to stop long wall-only streaks.
+# min_speed = groups unlock with speed (C8, like Chrome Dino's cactus groups).
 const PATTERNS := {
 	"wall": {"wall_only": true, "pieces": [["wall", 0.0]]},
-	"double": {"wall_only": true, "pieces": [["wall", 0.1], ["wall", 0.0]]},
-	"triple": {"wall_only": true, "pieces": [["wall", 0.3], ["wall", 0.1], ["wall", 0.0]]},
+	"double": {"min_speed": 8.0, "wall_only": true, "pieces": [["wall", 0.1], ["wall", 0.0]]},
+	"triple": {"min_speed": 9.0, "wall_only": true, "pieces": [["wall", 0.3], ["wall", 0.1], ["wall", 0.0]]},
 	"glass_run": {"wall_only": true, "pieces": [["glass", 0.0], ["glass", 0.0], ["glass", 0.0]]},
 	"hop": {"wall_only": false, "pieces": [["hurdle", 0.0]]},
-	"double_hop": {"wall_only": false, "pieces": [["hurdle", 0.0], ["hurdle", 0.0]]},
+	"double_hop": {"min_speed": 8.0, "wall_only": false, "pieces": [["hurdle", 0.0], ["hurdle", 0.0]]},
 	"hop_hole": {"wall_only": false, "pieces": [["hurdle", 0.15], ["wall", 0.0]]},
 	"hole_hop": {"wall_only": false, "pieces": [["wall", 0.1], ["hurdle", 0.0]]},
 	"leap": {"wall_only": false, "pieces": [["pit", 0.0]]},
 	"leap_hole": {"wall_only": false, "pieces": [["pit", 0.15], ["wall", 0.0]]},
 	"hole_leap": {"wall_only": false, "pieces": [["wall", 0.1], ["pit", 0.0]]},
-	"slalom": {"wall_only": false, "pieces": [["wall", 0.0], ["hurdle", 0.0], ["wall", 0.0], ["hurdle", 0.0]]},
+	"slalom": {"min_speed": 8.5, "wall_only": false, "pieces": [["wall", 0.0], ["hurdle", 0.0], ["wall", 0.0], ["hurdle", 0.0]]},
 	"air_hole": {"wall_only": false, "pieces": [["hurdle_wall", 0.0]]},
 	"bridge": {"wall_only": false, "pieces": [["bridge", 0.0]]},
-	"air_double": {"wall_only": false, "pieces": [["hurdle_wall", 0.2], ["bridge", 0.0]]},
+	"air_double": {"min_speed": 9.0, "wall_only": false, "pieces": [["hurdle_wall", 0.2], ["bridge", 0.0]]},
 }
 
 # ---- stages: introduce -> hold -> tighten -> next (docs/PACING.md) ----
@@ -136,30 +144,30 @@ const PATTERNS := {
 # perfect/good = upper edge of the window in seconds (lower edge is HOLE_OPEN_S),
 # air_margin = extra room above head and below feet for an air hole.
 const STAGES := [
-	{"from": 0.0, "name": "Warm-up", "rest_s": [0.9, 1.8], "air_margin": 0.8,
+	{"from": 0.0, "name": "Warm-up", "rest_s": [0.9, 1.8], "air_margin": 0.8, "floor_snap": 1.2,
 		"p": {"wall": 3.0, "hop": 3.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0},
 		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.0]},
-	{"from": 150.0, "name": "Leaps", "rest_s": [0.8, 1.6], "air_margin": 0.8,
+	{"from": 150.0, "name": "Leaps", "rest_s": [0.8, 1.6], "air_margin": 0.8, "floor_snap": 1.2,
 		"p": {"wall": 2.0, "hop": 2.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0,
 			"leap": 3.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0},
 		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.2]},
-	{"from": 350.0, "name": "Rhythm", "rest_s": [0.6, 1.4], "air_margin": 0.8,
+	{"from": 350.0, "name": "Rhythm", "rest_s": [0.6, 1.4], "air_margin": 0.8, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop": 1.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 2.0, "glass_run": 1.0,
 			"leap": 2.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "triple": 2.0, "slalom": 2.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
-	{"from": 600.0, "name": "Air holes: hold jump, throw at the top", "rest_s": [0.6, 1.4], "air_margin": 0.8,
+	{"from": 600.0, "name": "Air holes: hold jump, throw at the top", "rest_s": [0.6, 1.4], "air_margin": 1.0, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap": 1.0, "leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 1.0, "air_hole": 4.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
-	{"from": 900.0, "name": "Bridges: hole in a wall over a gap", "rest_s": [0.6, 1.3], "air_margin": 0.65,
+	{"from": 900.0, "name": "Bridges: hole in a wall over a gap", "rest_s": [0.6, 1.3], "air_margin": 0.8, "floor_snap": 0.8,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "pit": [1.8, 2.8]},
-	{"from": 1300.0, "name": "Faster", "rest_s": [0.5, 1.2], "air_margin": 0.55,
+	{"from": 1300.0, "name": "Faster", "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0},
 		"brick_open_m": 9.6, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
-	{"from": 2000.0, "name": "Expert", "rest_s": [0.4, 1.0], "air_margin": 0.45,
+	{"from": 2000.0, "name": "Expert", "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0},
 		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
@@ -198,10 +206,6 @@ static func held_path() -> PackedFloat32Array:
 	var arr := PackedFloat32Array()
 	for i in 2000:
 		var g := G_HOLD if vy > 0.0 else G_FALL
-		if vy > 0.0 and vy < APEX_VY:
-			g *= APEX_GRAV_MUL
-		elif vy <= 0.0 and vy > -APEX_VY:
-			g *= APEX_GRAV_MUL
 		vy = maxf(vy - g * DT, -MAX_FALL)
 		y += vy * DT
 		if y <= 0.0:

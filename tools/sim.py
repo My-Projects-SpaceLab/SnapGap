@@ -69,8 +69,6 @@ def held_path():
     y, vy, arr = 0.0, C["JUMP_V"], []
     for _ in range(2000):
         g = C["G_HOLD"] if vy > 0 else C["G_FALL"]
-        if 0 < vy < C["APEX_VY"] or (vy <= 0 and vy > -C["APEX_VY"]):
-            g *= C["APEX_GRAV_MUL"]
         vy = max(vy - g * DT, -C["MAX_FALL"])
         y += vy * DT
         if y <= 0:
@@ -152,7 +150,9 @@ def hole_band(h):
         return (0.0, 0.0)
     k = min(max(left / h["shrink_m"], 0.0), 1.0)
     if not h["air"]:
-        return (0.0, C["HOLE_H"] * k)
+        return (0.0, h["core_t"] * k)
+    if h.get("floor"):
+        return (0.0, (h["core_t"] + h["margin"]) * k)
     b = max(h["core_b"] - h["margin"], 0.0)
     t = h["core_t"] + h["margin"]
     c, half = (b + t) / 2, (t - b) / 2 * k
@@ -169,15 +169,25 @@ def grade_of(ttc, perfect, good):
     return "early"
 
 
+def lock_hole(h, ry, on_ground):
+    """main.gd lock_hole (D44 rule B)"""
+    h["locked"] = True
+    if on_ground or ry <= C["AIR_HOLE_MIN_Y"]:
+        h.update(air=False, floor=True,
+                 core_t=C["HOLE_H"] if on_ground else max(C["HOLE_H"], ry + HB_H + h["margin"]))
+        return
+    h.update(air=True, core_b=ry, core_t=ry + HB_H, floor=ry <= h["floor_snap"])
+
+
 def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m=9.6,
-         perfect=0.30, good=0.55, info=None):
+         perfect=0.30, good=0.55, info=None, floor_snap=1.2):
     """Bot presses jump at jump_tick (held until landing if hold) and throw at throw_tick.
     Returns (passed, coins_taken, coins_total)."""
     start = 0.0
     piece_x = PIECE_X
     walls, hurdles, pits, coins, take, end = build(kind, piece_x, v, open_m, margin)
     px, ry, vy, on_ground = start, 0.0, 0.0, True
-    coyote, jbuf, rise_t, held = 0.0, 0.0, 0.0, False
+    coyote, jbuf, rise_t, held, released = 0.0, 0.0, 0.0, False, False
     tick = 0
     stop = max([end] + [cn[0] for cn in coins]) + 1.5   # run past the piece AND its last coin
     while px < stop:
@@ -198,30 +208,24 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
                 if info is not None:
                     info["grade"] = g_
                 h = dict(ran=0.0, open_m=tgt["open_m"], shrink_m=C["SNAP_SHRINK_S"] * v,
-                         ready_m=C["HOLE_OPEN_S"] * v, air=False, core_b=0.0, core_t=C["HOLE_H"], margin=0.0)
-                if not on_ground and ry > C["AIR_HOLE_MIN_Y"]:
-                    h.update(air=True, core_b=ry, core_t=ry + HB_H, margin=margin * AIR_GRADE_ROOM[g_])
+                         ready_m=C["HOLE_OPEN_S"] * v, locked=False, air=False, floor=True,
+                         core_b=0.0, core_t=C["HOLE_H"], margin=margin * AIR_GRADE_ROOM[g_],
+                         floor_snap=floor_snap)
                 tgt["hole"] = h
         # --- runner_physics ---
         if jbuf > 0:
             jbuf -= DT
         coyote = C["COYOTE"] if on_ground else coyote - DT
         if jbuf > 0 and coyote > 0:
-            vy, on_ground, coyote, jbuf, rise_t = C["JUMP_V"], False, 0.0, 0.0, 0.0
+            vy, on_ground, coyote, jbuf, rise_t, released = C["JUMP_V"], False, 0.0, 0.0, 0.0, False
         if not on_ground:
             if vy > 0:
                 rise_t += DT
-                if not held and rise_t >= C["MIN_RISE"] and vy > C["JUMP_CUT_V"]:
-                    vy = C["JUMP_CUT_V"]
-                g = C["G_HOLD"] if held else C["G_RELEASE"]
-                if held and vy < C["APEX_VY"]:
-                    g *= C["APEX_GRAV_MUL"]
-                vy -= g * DT
+                if not held:
+                    released = True
+                vy -= (C["G_RELEASE"] if released else C["G_HOLD"]) * DT
             else:
-                g = C["G_FALL"]
-                if held and vy > -C["APEX_VY"]:
-                    g *= C["APEX_GRAV_MUL"]
-                vy -= g * DT
+                vy -= C["G_FALL"] * DT
             vy = max(vy, -C["MAX_FALL"])
             ry += vy * DT
         supported = not any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)
@@ -236,6 +240,8 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
         for w in walls:
             if w["hole"] is not None:
                 w["hole"]["ran"] += v * DT
+                if not w["hole"]["locked"] and w["hole"]["ran"] >= w["hole"]["ready_m"]:
+                    lock_hole(w["hole"], ry, on_ground)
         # --- collide ---
         x0, x1, y0, y1 = px, px + HB_W, ry, ry + HB_H
         for w in walls:
@@ -317,7 +323,7 @@ def human_pass_rate(kind, v, st, skill, n, rnd):
         t = None if tt is None else tt + int(round((skill["late"] + rnd.gauss(0, skill["sigma"])) / DT))
         info = {}
         passed, _, _ = play(kind, v, j, t, margin=st["air_margin"], open_m=st["brick_open_m"],
-                            perfect=st["perfect"], good=st["good"], info=info)
+                            perfect=st["perfect"], good=st["good"], info=info, floor_snap=st["floor_snap"])
         ok += passed
         if "grade" in info:
             thrown += 1

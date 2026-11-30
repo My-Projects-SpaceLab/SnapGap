@@ -2,6 +2,20 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 13 — 2026-11-30 (Build 1)
+
+**Owner decisions:** floor protection yes, but tightening stage by stage; no double jump; go with Build 1.
+
+**Done** (D43–D45)
+- New jump (tap 0.86 m / 400 ms, hold 1.56 m / 617 ms, release = heavier gravity, no float).
+- Hole rule B (outline at click, height locks after the 0.12 s ripple) + room by grade + floor protection per stage.
+- Placement: random extra up to 50%, max 2 same pieces in a row, groups unlocked by speed.
+- Bot (`tools/sim.py`) mirrors all of it; every piece passable at 7.5–13 m/s; air placement and rooms tuned from the skill report.
+
+**Analysed:** first try (air wall at the top, room 0.8) gave BEGINNER 23% / AVERAGE 63% on new air holes — too harsh. Sweep of placement (−0.10…+0.10 s from the top) × room (0.8 / 1.0) picked +0.05 s and 1.0 m.
+
+**Not tested in Godot yet** (cloud has no Godot). Owner tests: `git pull`, F5, keys 4 / 5 for air holes and bridges, M for the batch test.
+
 ## Session 12 — 2026-11-29
 
 **Owner:** find real placement / jump / trick data from Mario, open-source and similar games; coin placement is the worst part now.

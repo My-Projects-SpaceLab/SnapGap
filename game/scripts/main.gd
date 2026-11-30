@@ -30,6 +30,7 @@ var on_ground := true
 var coyote := 0.0
 var jbuffer := 0.0
 var rise_t := 0.0
+var jump_released := false       # D43: once you let go during a rise, the heavier gravity stays
 var key_jump_held := false
 var jump_fingers := {}           # touch index -> true
 var finger_action := {}          # touch index -> "jump" / "throw"
@@ -66,6 +67,7 @@ var air_learned := 0             # air holes passed ever; coach shows until 3
 var last_pattern := ""
 var wall_streak := 0             # wall-only patterns in a row (max 2)
 var rest_short := true           # rest between patterns alternates short / long
+var last_kinds: Array = []       # C7: last pieces placed (max 2 of the same in a row)
 
 # feel (visual only, updated in _process)
 var particles: Array = []        # {x, y, vx, vy, t, life, col} in world metres
@@ -181,6 +183,7 @@ func reset_world() -> void:
 	last_pattern = ""
 	wall_streak = 0
 	rest_short = true
+	last_kinds.clear()
 	particles.clear()
 	popups.clear()
 	squash = 0.0
@@ -269,15 +272,22 @@ func spawn_ahead() -> void:
 		var m := next_spawn_x - origin
 		var st: Dictionary = Tuning.stage_at(m)
 		var v := maxf(Tuning.speed_at(m), 1.0)
-		var pname := pick_pattern(st)
+		var pname := pick_pattern(st, v)
 		var pat: Dictionary = Tuning.PATTERNS[pname]
 		var pieces: Array = pat["pieces"]
 		var x := next_spawn_x
+		var last_need := 0.0
 		for piece in pieces:
 			var kind: String = piece[0]
 			var extra: float = piece[1]
 			var end_x := place_piece(kind, x, st, v)
-			x = end_x + need_after(kind, v) + extra * v
+			last_need = need_after(kind, v)
+			x = end_x + last_need + extra * v
+			last_kinds.append(kind)
+			if last_kinds.size() > 2:
+				last_kinds.pop_front()
+		# C6: never less than physics needs, plus up to 50% random extra (Chrome Dino 1.5x)
+		x += last_need * rng.randf_range(0.0, Tuning.GAP_RANDOM)
 		# rest between patterns alternates short / long: tension, release, tension...
 		var r0: float = st["rest_s"][0]
 		var r1: float = st["rest_s"][1]
@@ -292,11 +302,20 @@ func spawn_ahead() -> void:
 			wall_streak = 0
 
 
-func pick_pattern(st: Dictionary) -> String:
-	## Variety rules: never the same pattern twice in a row, never 3 wall-only patterns in a row.
+func pick_pattern(st: Dictionary, v: float) -> String:
+	## Variety rules: never the same pattern twice in a row, never 3 wall-only patterns in a row,
+	## groups only from their speed (C8), never 3 of the same piece in a row across patterns (C7).
 	var w: Dictionary = (st["p"] as Dictionary).duplicate()
 	if w.size() > 1:
 		w.erase(last_pattern)
+	for k in w.keys():
+		var pat: Dictionary = Tuning.PATTERNS[k]
+		if pat.get("min_speed", 0.0) > v:
+			w.erase(k)
+			continue
+		var first: String = pat["pieces"][0][0]
+		if last_kinds.size() >= Tuning.MAX_SAME_IN_ROW and last_kinds.all(func(q): return q == first):
+			w.erase(k)
 	if wall_streak >= 2:
 		for k in w.keys():
 			if Tuning.PATTERNS[k]["wall_only"]:
@@ -748,6 +767,8 @@ func step(dt: float) -> void:
 			var hh: Dictionary = o["hole"]
 			hh["ran"] += dx
 			hh["age"] += dt
+			if not hh.get("locked", true) and hh["ran"] >= hh["ready_m"]:
+				lock_hole(hh)
 			if hh["open_m"] > 0.0 and not hh.get("snapped", false) and hh["ran"] >= hh["open_m"]:
 				hh["snapped"] = true
 				if absf(o["x"] - px) < 25.0:
@@ -893,24 +914,19 @@ func runner_physics(dt: float) -> void:
 		coyote = 0.0
 		jbuffer = 0.0
 		rise_t = 0.0
+		jump_released = false
 		squash = -0.22
 		play("jump")
 	if not on_ground:
 		if vy > 0.0:
 			rise_t += dt
-			var held := jump_held()
-			# D07: release = start falling now (after a minimum rise so a tap still hops)
-			if not held and rise_t >= Tuning.MIN_RISE and vy > Tuning.JUMP_CUT_V:
-				vy = Tuning.JUMP_CUT_V
-			var g := Tuning.G_HOLD if held else Tuning.G_RELEASE
-			if held and vy < Tuning.APEX_VY:
-				g *= Tuning.APEX_GRAV_MUL      # D30: float at the top while holding
-			vy -= g * dt
+			# D43: light gravity while held; letting go switches to the heavier one for the
+			# rest of the rise (rounded stop, like Mario). Tap = 0.86 m, full hold = 1.56 m.
+			if not jump_held():
+				jump_released = true
+			vy -= (Tuning.G_RELEASE if jump_released else Tuning.G_HOLD) * dt
 		else:
-			var gf := Tuning.G_FALL
-			if jump_held() and vy > -Tuning.APEX_VY:
-				gf *= Tuning.APEX_GRAV_MUL
-			vy -= gf * dt
+			vy -= Tuning.G_FALL * dt
 		vy = maxf(vy, -Tuning.MAX_FALL)
 		ry += vy * dt
 	var supported := not over_pit()
@@ -963,20 +979,17 @@ func do_throw() -> void:
 		grade = "good"
 	last_grade = grade
 
+	# D44 rule B: the hole appears now; its height is taken when the ripple finishes (lock_hole)
 	var hole := {"ran": 0.0, "age": 0.0, "open_m": o["open_m"],
 		"shrink_m": Tuning.SNAP_SHRINK_S * sp, "ready_m": Tuning.HOLE_OPEN_S * sp,
-		"air": false, "core_b": 0.0, "core_t": Tuning.HOLE_H, "margin": 0.0,
-		"margin_shrink_s": 0.0}           # D31: shrinking room is a v2 feature
-	if not on_ground and ry > Tuning.AIR_HOLE_MIN_Y:
-		# D18: jump hole at the runner's height when tapped, with extra room head-to-toe
-		hole["air"] = true
-		hole["core_b"] = ry
-		hole["core_t"] = ry + Tuning.HITBOX_H
-		hole["margin"] = st["air_margin"] * Tuning.AIR_GRADE_ROOM[grade]   # D39: better timing = bigger hole
-	hole["grade"] = grade
+		"locked": false, "air": false, "floor": true, "core_b": 0.0, "core_t": Tuning.HOLE_H,
+		"margin": st["air_margin"] * Tuning.AIR_GRADE_ROOM[grade],   # D39: better timing = bigger hole
+		"floor_snap": st["floor_snap"], "margin_shrink_s": 0.0, "grade": grade}
 	o["hole"] = hole
+	if o["mat"] != "glass" and hole["ready_m"] <= 0.0:
+		lock_hole(hole)
 
-	var hy: float = (hole["core_b"] + hole["core_t"]) * 0.5 if hole["air"] else 0.7
+	var hy: float = ry + Tuning.HITBOX_H * 0.5
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
 	if o["mat"] == "glass":
 		o["broken"] = true
@@ -1025,6 +1038,23 @@ func do_throw() -> void:
 	recharge = maxf(rech, Tuning.RECHARGE_MIN)
 
 
+func lock_hole(h: Dictionary) -> void:
+	## D44: the black fills in now, at the runner's height at this moment.
+	##   on the ground / very low  -> normal floor hole (0 .. 1.4 m)
+	##   feet <= stage floor_snap  -> floor-anchored: from the floor up to head + room (protection)
+	##   higher                    -> air hole: body +- room
+	h["locked"] = true
+	if on_ground or ry <= Tuning.AIR_HOLE_MIN_Y:
+		h["air"] = false
+		h["floor"] = true
+		h["core_t"] = Tuning.HOLE_H if on_ground else maxf(Tuning.HOLE_H, ry + Tuning.HITBOX_H + h["margin"])
+		return
+	h["air"] = true
+	h["core_b"] = ry
+	h["core_t"] = ry + Tuning.HITBOX_H
+	h["floor"] = ry <= h["floor_snap"]
+
+
 func hole_band(h: Dictionary) -> Vector2:
 	## Current open band (bottom, top) in metres. (0,0) = closed.
 	if h["open_m"] < 0.0:
@@ -1035,7 +1065,9 @@ func hole_band(h: Dictionary) -> Vector2:
 	var k := clampf(left / h["shrink_m"], 0.0, 1.0)
 	if not h["air"]:
 		# D09: bottom stays on the floor, top comes down
-		return Vector2(0.0, Tuning.HOLE_H * k)
+		return Vector2(0.0, h["core_t"] * k)
+	if h.get("floor", false):
+		return Vector2(0.0, (h["core_t"] + h["margin"]) * k)   # D44 protection: reaches the floor
 	var m: float = h["margin"]
 	if h["margin_shrink_s"] > 0.0:
 		m *= clampf(1.0 - h["age"] / h["margin_shrink_s"], 0.0, 1.0)
@@ -1422,12 +1454,21 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 			draw_line(a, a + Vector2(o["w"] * ppm, 0), Color(0.45, 0.2, 0.15), 2)
 			y += 0.25
 	var h = o["hole"]
-	if h != null and not o["passed"]:
+	if h != null and not o["passed"] and not h.get("locked", true):
+		# D44: before the ripple finishes, show only the outline at the height it would lock now
+		var pv: Dictionary = (h as Dictionary).duplicate()
+		lock_hole(pv)
+		var pb := hole_band(pv)
+		if pb.y > pb.x:
+			var pr := wrect(v, o["x"] - 0.08, pb.x, o["w"] + 0.16, pb.y - pb.x)
+			draw_rect(pr, Color(0.7, 0.3, 1.0, 0.25))
+			draw_rect(pr, Color(0.8, 0.5, 1.0, 0.9), false, 2.0)
+	elif h != null and not o["passed"]:
 		var band := hole_band(h)
-		var opening := clampf(h["ran"] / h["ready_m"], 0.0, 1.0)
+		var opening := 1.0
 		if band.y > band.x:
 			var bh := (band.y - band.x) * opening
-			var bc := (band.x + band.y) * 0.5 if h["air"] else band.x + bh * 0.5
+			var bc := (band.x + band.y) * 0.5
 			var r := wrect(v, o["x"] - 0.08, bc - bh * 0.5, o["w"] + 0.16, bh)
 			draw_rect(r, Color(0.02, 0.01, 0.05))
 			var rim := Color(0.7, 0.3, 1.0)
