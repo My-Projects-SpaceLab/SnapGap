@@ -10,9 +10,11 @@
 [node name="s46_red_alert" type="Node2D"]
 script = ExtResource("1")
 stage_from = 6
+difficulty = "medium"
 weight = 1.0
 design_speed = 8.0
 notes = "Red walls snap shut fast: throw late. Tap between them, a glass to breathe."
+intro = true
 
 [node name="red1" parent="." instance=ExtResource("5")]
 position = Vector2(256.0, -0.0)

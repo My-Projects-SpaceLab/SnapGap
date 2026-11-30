@@ -10,9 +10,11 @@
 [node name="s32_wall_widths" type="Node2D"]
 script = ExtResource("1")
 stage_from = 2
+difficulty = "easy"
 weight = 1.0
 design_speed = 8.0
 notes = "From your s14. Thin, wide, big walls: the wider the wall, the longer the hole stays open."
+intro = true
 
 [node name="takeoff1" parent="." instance=ExtResource("5")]
 position = Vector2(105.0, -0.0)
@@ -94,19 +96,19 @@ position = Vector2(1580.8, -27.5)
 position = Vector2(1625.6, -27.5)
 
 [node name="takeoff3" parent="." instance=ExtResource("5")]
-position = Vector2(1754.9, -0.0)
+position = Vector2(1749.8, -0.0)
 
 [node name="coin19" parent="." instance=ExtResource("2")]
-position = Vector2(1897.0, -119.2)
+position = Vector2(1891.8, -119.2)
 
 [node name="hurdle3" parent="." instance=ExtResource("4")]
 position = Vector2(1926.4, -0.0)
 
 [node name="coin20" parent="." instance=ExtResource("2")]
-position = Vector2(1948.2, -127.6)
+position = Vector2(1943.0, -127.6)
 
 [node name="coin21" parent="." instance=ExtResource("2")]
-position = Vector2(1999.4, -114.0)
+position = Vector2(1994.2, -114.0)
 
 [node name="glass1" parent="." instance=ExtResource("3")]
 position = Vector2(2176.0, -0.0)

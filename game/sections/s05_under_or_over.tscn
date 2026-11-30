@@ -10,6 +10,7 @@
 [node name="s05_under_or_over" type="Node2D"]
 script = ExtResource("1")
 stage_from = 1
+difficulty = "medium"
 weight = 1.5
 design_speed = 8.0
 notes = "Choice: run under the bricks, or hold-jump on top for coins and a power-up."

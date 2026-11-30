@@ -9,9 +9,11 @@
 [node name="s42_drop_rain" type="Node2D"]
 script = ExtResource("1")
 stage_from = 5
+difficulty = "medium"
 weight = 1.0
 design_speed = 8.0
 notes = "Walls fall from the sky right in front of you: hole each one after it lands."
+intro = true
 
 [node name="dropwall1" parent="." instance=ExtResource("3")]
 position = Vector2(256.0, -0.0)

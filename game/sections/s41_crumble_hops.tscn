@@ -8,13 +8,15 @@
 
 [node name="s41_crumble_hops" type="Node2D"]
 script = ExtResource("1")
-stage_from = 3
+stage_from = 4
+difficulty = "medium"
 weight = 1.0
 design_speed = 8.0
 notes = "Bricks over a gap fall 0.4 s after you land: hop, hop, hop, off."
+intro = true
 
 [node name="takeoff1" parent="." instance=ExtResource("5")]
-position = Vector2(-38.4, -0.0)
+position = Vector2(-41.0, -0.0)
 tap = true
 
 [node name="gap1" parent="." instance=ExtResource("4")]

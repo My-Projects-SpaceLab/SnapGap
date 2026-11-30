@@ -9,6 +9,7 @@
 [node name="s38_wide_leap_hard" type="Node2D"]
 script = ExtResource("1")
 stage_from = 4
+difficulty = "hard"
 weight = 1.0
 design_speed = 8.0
 notes = "Hard version of your s12: big wall, triple hurdle, wide wall, air wall."

@@ -2,6 +2,21 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 19 — 2026-11-30 (distance plan, the sea, combo sections)
+
+**Owner:** how are chunks brought in by distance (glass, gap, lower gap, spring, wood, drop...) with many combinations, easy / medium / hard; crystals never came (7 Perfect too many; tested in the test bench); a sea zone at 5,000–7,000 m with platforms at sea level, crumbles, floating bricks, walls and hurdles on them, then back to land; legal question about challenge messages.
+
+**Done** (D69–D70)
+- Stages to 7,000 m+: Mixer 2,800, Hard 3,800, Sea 5,000, Master 7,000. Spring now from 600 m, wood from 900 m (owner's order).
+- Sections carry difficulty (easy / medium / hard), intro and zone. A new stage plays its intro sections first, once; then its easy / medium / hard mix; more sections later in the run.
+- The sea: water sections end to end over one growing water pit, splash death, water drawn with waves and land cliffs; two exit sections climb back to land at 7,000 m. Key 0 starts a test run at the sea.
+- Gaps that touch count as one (game and checkers). Checker continues the sea after a water section (like the game).
+- Crystals every 5 Perfect in a row; the test bench shows "+1 CRYSTAL (test: not saved)".
+- `tools/combos.py`: 29 land combo sections (s50–s78, stages 2–8, medium / hard), 12 sea sections (s80–s91), 2 sea exits (s95, s96). Faster take-off fit (coarse then fine).
+- All 75 sections pass the bot at 8 / 10 / 13 m/s with every coin. Full build: about 4 minutes.
+
+**Not tested in Godot yet.**
+
 ## Session 18 — 2026-11-30 (new pieces, creative sections, power-ups, crystals)
 
 **Owner:** wanted NEW creative sections with new objects (not medium / hard copies; s30–s38 may stay); their own chunks have no take-offs on purpose (the player times it); chunks must join with flat ground; coins inside a wall must not move with speed; you could throw 2–3 holes ahead: stop it; power-ups: double score, shield until hit, magnet, auto hole 7 s from 1,000 m in the first game and 500 m after; timer bars; evolution by items (7 Perfect in a row = 1; new best over 1,000 m = 1, or 2 if +300 m; 30 for Gapster, 70 for Gaplord); new obstacles and walls.

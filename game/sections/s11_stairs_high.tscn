@@ -9,6 +9,7 @@
 [node name="s11_stairs_high" type="Node2D"]
 script = ExtResource("1")
 stage_from = 2
+difficulty = "medium"
 weight = 1.0
 design_speed = 8.0
 notes = "Low bricks, then high bricks: the power-up waits at the top."

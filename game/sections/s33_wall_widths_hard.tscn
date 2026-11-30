@@ -10,6 +10,7 @@
 [node name="s33_wall_widths_hard" type="Node2D"]
 script = ExtResource("1")
 stage_from = 5
+difficulty = "hard"
 weight = 1.0
 design_speed = 8.0
 notes = "Hard s14: big wall, hop straight out of it, wide wall, glass right after."
@@ -72,19 +73,19 @@ position = Vector2(1043.2, -27.5)
 position = Vector2(1190.4, -0.0)
 
 [node name="takeoff2" parent="." instance=ExtResource("5")]
-position = Vector2(1264.6, -0.0)
+position = Vector2(1262.1, -0.0)
 
 [node name="coin14" parent="." instance=ExtResource("2")]
-position = Vector2(1406.7, -119.2)
+position = Vector2(1404.2, -119.2)
 
 [node name="hurdle2" parent="." instance=ExtResource("4")]
 position = Vector2(1446.4, -0.0)
 
 [node name="coin15" parent="." instance=ExtResource("2")]
-position = Vector2(1457.9, -127.6)
+position = Vector2(1455.4, -127.6)
 
 [node name="coin16" parent="." instance=ExtResource("2")]
-position = Vector2(1509.1, -114.0)
+position = Vector2(1506.6, -114.0)
 
 [node name="wall3" parent="." instance=ExtResource("6")]
 position = Vector2(1676.8, -0.0)

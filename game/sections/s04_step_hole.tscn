@@ -9,6 +9,7 @@
 [node name="s04_step_hole" type="Node2D"]
 script = ExtResource("1")
 stage_from = 1
+difficulty = "easy"
 weight = 1.5
 design_speed = 8.0
 notes = "Tap onto a step for coins, drop, then a hole."

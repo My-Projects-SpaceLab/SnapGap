@@ -13,6 +13,7 @@
 [node name="s48_gauntlet" type="Node2D"]
 script = ExtResource("1")
 stage_from = 6
+difficulty = "hard"
 weight = 0.7
 design_speed = 8.0
 notes = "Everything: drop wall, spring, air hole, crumbling landing, wood wall."

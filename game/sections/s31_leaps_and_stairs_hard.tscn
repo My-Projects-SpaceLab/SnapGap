@@ -11,41 +11,42 @@
 [node name="s31_leaps_and_stairs_hard" type="Node2D"]
 script = ExtResource("1")
 stage_from = 4
+difficulty = "hard"
 weight = 1.0
 design_speed = 8.0
 notes = "Hard s13: tighter hops, a wide wall between leaps, stairs to a brick with a wall on it."
 
 [node name="takeoff1" parent="." instance=ExtResource("6")]
-position = Vector2(105.0, -0.0)
+position = Vector2(107.5, -0.0)
 tap = true
 
 [node name="coin1" parent="." instance=ExtResource("3")]
-position = Vector2(166.0, -67.1)
+position = Vector2(168.5, -67.1)
 
 [node name="hurdle1" parent="." instance=ExtResource("5")]
 position = Vector2(211.2, -0.0)
 
 [node name="coin2" parent="." instance=ExtResource("3")]
-position = Vector2(217.2, -82.7)
+position = Vector2(219.7, -82.7)
 
 [node name="coin3" parent="." instance=ExtResource("3")]
-position = Vector2(268.4, -69.5)
+position = Vector2(270.9, -69.5)
 
 [node name="takeoff2" parent="." instance=ExtResource("6")]
-position = Vector2(353.3, -0.0)
+position = Vector2(332.8, -0.0)
 tap = true
 
 [node name="coin4" parent="." instance=ExtResource("3")]
-position = Vector2(414.3, -67.1)
+position = Vector2(393.8, -67.1)
+
+[node name="coin5" parent="." instance=ExtResource("3")]
+position = Vector2(445.0, -82.7)
 
 [node name="hurdle2" parent="." instance=ExtResource("5")]
 position = Vector2(460.8, -0.0)
 
-[node name="coin5" parent="." instance=ExtResource("3")]
-position = Vector2(465.5, -82.7)
-
 [node name="coin6" parent="." instance=ExtResource("3")]
-position = Vector2(516.7, -69.5)
+position = Vector2(496.2, -69.5)
 
 [node name="wall1" parent="." instance=ExtResource("7")]
 position = Vector2(704.0, -0.0)

@@ -11,12 +11,13 @@
 [node name="s35_sky_bridge_hard" type="Node2D"]
 script = ExtResource("1")
 stage_from = 5
+difficulty = "hard"
 weight = 0.8
 design_speed = 8.0
 notes = "Hard s15: shorter bricks, a wall right after landing, an under-ground drop at the end."
 
 [node name="takeoff1" parent="." instance=ExtResource("6")]
-position = Vector2(-74.2, -0.0)
+position = Vector2(-76.8, -0.0)
 tap = true
 
 [node name="gap1" parent="." instance=ExtResource("4")]
@@ -54,7 +55,7 @@ position = Vector2(678.4, -134.4)
 position = Vector2(729.6, -161.9)
 
 [node name="takeoff3" parent="." instance=ExtResource("6")]
-position = Vector2(770.6, -134.4)
+position = Vector2(773.1, -134.4)
 tap = true
 
 [node name="coin5" parent="." instance=ExtResource("3")]
@@ -65,20 +66,20 @@ position = Vector2(947.2, 80.0)
 width_m = 15.0
 
 [node name="takeoff4" parent="." instance=ExtResource("6")]
-position = Vector2(1080.3, 80.0)
+position = Vector2(1082.9, 80.0)
 tap = true
 
 [node name="coin6" parent="." instance=ExtResource("3")]
-position = Vector2(1141.3, 12.9)
+position = Vector2(1143.9, 12.9)
 
 [node name="hurdle1" parent="." instance=ExtResource("5")]
 position = Vector2(1190.4, 80.0)
 
 [node name="coin7" parent="." instance=ExtResource("3")]
-position = Vector2(1192.5, -2.8)
+position = Vector2(1195.1, -2.8)
 
 [node name="coin8" parent="." instance=ExtResource("3")]
-position = Vector2(1243.7, 10.5)
+position = Vector2(1246.3, 10.5)
 
 [node name="takeoff5" parent="." instance=ExtResource("6")]
 position = Vector2(1721.6, 80.0)

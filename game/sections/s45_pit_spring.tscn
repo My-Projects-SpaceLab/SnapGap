@@ -10,6 +10,7 @@
 [node name="s45_pit_spring" type="Node2D"]
 script = ExtResource("1")
 stage_from = 4
+difficulty = "medium"
 weight = 1.0
 design_speed = 8.0
 notes = "Drop into the gap, a spring down there shoots you out over the edge, straight into a falling wall."

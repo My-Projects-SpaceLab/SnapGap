@@ -9,9 +9,11 @@
 [node name="s08_air_intro" type="Node2D"]
 script = ExtResource("1")
 stage_from = 3
+difficulty = "easy"
 weight = 2.0
 design_speed = 8.0
 notes = "Air hole: jump the hurdle, throw at the top. The coins show the height."
+intro = true
 
 [node name="takeoff1" parent="." instance=ExtResource("4")]
 position = Vector2(192.0, -0.0)

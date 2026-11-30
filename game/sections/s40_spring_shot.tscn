@@ -9,10 +9,12 @@
 
 [node name="s40_spring_shot" type="Node2D"]
 script = ExtResource("1")
-stage_from = 2
+stage_from = 3
+difficulty = "easy"
 weight = 1.2
 design_speed = 8.0
 notes = "Spring pad throws you high: hole the wall at the top of the flight. Then a hop."
+intro = true
 
 [node name="spring1" parent="." instance=ExtResource("4")]
 position = Vector2(192.0, -0.0)
@@ -34,19 +36,19 @@ position = Vector2(454.4, -0.0)
 air = true
 
 [node name="takeoff1" parent="." instance=ExtResource("5")]
-position = Vector2(903.7, -0.0)
+position = Vector2(901.1, -0.0)
 
 [node name="coin5" parent="." instance=ExtResource("2")]
-position = Vector2(1045.8, -119.2)
+position = Vector2(1043.2, -119.2)
 
 [node name="hurdle1" parent="." instance=ExtResource("3")]
 position = Vector2(1062.4, -0.0)
 
 [node name="coin6" parent="." instance=ExtResource("2")]
-position = Vector2(1097.0, -127.6)
+position = Vector2(1094.4, -127.6)
 
 [node name="coin7" parent="." instance=ExtResource("2")]
-position = Vector2(1148.2, -114.0)
+position = Vector2(1145.6, -114.0)
 
 [node name="wall2" parent="." instance=ExtResource("6")]
 position = Vector2(1344.0, -0.0)

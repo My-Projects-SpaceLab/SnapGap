@@ -1,0 +1,44 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/dropwall.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/glass.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/spring.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="6"]
+
+[node name="s73_spring_glass_drop" type="Node2D"]
+script = ExtResource("1")
+stage_from = 8
+difficulty = "medium"
+weight = 1.0
+design_speed = 8.0
+notes = "Combo (medium): spring, glass, drop."
+
+[node name="spring1" parent="." instance=ExtResource("5")]
+position = Vector2(128.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(248.3, -159.2)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(299.5, -183.6)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(350.7, -191.7)
+
+[node name="wall1" parent="." instance=ExtResource("6")]
+position = Vector2(390.4, -0.0)
+air = true
+
+[node name="glass1" parent="." instance=ExtResource("4")]
+position = Vector2(823.5, -0.0)
+
+[node name="dropwall1" parent="." instance=ExtResource("3")]
+position = Vector2(1143.5, -0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(1220.3, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(1265.1, -27.5)

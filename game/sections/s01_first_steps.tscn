@@ -9,9 +9,11 @@
 [node name="s01_first_steps" type="Node2D"]
 script = ExtResource("1")
 stage_from = 0
+difficulty = "easy"
 weight = 2.0
 design_speed = 8.0
 notes = "Warm-up. Hole, hop (coins at the top), hole. Lots of room."
+intro = true
 
 [node name="wall1" parent="." instance=ExtResource("5")]
 position = Vector2(320.0, -0.0)

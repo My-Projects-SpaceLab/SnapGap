@@ -9,6 +9,7 @@
 [node name="s09_triple_cut" type="Node2D"]
 script = ExtResource("1")
 stage_from = 2
+difficulty = "medium"
 weight = 1.0
 design_speed = 8.0
 notes = "Hole, hole, hole on the beat, then a tap."

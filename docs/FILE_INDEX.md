@@ -24,7 +24,7 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `game/scenes/coin_lab.tscn` | Coin lab scene: open it and press F6. |
 | `game/scripts/piece.gd` + `game/scenes/pieces/*.tscn` | Draggable track pieces for hand-made sections (wall, glass, hurdle, gap, brick, step, coin, power, takeoff). They draw themselves in the editor; take-off markers draw the jump path. |
 | `game/scripts/section.gd` | A hand-made section's root: grid, height guides, stage / weight / design speed, "Snap coins to jump paths" button. |
-| `game/sections/*.tscn` | The hand-made sections the game uses (32: starters s01–s22, s30–s38 in the owner's style, s40–s48 with the new pieces; add your own here). |
+| `game/sections/*.tscn` | The hand-made sections the game uses (75: starters s01–s22, s30–s38 owner's style, s40–s48 new pieces, s50–s78 land combos, s80–s91 the sea, s95–s96 back to land; add your own here, with a new name). |
 | `game/scripts/play_section.gd` + `game/scenes/play_section.tscn` | Test bench: plays one section on a loop. Pick it in the Inspector, press F6. |
 
 ## Design and analysis
@@ -53,3 +53,4 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/character_preview.py` | Renders `docs/character_preview.png`: the character from `main.gd` draw_runner with the same shapes, in run / jump / fall poses and all 3 forms. Lets us check the look without Godot. |
 | `docs/character_preview.png` | That preview picture. |
 | `game/scenes/pieces/wood.tscn`, `red.tscn`, `dropwall.tscn`, `spring.tscn`, `crumble.tscn` | The new editor pieces (D68). Drag them into a section like the others: walls snap to the surface under them, the spring shows its launch arc, the crumbling brick shows green / red reachability. |
+| `tools/combos.py` | Builds combo sections from small hand-designed moves (land and sea), only with pieces unlocked at each stage; keeps only combos the bot passes at 8 / 10 / 13 m/s with every coin. Called by `make_sections.py`. |

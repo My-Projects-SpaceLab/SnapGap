@@ -9,10 +9,12 @@
 
 [node name="s43_wood_and_glass" type="Node2D"]
 script = ExtResource("1")
-stage_from = 3
+stage_from = 4
+difficulty = "easy"
 weight = 1.0
 design_speed = 8.0
 notes = "Thick wood (its hole closes sooner), glass, wood again, a hop in between."
+intro = true
 
 [node name="wood1" parent="." instance=ExtResource("6")]
 position = Vector2(192.0, -0.0)

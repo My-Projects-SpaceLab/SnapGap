@@ -1,0 +1,138 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/brick.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="7"]
+
+[node name="s51_wide_triple_under" type="Node2D"]
+script = ExtResource("1")
+stage_from = 2
+difficulty = "medium"
+weight = 1.0
+design_speed = 8.0
+notes = "Combo (medium): wide, triple, under, triple."
+
+[node name="wall1" parent="." instance=ExtResource("7")]
+position = Vector2(128.0, -0.0)
+width_m = 4.5
+
+[node name="coin1" parent="." instance=ExtResource("3")]
+position = Vector2(166.4, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("3")]
+position = Vector2(211.2, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("3")]
+position = Vector2(256.0, -27.5)
+
+[node name="coin4" parent="." instance=ExtResource("3")]
+position = Vector2(300.8, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("3")]
+position = Vector2(345.6, -27.5)
+
+[node name="coin6" parent="." instance=ExtResource("3")]
+position = Vector2(390.4, -27.5)
+
+[node name="takeoff1" parent="." instance=ExtResource("6")]
+position = Vector2(751.4, -0.0)
+
+[node name="coin7" parent="." instance=ExtResource("3")]
+position = Vector2(842.2, -94.7)
+
+[node name="coin8" parent="." instance=ExtResource("3")]
+position = Vector2(893.4, -119.2)
+
+[node name="hurdle1" parent="." instance=ExtResource("5")]
+position = Vector2(896.0, -0.0)
+
+[node name="hurdle2" parent="." instance=ExtResource("5")]
+position = Vector2(918.4, -0.0)
+
+[node name="hurdle3" parent="." instance=ExtResource("5")]
+position = Vector2(940.8, -0.0)
+
+[node name="coin9" parent="." instance=ExtResource("3")]
+position = Vector2(944.6, -127.6)
+
+[node name="coin10" parent="." instance=ExtResource("3")]
+position = Vector2(995.8, -114.0)
+
+[node name="coin11" parent="." instance=ExtResource("3")]
+position = Vector2(1047.0, -71.6)
+
+[node name="gap1" parent="." instance=ExtResource("4")]
+position = Vector2(1337.6, -0.0)
+width_m = 10.0
+
+[node name="brick1" parent="." instance=ExtResource("2")]
+position = Vector2(1356.8, 80.0)
+width_m = 9.5
+
+[node name="coin12" parent="." instance=ExtResource("3")]
+position = Vector2(1491.2, 52.5)
+
+[node name="coin13" parent="." instance=ExtResource("3")]
+position = Vector2(1536.0, 52.5)
+
+[node name="coin14" parent="." instance=ExtResource("3")]
+position = Vector2(1580.8, 52.5)
+
+[node name="takeoff2" parent="." instance=ExtResource("6")]
+position = Vector2(1580.8, 80.0)
+tap = true
+
+[node name="coin15" parent="." instance=ExtResource("3")]
+position = Vector2(1641.8, 12.9)
+
+[node name="hurdle4" parent="." instance=ExtResource("5")]
+position = Vector2(1689.6, 80.0)
+
+[node name="coin16" parent="." instance=ExtResource("3")]
+position = Vector2(1693.0, -2.8)
+
+[node name="coin17" parent="." instance=ExtResource("3")]
+position = Vector2(1744.2, 10.5)
+
+[node name="takeoff3" parent="." instance=ExtResource("6")]
+position = Vector2(1817.6, 80.0)
+
+[node name="coin18" parent="." instance=ExtResource("3")]
+position = Vector2(1959.7, -39.2)
+
+[node name="coin19" parent="." instance=ExtResource("3")]
+position = Vector2(2010.9, -47.6)
+
+[node name="coin20" parent="." instance=ExtResource("3")]
+position = Vector2(2062.1, -34.0)
+
+[node name="takeoff4" parent="." instance=ExtResource("6")]
+position = Vector2(2297.6, -0.0)
+
+[node name="coin21" parent="." instance=ExtResource("3")]
+position = Vector2(2388.5, -94.7)
+
+[node name="coin22" parent="." instance=ExtResource("3")]
+position = Vector2(2439.7, -119.2)
+
+[node name="hurdle5" parent="." instance=ExtResource("5")]
+position = Vector2(2444.8, -0.0)
+
+[node name="hurdle6" parent="." instance=ExtResource("5")]
+position = Vector2(2467.2, -0.0)
+
+[node name="hurdle7" parent="." instance=ExtResource("5")]
+position = Vector2(2489.6, -0.0)
+
+[node name="coin23" parent="." instance=ExtResource("3")]
+position = Vector2(2490.9, -127.6)
+
+[node name="coin24" parent="." instance=ExtResource("3")]
+position = Vector2(2542.1, -114.0)
+
+[node name="coin25" parent="." instance=ExtResource("3")]
+position = Vector2(2593.3, -71.6)
