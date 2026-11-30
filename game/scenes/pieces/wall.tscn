@@ -5,4 +5,5 @@
 [node name="Wall" type="Node2D"]
 script = ExtResource("1")
 kind = "wall"
+width_m = 0.5
 

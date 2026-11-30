@@ -1,0 +1,116 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/brick.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="6"]
+
+[node name="s30_leaps_and_stairs" type="Node2D"]
+script = ExtResource("1")
+stage_from = 1
+weight = 1.0
+design_speed = 8.0
+notes = "From your s13. Hop, hop, leap, leap under a brick, then stairs up over a long gap."
+
+[node name="takeoff1" parent="." instance=ExtResource("6")]
+position = Vector2(105.0, -0.0)
+tap = true
+
+[node name="coin1" parent="." instance=ExtResource("3")]
+position = Vector2(166.0, -67.1)
+
+[node name="hurdle1" parent="." instance=ExtResource("5")]
+position = Vector2(211.2, -0.0)
+
+[node name="coin2" parent="." instance=ExtResource("3")]
+position = Vector2(217.2, -82.7)
+
+[node name="coin3" parent="." instance=ExtResource("3")]
+position = Vector2(268.4, -69.5)
+
+[node name="takeoff2" parent="." instance=ExtResource("6")]
+position = Vector2(477.4, -0.0)
+tap = true
+
+[node name="coin4" parent="." instance=ExtResource("3")]
+position = Vector2(538.4, -67.1)
+
+[node name="hurdle2" parent="." instance=ExtResource("5")]
+position = Vector2(582.4, -0.0)
+
+[node name="coin5" parent="." instance=ExtResource("3")]
+position = Vector2(589.6, -82.7)
+
+[node name="coin6" parent="." instance=ExtResource("3")]
+position = Vector2(640.8, -69.5)
+
+[node name="takeoff3" parent="." instance=ExtResource("6")]
+position = Vector2(815.4, -0.0)
+
+[node name="gap1" parent="." instance=ExtResource("4")]
+position = Vector2(896.0, -0.0)
+width_m = 2.5
+
+[node name="coin7" parent="." instance=ExtResource("3")]
+position = Vector2(957.4, -119.2)
+
+[node name="coin8" parent="." instance=ExtResource("3")]
+position = Vector2(1008.6, -127.6)
+
+[node name="coin9" parent="." instance=ExtResource("3")]
+position = Vector2(1059.8, -114.0)
+
+[node name="takeoff4" parent="." instance=ExtResource("6")]
+position = Vector2(1221.1, -0.0)
+
+[node name="gap2" parent="." instance=ExtResource("4")]
+position = Vector2(1267.2, -0.0)
+width_m = 3.5
+
+[node name="brick1" parent="." instance=ExtResource("2")]
+position = Vector2(1318.4, -96.0)
+width_m = 2.0
+
+[node name="coin10" parent="." instance=ExtResource("3")]
+position = Vector2(1363.2, -119.2)
+
+[node name="coin11" parent="." instance=ExtResource("3")]
+position = Vector2(1414.4, -127.6)
+
+[node name="coin12" parent="." instance=ExtResource("3")]
+position = Vector2(1465.6, -114.0)
+
+[node name="takeoff5" parent="." instance=ExtResource("6")]
+position = Vector2(1610.2, -0.0)
+
+[node name="gap3" parent="." instance=ExtResource("4")]
+position = Vector2(1728.0, -0.0)
+width_m = 9.0
+
+[node name="brick2" parent="." instance=ExtResource("2")]
+position = Vector2(1753.6, -80.0)
+width_m = 2.6
+
+[node name="takeoff6" parent="." instance=ExtResource("6")]
+position = Vector2(1914.9, -80.0)
+
+[node name="brick3" parent="." instance=ExtResource("2")]
+position = Vector2(1932.8, -160.0)
+width_m = 4.5
+
+[node name="coin13" parent="." instance=ExtResource("3")]
+position = Vector2(1984.0, -187.5)
+
+[node name="coin14" parent="." instance=ExtResource("3")]
+position = Vector2(2028.8, -187.5)
+
+[node name="coin15" parent="." instance=ExtResource("3")]
+position = Vector2(2073.6, -187.5)
+
+[node name="coin16" parent="." instance=ExtResource("3")]
+position = Vector2(2118.4, -187.5)
+
+[node name="coin17" parent="." instance=ExtResource("3")]
+position = Vector2(2163.2, -187.5)

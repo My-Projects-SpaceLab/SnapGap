@@ -56,7 +56,7 @@ func length_m() -> float:
 	for c in get_children():
 		if "kind" in c:
 			var w := 0.5
-			if c.kind in ["gap", "brick", "step"]:
+			if c.kind in ["gap", "brick", "step", "wall", "glass"]:
 				w = c.width_m
 			end = maxf(end, c.position.x / PX + w)
 	return end

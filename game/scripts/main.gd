@@ -73,6 +73,9 @@ var popups: Array = []           # {x, y, text, t, col}
 var squash := 0.0                # > 0 squashed (landing), < 0 stretched (take-off)
 var shake := 0.0
 var leg_t := 0.0
+var belly_t := 0.0               # the belly galaxy flares when a hole is thrown
+var shake_off := Vector2.ZERO
+var form_seen := -1              # D64: evolution banner once per new form
 var sfx := {}
 # D40 autopilot + batch test (skill tiers from tuning.gd SKILLS)
 var bot_on := false
@@ -402,7 +405,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 				last_take = x
 				objs.append({"t": "mark", "x": x, "y": y, "w": 0.0, "take": x, "tap": it["tap"]})
 			"wall":
-				var w := Placement.make_wall(x, "brick", st["brick_open_m"])
+				var w := Placement.make_wall(x, "brick", st["brick_open_m"], false, float(it["w"]))
 				w["base"] = y
 				if it["air"]:
 					w["air"] = true
@@ -410,7 +413,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 						w["take"] = last_take
 				objs.append(w)
 			"glass":
-				var gl := Placement.make_wall(x, "glass", -1.0)
+				var gl := Placement.make_wall(x, "glass", -1.0, false, float(it["w"]))
 				gl["base"] = y
 				objs.append(gl)
 			"hurdle":
@@ -812,6 +815,12 @@ func step(dt: float) -> void:
 			var aim: float = (Tuning.HOLE_OPEN_S + st_a["perfect"]) * 0.5
 			if (tg["x"] - (px + Tuning.HITBOX_W)) / maxf(speed, 1.0) <= aim:
 				do_throw()
+	var fm := gappi_form()
+	if form_seen >= 0 and fm > form_seen:
+		show_banner("EVOLVED: " + str(Tuning.FORMS[fm]["name"]))
+		play("bullseye", 0.7)
+		burst(px + Tuning.HITBOX_W * 0.5, ry + 0.8, Color(0.7, 0.6, 1.0), 30, 5.0)
+	form_seen = fm
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
 		passed_best = true
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6))
@@ -1152,6 +1161,7 @@ func do_throw() -> void:
 		lock_hole(hole)
 
 	var hy: float = ry + Tuning.HITBOX_H * 0.5
+	belly_t = 0.25                                       # the hole comes out of the belly galaxy
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
 	if o["mat"] == "glass":
 		burst(o["x"], hy, Color(0.7, 0.9, 1.0), 6, 2.0)     # a clean cut, not a blast
@@ -1286,7 +1296,7 @@ func collide() -> void:
 				else:
 					last_fail = "hole %.2f-%.2f m | you %.2f-%.2f m" % [band.x, band.y, y0, y1]
 				if o["inside"] and hole_is_shrinking(h):
-					die(Tuning.WALLS[o["mat"]]["death"], o)
+					die("STUCK INSIDE THE WALL" if o["w"] > 1.0 else Tuning.WALLS[o["mat"]]["death"], o)
 				elif y1 > band.y:
 					die("HEAD HIT! Stay inside the hole", o)
 				else:
@@ -1381,7 +1391,12 @@ func die(cause: String, o) -> void:
 			o["inside"] = false
 			o["passed"] = false
 		rewind_from = px
-		rewind_to = o.get("seg", o["x"] - Tuning.TUT_RUNUP_S * speed)
+		# D63: back ~7 s before the failed piece; the pieces you already cleared are gone,
+		# so only the one you failed comes again
+		rewind_to = o["x"] - Tuning.TUT_REWIND_S * speed
+		for q in objs.duplicate():
+			if q.get("tut", false) and not is_same(q, o) and q["x"] < o["x"]:
+				objs.erase(q)
 		rewind_t = 0.0
 		ry = 0.0
 		vy = 0.0
@@ -1510,6 +1525,7 @@ func _process(delta: float) -> void:
 			keep2.append(q)
 	popups = keep2
 	squash = move_toward(squash, 0.0, delta * 1.6)
+	belly_t = move_toward(belly_t, 0.0, delta)
 	shake = move_toward(shake, 0.0, delta * 1.2)
 	if state == "play" and on_ground:
 		leg_t += speed * delta
@@ -1544,8 +1560,10 @@ func _draw() -> void:
 	var v := view()
 	var size: Vector2 = v["size"]
 	var ppm: float = v["ppm"]
+	shake_off = Vector2.ZERO
 	if shake > 0.0:
-		draw_set_transform(Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake * 28.0)
+		shake_off = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake * 28.0
+		draw_set_transform(shake_off)
 	# sky + far skyline
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.13, 0.12, 0.24))
 	draw_rect(Rect2(0, size.y * 0.45, size.x, size.y * 0.55), Color(0.22, 0.16, 0.28))
@@ -1733,34 +1751,155 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
 
 
+func gappi_form() -> int:
+	## D64: which form to draw: from the best distance, or this run if it is already further
+	var m := best_m
+	if state == "play" and not tutorial and test_tpl.is_empty() and not batch_on:
+		m = maxf(m, run_m())
+	var f := 0
+	for i in Tuning.FORMS.size():
+		if m >= Tuning.FORMS[i]["best_m"]:
+			f = i
+	return f
+
+
+func ell(c: Vector2, rx: float, ry2: float, col: Color, n := 22) -> void:
+	var pts := PackedVector2Array()
+	for i in n:
+		var a := TAU * i / n
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry2))
+	draw_colored_polygon(pts, col)
+
+
+func ear(base: Vector2, ang: float, length: float, w: float, out_c: Color, in_c: Color) -> void:
+	## a long floppy ear from base, pointing at ang (radians, y up), rounded tip
+	var d := Vector2(cos(ang), sin(ang))
+	var n := Vector2(-d.y, d.x)
+	var pts := PackedVector2Array()
+	var inner := PackedVector2Array()
+	for i in 13:
+		var t := float(i) / 12.0
+		var ww := w * sin(PI * (0.15 + 0.85 * t)) * (1.0 - 0.25 * t)
+		pts.append(base + d * length * t + n * ww)
+		inner.append(base + d * length * t * 0.92 + n * ww * 0.5)
+	for i in range(11, -1, -1):          # (skip the tip: no repeated point)
+		var t := float(i) / 12.0
+		var ww := w * sin(PI * (0.15 + 0.85 * t)) * (1.0 - 0.25 * t)
+		pts.append(base + d * length * t - n * ww)
+		inner.append(base + d * length * t * 0.92 - n * ww * 0.5)
+	draw_colored_polygon(pts, out_c)
+	draw_colored_polygon(inner, in_c)
+
+
+func crystal(c: Vector2, w: float, h: float, tilt: float, col: Color) -> void:
+	var up := Vector2(sin(tilt), cos(tilt))
+	var side := Vector2(up.y, -up.x)
+	draw_colored_polygon(PackedVector2Array([c - side * w * 0.5, c + up * h * 0.35 - side * w * 0.5,
+		c + up * h, c + up * h * 0.35 + side * w * 0.5, c + side * w * 0.5]), col)
+	draw_colored_polygon(PackedVector2Array([c, c + up * h * 0.35 + side * w * 0.5, c + up * h]),
+		col.lightened(0.35))
+
+
 func draw_runner(v: Dictionary) -> void:
+	## D64: the hole-thrower. Drawn in metres with y up, origin at the feet (facing right).
 	var ppm: float = v["ppm"]
-	var dx := (Tuning.DRAW_W - Tuning.HITBOX_W) * 0.5
-	# squash and stretch, anchored at the feet
-	var sw := Tuning.DRAW_W * (1.0 + squash)
-	var sh := Tuning.DRAW_H * (1.0 - squash)
-	var r := wrect(v, px - dx - (sw - Tuning.DRAW_W) * 0.5, ry, sw, sh)
-	var c := Color(0.5, 0.95, 1.0)
+	var dead := state == "dead"
+	var sx := ppm * (1.0 + squash)
+	var sy := ppm * (1.0 - squash)
+	if dead:
+		sx *= 1.25
+		sy *= 0.5
+	draw_set_transform(shake_off + w2s(v, px + Tuning.HITBOX_W * 0.5, ry), 0.0, Vector2(sx, -sy))
+	var form := gappi_form()
+	var now := Time.get_ticks_msec() / 1000.0
+	var fur := Color(0.56, 0.86, 0.80)
+	if form == 1:
+		fur = Color(0.42, 0.80, 0.74)
+	elif form == 2:
+		fur = Color(0.50, 0.84, 0.80)
 	if fever_t > 0.0:
-		c = Color(1.0, 0.8, 0.25)
-		if randf() < 0.5:
-			burst(px, ry + 0.4, Color(1.0, 0.75, 0.2, 0.7), 1, 1.0)
-	# legs
-	if state != "dead":
-		var lk := sin(leg_t * 2.2) * 0.12 if on_ground else 0.0
-		var feet := w2s(v, px + 0.1 + lk, ry)
-		var feet2 := w2s(v, px + 0.26 - lk, ry)
-		draw_rect(Rect2(feet + Vector2(-3, -0.12 * ppm), Vector2(7, 0.12 * ppm)), Color(0.3, 0.7, 0.8))
-		draw_rect(Rect2(feet2 + Vector2(-3, -0.12 * ppm), Vector2(7, 0.12 * ppm)), Color(0.3, 0.7, 0.8))
+		fur = fur.lerp(Color(1.0, 0.85, 0.4), 0.35)
 	if flash_t > 0.0:
-		c = Color(1.0, 0.95, 0.5)
-	if state == "dead":
-		r = Rect2(r.position + Vector2(0, r.size.y * 0.6), Vector2(r.size.x * 1.3, r.size.y * 0.4))
-		c = Color(1.0, 0.45, 0.45)
-	draw_rect(r, c)
-	var eye := r.position + Vector2(r.size.x * 0.62, r.size.y * 0.22)
-	draw_rect(Rect2(eye, Vector2(0.07, 0.12) * ppm), Color(0.05, 0.1, 0.15))
-	draw_rect(Rect2(eye + Vector2(0.11 * ppm, 0), Vector2(0.07, 0.12) * ppm), Color(0.05, 0.1, 0.15))
+		fur = fur.lerp(Color.WHITE, 0.5)
+	if dead:
+		fur = fur.lerp(Color(1.0, 0.5, 0.5), 0.4)
+	var fur_d := fur.darkened(0.22)
+	var fur_l := fur.lightened(0.45)
+	var pink := Color(0.86, 0.62, 0.86)
+	var run := leg_t * 2.2
+	var grounded := on_ground or dead
+	var bob := absf(sin(run)) * 0.035 if grounded else 0.0
+	var air_k := 0.0 if grounded else clampf(vy / Tuning.JUMP_V, -1.0, 1.0)   # +1 rising, -1 falling
+	var swing := sin(run) * 0.18 if grounded else sin(now * 9.0) * 0.06
+	var head := Vector2(0.07, 0.66 + bob)
+	var body := Vector2(0.0, 0.30 + bob)
+	var ear_len := 0.5 + 0.06 * form
+	var ear_ang := deg_to_rad(232.0) + deg_to_rad(26.0) * air_k     # hanging; lag down rising, fly back falling
+	# Gaplord: shards floating behind
+	if form == 2:
+		for i in 5:
+			var a := now * 0.8 + i * TAU / 5.0
+			crystal(head + Vector2(-0.12 + cos(a) * 0.38, 0.15 + sin(a) * 0.22), 0.07, 0.15, 0.3 * sin(a),
+				Color(0.62, 0.55, 1.0, 0.75))
+	# far ear, tail, far foot
+	ear(head + Vector2(-0.12, 0.18), ear_ang + 0.12 - swing * 0.6, ear_len, 0.11, fur_d, pink.darkened(0.2))
+	ell(Vector2(-0.25, 0.30 + bob), 0.08, 0.08, fur_l)
+	var lift := 0.0 if not grounded else maxf(0.0, cos(run)) * 0.07
+	var lift2 := 0.0 if not grounded else maxf(0.0, -cos(run)) * 0.07
+	var f1 := Vector2(sin(run) * 0.13, 0.05 + lift) if grounded else Vector2(-0.07, 0.1)
+	var f2 := Vector2(-sin(run) * 0.13, 0.05 + lift2) if grounded else Vector2(0.09, 0.08)
+	ell(f2 + Vector2(0.02, 0.0), 0.1, 0.055, fur_d)
+	# body + galaxy belly (it glows brighter with the combo and when a hole is thrown)
+	ell(body, 0.25, 0.23, fur)
+	var glow := clampf(0.25 + 0.1 * combo + belly_t * 3.0, 0.25, 1.0)
+	var bc := body + Vector2(0.07, 0.0)
+	ell(bc, 0.15, 0.15, Color(0.6, 0.45, 1.0, 0.35 * glow), 18)
+	ell(bc, 0.12, 0.12, Color(0.1, 0.08, 0.32))
+	for arm in 2:
+		var pts := PackedVector2Array()
+		for i in 16:
+			var t := float(i) / 15.0
+			var a := -now * 3.0 + arm * PI + t * 4.5
+			pts.append(bc + Vector2(cos(a), sin(a)) * 0.11 * t)
+		draw_polyline(pts, Color(0.55 + 0.4 * glow, 0.6, 1.0, 0.9), 0.018)
+	ell(bc, 0.022, 0.022, Color(1, 1, 1, 0.6 + 0.4 * glow), 10)
+	# near foot and arm
+	ell(f1 + Vector2(0.03, 0.0), 0.1, 0.055, fur.darkened(0.08))
+	ell(body + Vector2(0.22 - swing * 0.2, -0.1 + (0.08 if not grounded else 0.0)), 0.05, 0.06, fur.darkened(0.05))
+	# head
+	ell(head, 0.28, 0.26, fur)
+	ell(head + Vector2(0.17, -0.09), 0.1, 0.07, fur_l)          # muzzle
+	ell(head + Vector2(0.03, -0.1), 0.06, 0.035, Color(1.0, 0.6, 0.7, 0.45))   # blush
+	draw_colored_polygon(PackedVector2Array([head + Vector2(0.24, -0.05), head + Vector2(0.28, -0.05), head + Vector2(0.26, -0.08)]), Color(0.9, 0.5, 0.6))
+	if dead:
+		for e in [Vector2(0.08, 0.02), Vector2(0.19, 0.02)]:
+			draw_line(head + e + Vector2(-0.04, -0.04), head + e + Vector2(0.04, 0.04), Color(0.1, 0.1, 0.2), 0.02)
+			draw_line(head + e + Vector2(-0.04, 0.04), head + e + Vector2(0.04, -0.04), Color(0.1, 0.1, 0.2), 0.02)
+	else:
+		# two-colour eyes: the far one purple, the near one teal
+		ell(head + Vector2(0.08, 0.03), 0.055, 0.07, Color(0.08, 0.06, 0.18))
+		ell(head + Vector2(0.08, 0.025), 0.04, 0.05, Color(0.55, 0.35, 0.85))
+		ell(head + Vector2(0.20, 0.03), 0.065, 0.08, Color(0.08, 0.06, 0.18))
+		ell(head + Vector2(0.20, 0.025), 0.048, 0.058, Color(0.2, 0.7, 0.7))
+		ell(head + Vector2(0.215, 0.06), 0.018, 0.018, Color.WHITE, 8)
+		ell(head + Vector2(0.095, 0.06), 0.015, 0.015, Color.WHITE, 8)
+	# crystal(s): one on the forehead -> a crown -> a big crown
+	var cc := Color(0.7, 0.6, 1.0)
+	if form == 0:
+		crystal(head + Vector2(0.04, 0.24), 0.08, 0.15, 0.1, cc)
+	else:
+		var n := 5 if form == 1 else 7
+		var big := 1.0 if form == 1 else 1.45
+		for i in n:
+			var t := (float(i) / (n - 1)) - 0.5
+			var hh := (0.2 - absf(t) * 0.16) * big
+			crystal(head + Vector2(0.02 + t * 0.36, 0.2 - absf(t) * 0.06), 0.07 * big, hh, t * 0.9,
+				cc.lerp(Color(0.55, 0.85, 1.0), absf(t)))
+		if form == 2:
+			draw_polyline(PackedVector2Array([head + Vector2(-0.18, 0.19), head + Vector2(0.02, 0.22), head + Vector2(0.22, 0.19)]), Color(1.0, 0.82, 0.4), 0.02)
+	# near ear on top
+	ear(head + Vector2(-0.04, 0.2), ear_ang - swing * 0.6, ear_len, 0.12, fur, pink)
+	draw_set_transform(shake_off)
 
 
 func draw_hud(v: Dictionary) -> void:

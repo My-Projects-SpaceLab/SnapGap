@@ -7,7 +7,10 @@ extends RefCounted
 # Smooth curve: speed = START + GAIN * (1 - e^(-metres / SCALE)). Never steps.
 #   0 m: 8.0  |  300 m: 8.6  |  600 m: 9.2  |  1,000 m: 9.8  |  2,000 m: 11.0  |  cap 13.0 m/s
 const SPEED_START := 8.0
-const SPEED_GAIN := 5.0
+# D61: speed by distance, straight lines between these points (m, m/s). Edit freely.
+# Feels like: 9 m/s at ~45 s, 10 at ~60 s, 11 at ~80 s, then slower to 13.
+const SPEED_KNOTS := [[0.0, 8.0], [360.0, 9.0], [500.0, 10.0], [710.0, 11.0], [1300.0, 12.0], [2200.0, 13.0]]
+const SPEED_GAIN := 5.0               # top speed = start + gain (13); the curve itself is SPEED_KNOTS
 const SPEED_SCALE := 2200.0
 const TUTORIAL_SPEED := 1.0           # tutorial runs at start speed
 const ACCEL := 3.0                    # speed moves toward its target by at most this (m/s per s)
@@ -23,6 +26,12 @@ const HITBOX_W := 0.44
 const HITBOX_H := 0.86
 const DRAW_W := 0.6
 const DRAW_H := 1.0
+# D64: the character evolves with your best distance (forms drawn in main.gd draw_runner)
+const FORMS := [
+	{"name": "GAPPI", "best_m": 0.0},
+	{"name": "GAPSTER", "best_m": 800.0},
+	{"name": "GAPLORD", "best_m": 2000.0},
+]
 const DT := 1.0 / 120.0               # physics tick (project setting physics_ticks_per_second)
 
 # ============================ JUMP ============================
@@ -66,6 +75,12 @@ const BULLSEYE_POINTS := 10
 
 # ============================ PIECES ============================
 const WALL_H := 5.0
+# D62: wide walls. The hole is a tunnel: it stays open longer by exactly the run through the
+# extra width (+ WIDE_OPEN_EXTRA_M), so the margin in metres is the same and in seconds it shrinks
+# as speed grows. Inside when it closes = stuck. In sections, set a wall's width_m (0.5 = normal).
+const WIDE_WALL_W := 3.0
+const BIG_WALL_W := 4.5
+const WIDE_OPEN_EXTRA_M := 1.0
 const WALLS := {
 	"brick": {"thick": 0.5, "open_m": 9.6, "death": "CRUSHED"},
 	"glass": {"thick": 0.3, "open_m": -1.0, "death": "SMASHED INTO GLASS"},   # hole never closes
@@ -162,6 +177,7 @@ const SECTION_SHARE := 0.6            # chance the next block of track is a hand
 
 # ============================ TUTORIAL ============================
 const TUT_RUNUP_S := 3.0
+const TUT_REWIND_S := 7.0             # a fail puts you this far before the failed piece; cleared pieces are gone
 const TUT_WALL_OPEN_M := 12.0
 const REWIND_TIME := 0.5
 
@@ -214,6 +230,8 @@ const PATTERNS := {
 	"brick_gap": {"wall_only": false, "pieces": [["brick_gap", 0.0]]},
 	"step_hole": {"wall_only": false, "pieces": [["step", 0.1], ["wall", 0.0]]},
 	"bricks_hole": {"min_speed": 8.5, "wall_only": false, "pieces": [["brick_row", 0.1], ["wall", 0.0]]},
+	"wide": {"min_speed": 8.5, "wall_only": true, "pieces": [["wide_wall", 0.0]]},
+	"big": {"min_speed": 9.5, "wall_only": true, "pieces": [["big_wall", 0.0]]},
 }
 
 # ============================ STAGES ============================
@@ -232,34 +250,48 @@ const STAGES := [
 	{"from": 350.0, "name": "Rhythm", "rest_s": [0.6, 1.4], "air_margin": 0.8, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop": 1.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 2.0, "glass_run": 1.0,
 			"leap": 2.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "triple": 2.0, "slalom": 2.0,
-			"steps": 1.0, "bricks": 1.0, "stairs": 1.0, "brick_gap": 1.0, "step_hole": 1.0},
+			"steps": 1.0, "bricks": 1.0, "stairs": 1.0, "brick_gap": 1.0, "step_hole": 1.0, "wide": 2.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
 	{"from": 600.0, "name": "Air holes", "rest_s": [0.6, 1.4], "air_margin": 1.0, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap": 1.0, "leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 1.0, "air_hole": 4.0,
-			"stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0},
+			"stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
 	{"from": 900.0, "name": "Bridges", "rest_s": [0.6, 1.3], "air_margin": 0.8, "floor_snap": 0.8,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0,
-			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0},
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 2.0},
 		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "pit": [1.8, 2.8]},
 	{"from": 1300.0, "name": "Faster", "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0,
-			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0},
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
 	{"from": 2000.0, "name": "Expert", "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
-			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0},
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
 ]
 
 
 # ============================ HELPERS ============================
 static func speed_at(m: float) -> float:
-	return SPEED_START + SPEED_GAIN * (1.0 - exp(-maxf(m, 0.0) / SPEED_SCALE))
+	var k: Array = SPEED_KNOTS
+	if m <= k[0][0]:
+		return k[0][1]
+	for i in range(1, k.size()):
+		if m < k[i][0]:
+			var f: float = (m - k[i - 1][0]) / (k[i][0] - k[i - 1][0])
+			return lerpf(k[i - 1][1], k[i][1], f)
+	return k[-1][1]
+
+
+static func wide_open_m(base_open_m: float, w: float) -> float:
+	## D62: a wider wall's hole stays open for the extra run through it
+	if base_open_m < 0.0 or w <= WALLS["brick"]["thick"] + 0.01:
+		return base_open_m
+	return base_open_m + (w - WALLS["brick"]["thick"]) + WIDE_OPEN_EXTRA_M
 
 
 static func stage_index(m: float) -> int:

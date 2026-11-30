@@ -64,6 +64,10 @@ class Section:
                 self.add("coin", at(take, k) + HB_W / 2, p[k] + HB_H / 2)
         return p
 
+    def take(self, x, hold=True, y0=0.0, coins=0):
+        """a take-off that fit() moves to the best spot (then adds coins on its path)"""
+        self.items.append(dict(kind="takeoff", x=x, y=round(y0, 3), tap=not hold, fit=True, coins=coins))
+
     def coins_line(self, x0, n, y):
         for i in range(n):
             self.add("coin", x0 + i * C["COIN_LINE_GAP"], y + HB_H / 2)
@@ -97,7 +101,7 @@ class Section:
             f.write("\n".join(lines) + "\n")
 
 
-def check(sec, v):
+def check(sec, v, info=None):
     """MACHINE bot plays the section at speed v: jumps at each take-off marker (hold or tap),
     throws at each wall 0.21 s before contact. Same rules as the game (hole rule B, blocks one-way,
     steps solid, gaps, glass holes never close). Returns (passed, coins_taken, coins_total)."""
@@ -111,8 +115,9 @@ def check(sec, v):
         if k == "takeoff":
             takes.append((x, not it.get("tap", False)))
         elif k in ("wall", "glass"):
-            walls.append(dict(x=x, w=0.5 if k == "wall" else 0.3, hole=None, base=it["y"],
-                              open_m=(10.4 if k == "wall" else -1.0)))
+            ww = max(it.get("width_m", 0.0), 0.5 if k == "wall" else 0.3)
+            walls.append(dict(x=x, w=ww, hole=None, base=it["y"],
+                              open_m=(sim.wide_open_m(10.4, ww) if k == "wall" else -1.0)))
         elif k == "hurdle":
             hurdles.append(dict(x=x, w=C["HURDLE_W"], base=it["y"]))
         elif k == "gap":
@@ -126,6 +131,12 @@ def check(sec, v):
     end = x0 + max(i["x"] + i.get("width_m", 0.0) for i in sec.items) * sc + 6.0   # past gaps / bricks too
     px, ry, vy, on_ground, held, released, jbuf, coyote = 0.0, 0.0, 0.0, True, False, False, 0.0, 0.0
     ti = 0
+
+    def fail(why):
+        if info is not None:
+            info.update(why=why, x=round((px - x0) / sc, 2), y=round(ry, 2))
+        return False, sum(c[2] for c in coins), len(coins)
+
     while px < end:
         # inputs
         if ti < len(takes) and px >= takes[ti][0]:
@@ -158,7 +169,7 @@ def check(sec, v):
         if landed:
             held = False
         if dead:
-            return False, sum(c[2] for c in coins), len(coins)
+            return fail('fell / hit the edge')
         px += v * DT
         for w in walls:
             h = w["hole"]
@@ -171,25 +182,179 @@ def check(sec, v):
             if x1b > w["x"] and x0b < w["x"] + w["w"] and y1b > w["base"] and y0b < C["WALL_H"]:
                 h = w["hole"]
                 if h is None or h["ran"] < h["ready_m"]:
-                    return False, sum(c[2] for c in coins), len(coins)
+                    return fail('wall: no hole yet')
                 if h["open_m"] >= 0:
                     b = sim.hole_band(h)
                 else:   # glass: never closes
                     hh = dict(h, open_m=1e9, ran=0.0)
                     b = sim.hole_band(hh)
                 if not (y0b >= b[0] - 0.001 and y1b <= b[1] + 0.001):
-                    return False, sum(c[2] for c in coins), len(coins)
+                    return fail('wall: outside the hole %.2f-%.2f' % (b[0], b[1]))
         for hd in hurdles:
             if x1b > hd["x"] and x0b < hd["x"] + hd["w"] and y0b < hd["base"] + C["HURDLE_H"] and y1b > hd["base"]:
-                return False, sum(c[2] for c in coins), len(coins)
+                return fail('hurdle')
         for bk in blocks:
             if bk["solid"] and x1b > bk["x"] and x0b < bk["x"] + bk["w"] and y0b < bk["y1"] - 0.05 and y1b > bk["y0"]:
-                return False, sum(c[2] for c in coins), len(coins)
+                return fail('step side')
         r = C["COIN_R"]
         for cn in coins:
             if not cn[2] and x0b - r < cn[0] < x1b + r and y0b - r < cn[1] < y1b + r:
                 cn[2] = True
     return True, sum(c[2] for c in coins), len(coins)
+
+
+def fit(sec, speeds=(8.0, 10.0, 13.0)):
+    """Move every take-off added with fit=True (in order) to the middle of the range where the bot
+    gets furthest (passes at all speeds if it can). Then puts its coins on the real path."""
+    for it in [i for i in sec.items if i.get("fit")]:
+        x0 = it["x"]
+        scores = []
+        for k in range(-60, 61):
+            it["x"] = round(x0 + k * 0.04, 3)
+            worst = 1e9
+            for v in speeds:
+                inf = {}
+                ok, _, _ = check(sec, v, inf)
+                worst = min(worst, 1e9 if ok else inf["x"])
+            scores.append((worst, it["x"]))
+        best = max(sc for sc, _ in scores)
+        xs = [x for sc, x in scores if sc == best]
+        it["x"] = xs[len(xs) // 2]
+        it["fit"] = False
+        if len(xs) == len(scores):           # the bot passes wherever it is: not a real take-off spot
+            sec.items.remove(it)
+            continue
+        if it.get("coins"):
+            p = path(not it["tap"], it["y"])
+            k0 = peak(p)
+            step = max(int(round(C["COIN_SPACING"] / (V * DT))), 1)
+            n = it["coins"]
+            for i in range(n):
+                k = min(max(k0 + (i - n // 2) * step, 0), len(p) - 1)
+                sec.add("coin", at(it["x"], k) + HB_W / 2, p[k] + HB_H / 2)
+        it["window"] = (xs[0], xs[-1])
+    return sec
+
+
+# ---------- medium / hard sections in the owner's style (from their s12-s16) ----------
+# Take-offs are placed by fit(): the middle of the range where the bot passes at 8, 10 and 13 m/s.
+def s30():
+    s = Section("s30_leaps_and_stairs", 1, 1.0, "From your s13. Hop, hop, leap, leap under a brick, then stairs up over a long gap.")
+    s.take(1.6, hold=False, coins=3); s.add("hurdle", 3.3)
+    s.take(7.5, hold=False, coins=3); s.add("hurdle", 9.1)
+    s.take(13.3, coins=3); s.add("gap", 14.0, width_m=2.5)
+    s.take(19.2, coins=3); s.add("gap", 19.8, width_m=3.5); s.add("brick", 20.6, 1.5, width_m=2.0)
+    s.take(26.0); s.add("gap", 27.0, width_m=9.0); s.add("brick", 27.4, 1.25, width_m=2.6)
+    s.take(29.2, y0=1.25); s.add("brick", 30.2, 2.5, width_m=4.5)
+    s.coins_line(31.0, 5, 2.5)
+    s.take(34.0, y0=2.5)
+    return s
+
+def s31():
+    s = Section("s31_leaps_and_stairs_hard", 4, 1.0, "Hard s13: tighter hops, a wide wall between leaps, stairs to a brick with a wall on it.")
+    s.take(1.6, hold=False, coins=3); s.add("hurdle", 3.3)
+    s.take(5.6, hold=False, coins=3); s.add("hurdle", 7.2)
+    s.add("wall", 11.0, width_m=3.0); s.coins_line(11.6, 4, 0.0)
+    s.take(16.0, coins=3); s.add("gap", 16.7, width_m=2.8)
+    s.take(21.5); s.add("gap", 22.5, width_m=11.0); s.add("brick", 22.9, 1.25, width_m=2.4)
+    s.take(24.6, y0=1.25); s.add("brick", 25.6, 2.5, width_m=7.0)
+    s.add("wall", 29.0, 2.5); s.coins_line(29.8, 3, 2.5)
+    s.take(31.6, y0=2.5)
+    return s
+
+def s32():
+    s = Section("s32_wall_widths", 2, 1.0, "From your s14. Thin, wide, big walls: the wider the wall, the longer the hole stays open.")
+    s.take(1.6, hold=False, coins=3); s.add("hurdle", 3.3)
+    s.add("wall", 7.2); s.coins_line(8.4, 3, 0.0)
+    s.take(10.0, hold=False, coins=3); s.add("hurdle", 11.6)
+    s.add("wall", 15.2, width_m=3.0); s.coins_line(15.8, 4, 0.0)
+    s.add("wall", 22.0, width_m=4.0); s.coins_line(22.6, 5, 0.0)
+    s.take(28.5, coins=3); s.add("hurdle", 30.1)
+    s.add("glass", 34.0)
+    return s
+
+def s33():
+    s = Section("s33_wall_widths_hard", 5, 1.0, "Hard s14: big wall, hop straight out of it, wide wall, glass right after.")
+    s.add("wall", 3.0, width_m=4.5); s.coins_line(3.6, 6, 0.0)
+    s.take(8.6, hold=False, coins=3); s.add("hurdle", 10.2)
+    s.add("wall", 13.6, width_m=3.0); s.coins_line(14.2, 4, 0.0)
+    s.add("glass", 18.6)
+    s.take(21.0, coins=3); s.add("hurdle", 22.6)
+    s.add("wall", 26.2, width_m=4.0); s.coins_line(26.8, 5, 0.0)
+    return s
+
+def s34():
+    s = Section("s34_sky_bridge", 3, 1.0, "From your s15. Low bricks over a long gap, walls and hurdles on them, up and down.")
+    lo, mid, hi = 0.4, 1.25, 2.1
+    s.take(-0.6, hold=False)
+    s.add("gap", 0.0, width_m=36.0)
+    s.add("brick", 0.2, lo, width_m=10.0)
+    s.add("wall", 3.9, lo); s.coins_line(5.1, 3, lo)
+    s.take(7.4, y0=lo, coins=3); s.add("hurdle", 9.0, lo)
+    s.add("brick", 12.2, lo, width_m=6.0)
+    s.add("wall", 14.2, lo, width_m=3.0); s.coins_line(14.8, 4, lo)
+    s.take(17.6, y0=lo); s.add("brick", 19.6, hi, width_m=6.0)
+    s.take(21.0, y0=hi, hold=False, coins=3); s.add("hurdle", 22.6, hi)
+    s.take(25.0, y0=hi); s.add("brick", 27.0, mid, width_m=9.0)
+    s.add("wall", 30.0, mid); s.coins_line(31.2, 3, mid)
+    s.take(35.0, y0=mid, hold=False)
+    return s
+
+def s35():
+    s = Section("s35_sky_bridge_hard", 5, 0.8, "Hard s15: shorter bricks, a wall right after landing, an under-ground drop at the end.")
+    lo, hi = 0.4, 2.1
+    s.take(-0.6, hold=False)
+    s.add("gap", 0.0, width_m=30.0)
+    s.add("brick", 0.2, lo, width_m=7.0)
+    s.add("wall", 3.0, lo, width_m=3.0); s.coins_line(3.6, 3, lo)
+    s.take(6.4, y0=lo); s.add("brick", 8.6, hi, width_m=4.5)
+    s.add("wall", 10.6, hi); s.coins_line(11.4, 2, hi)
+    s.take(12.6, y0=hi, hold=False); s.add("brick", 14.8, sim.BRICK_UNDER[1], width_m=15.0)
+    s.take(17.0, y0=sim.BRICK_UNDER[1], hold=False, coins=3); s.add("hurdle", 18.6, sim.BRICK_UNDER[1])
+    s.take(26.5, y0=sim.BRICK_UNDER[1], coins=3)
+    s.add("wall", 34.0); s.coins_line(35.2, 3, 0.0)
+    return s
+
+def s36():
+    s = Section("s36_glass_tower", 3, 1.0, "From your s16. Bricks over a gap with glass on them, up for the power-up, down, hop, cut.")
+    s.take(-0.6)
+    s.add("gap", 0.0, width_m=22.0)
+    s.add("brick", 1.25, 1.25, width_m=8.0)
+    s.add("glass", 5.5, 1.25)
+    s.take(8.2, y0=1.25); s.add("brick", 10.4, 2.6, width_m=3.6)
+    s.add("power", 12.9, 2.6 + HB_H / 2)
+    s.add("brick", 14.6, 1.25, width_m=5.0)
+    s.take(18.6, y0=1.25)
+    s.take(26.0, coins=3); s.add("hurdle", 27.6)
+    s.add("glass", 31.0)
+    s.take(34.4, hold=False, coins=3); s.add("hurdle", 36.0)
+    return s
+
+def s37():
+    s = Section("s37_glass_tower_hard", 5, 0.8, "Hard s16: glass on a narrow brick, a high hop, an under-ground run with a hurdle.")
+    u = sim.BRICK_UNDER[1]
+    s.take(-0.6)
+    s.add("gap", 0.0, width_m=24.0)
+    s.add("brick", 1.25, 1.25, width_m=5.0)
+    s.add("glass", 3.5, 1.25)
+    s.take(5.2, y0=1.25); s.add("brick", 7.4, 2.6, width_m=2.6)
+    s.take(8.8, y0=2.6, hold=False); s.add("brick", 10.6, u, width_m=12.9)
+    s.take(13.8, y0=u, hold=False, coins=3); s.add("hurdle", 15.4, u)
+    s.take(20.4, y0=u, coins=3)
+    s.add("glass", 27.0)
+    s.add("wall", 30.0, width_m=3.0); s.coins_line(30.6, 4, 0.0)
+    return s
+
+def s38():
+    s = Section("s38_wide_leap_hard", 4, 1.0, "Hard version of your s12: big wall, triple hurdle, wide wall, air wall.")
+    s.add("wall", 3.0, width_m=4.5); s.coins_line(3.6, 6, 0.0)
+    s.take(10.4, coins=5); s.add("hurdle", 12.7); s.add("hurdle", 13.05); s.add("hurdle", 13.4)
+    s.add("wall", 17.6, width_m=3.0); s.coins_line(18.2, 4, 0.0)
+    s.add("wall", 24.4); s.coins_line(25.6, 3, 0.0)
+    return s
+
+
+OWNER_STYLE = (s30, s31, s32, s33, s34, s35, s36, s37, s38)
 
 
 def main():
@@ -340,6 +505,9 @@ def main():
     s.jump(16.8, y0=u, coins=3)                     # bot window 15.8-18.0 m
     s.add("wall", ge + 5.0); s.coins_line(ge + 6.3, 3, 0.0)
     S.append(s)
+
+    for f in OWNER_STYLE:
+        S.append(fit(f()))
 
     for sec in S:
         sec.write()

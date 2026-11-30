@@ -10,8 +10,10 @@ const JUMP_PIECES := ["hurdle", "pit", "hurdle_wall", "bridge", "brick_row", "br
 
 
 # ---------------- objects ----------------
-static func make_wall(x: float, mat: String, open_m: float, tut := false) -> Dictionary:
-	return {"t": "wall", "mat": mat, "x": x, "w": Tuning.WALLS[mat]["thick"], "open_m": open_m,
+static func make_wall(x: float, mat: String, open_m: float, tut := false, w := -1.0) -> Dictionary:
+	## w > thickness = a wide wall (D62): its hole stays open for the extra run through it
+	var ww: float = Tuning.WALLS[mat]["thick"] if w <= 0.0 else maxf(w, Tuning.WALLS[mat]["thick"])
+	return {"t": "wall", "mat": mat, "x": x, "w": ww, "open_m": Tuning.wide_open_m(open_m, ww),
 		"hole": null, "broken": false, "inside": false, "passed": false, "tut": tut}
 
 
@@ -88,6 +90,11 @@ static func place(out: Array, kind: String, x: float, st: Dictionary, v: float,
 			var e: float = x + Tuning.WALLS["brick"]["thick"]
 			coin_line(out, e + Tuning.COIN_SPACING, Tuning.COINS_AFTER_WALL, Tuning.HITBOX_H * 0.5)
 			res["end"] = e
+		"wide_wall", "big_wall":
+			var ww: float = Tuning.WIDE_WALL_W if kind == "wide_wall" else Tuning.BIG_WALL_W
+			out.append(make_wall(x, "brick", st["brick_open_m"], false, ww))
+			coin_line(out, x + 0.6, int(ww / Tuning.COIN_LINE_GAP), Tuning.HITBOX_H * 0.5)   # coins inside the tunnel
+			res["end"] = x + ww
 		"glass":
 			out.append(make_wall(x, "glass", -1.0))     # needs a hole; the hole never closes
 			res["end"] = x + Tuning.WALLS["glass"]["thick"]
