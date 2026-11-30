@@ -1,0 +1,74 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/glass.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/spring.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wood.tscn" id="8"]
+
+[node name="s58_wood_glass_leap" type="Node2D"]
+script = ExtResource("1")
+stage_from = 4
+difficulty = "hard"
+weight = 1.0
+design_speed = 8.0
+notes = "Combo (hard): wood, glass, leap, spring, wall."
+
+[node name="wood1" parent="." instance=ExtResource("8")]
+position = Vector2(128.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(147.2, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(192.0, -27.5)
+
+[node name="glass1" parent="." instance=ExtResource("4")]
+position = Vector2(460.8, -0.0)
+
+[node name="takeoff1" parent="." instance=ExtResource("6")]
+position = Vector2(657.9, -0.0)
+
+[node name="gap1" parent="." instance=ExtResource("3")]
+position = Vector2(742.4, -0.0)
+width_m = 2.0
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(800.0, -119.2)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(851.2, -127.6)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(902.4, -114.0)
+
+[node name="spring1" parent="." instance=ExtResource("5")]
+position = Vector2(1100.8, -0.0)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1221.1, -159.2)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1272.3, -183.6)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1323.5, -191.7)
+
+[node name="wall1" parent="." instance=ExtResource("7")]
+position = Vector2(1363.2, -0.0)
+air = true
+
+[node name="wall2" parent="." instance=ExtResource("7")]
+position = Vector2(1706.7, -0.0)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1783.5, -27.5)
+
+[node name="coin10" parent="." instance=ExtResource("2")]
+position = Vector2(1828.3, -27.5)
+
+[node name="coin11" parent="." instance=ExtResource("2")]
+position = Vector2(1873.1, -27.5)

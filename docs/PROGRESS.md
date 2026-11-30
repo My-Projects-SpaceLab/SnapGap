@@ -16,6 +16,7 @@ Update at the end of every work session. Newest session on top.
 - Owner: too many combos had the under-ground move, they looked alike. Now every move is picked less the more it was used, a long move at most once per combo, three under-ground variants (hurdle, crumbling floor, spring out), two new moves (hurdle + air wall, double glass). Under-ground now in 3 of 23 land combos.
 - All 69 sections pass the bot at 8 / 10 / 13 m/s with every coin. Full build: about 20 minutes.
 - What looked like "under-ground in every chunk" in the editor was one chunk (s22) showing over another (s60): the files are clean.
+- Owner: keep everything ("we can use all"). The first combo build is back exactly as it was (s50–s78 land, s80–s91 sea, s95–s96 exits, kept as files, not rebuilt), and the balanced build is renumbered: s100–s122 land, s130–s141 sea, s145–s146 exits. 112 sections in total.
 
 **Not tested in Godot yet.**
 

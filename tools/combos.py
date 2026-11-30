@@ -340,7 +340,7 @@ PLAN = {2: (2, 0), 3: (2, 1), 4: (2, 2), 5: (2, 2), 6: (2, 2), 7: (3, 3), 8: (2,
 
 def build_all(seed=2026):
     r = random.Random(seed)
-    out, i = [], 50
+    out, i = [], 100          # s50-s96 are an earlier build kept as files (owner): never overwrite them
     for stage, (nm, nh) in PLAN.items():
         for tier, n in (("medium", nm), ("hard", nh)):
             for _ in range(n):
@@ -348,7 +348,7 @@ def build_all(seed=2026):
                 if s is not None:
                     out.append(s)
                     i += 1
-    i = 80
+    i = 130
     for tier, n in (("medium", 6), ("hard", 6)):
         for _ in range(n):
             s = water_combo(f"s{i}_sea", tier, r)
@@ -356,7 +356,7 @@ def build_all(seed=2026):
                 out.append(s)
                 i += 1
     for j in range(2):
-        s = water_combo(f"s{95 + j}_sea_exit", "medium", r, exit_=True)
+        s = water_combo(f"s{145 + j}_sea_exit", "medium", r, exit_=True)
         if s is not None:
             out.append(s)
     return out
