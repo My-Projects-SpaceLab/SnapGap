@@ -109,10 +109,10 @@ def check(sec, v):
         if k == "takeoff":
             takes.append((x, not it.get("tap", False)))
         elif k in ("wall", "glass"):
-            walls.append(dict(x=x, w=0.5 if k == "wall" else 0.3, hole=None,
+            walls.append(dict(x=x, w=0.5 if k == "wall" else 0.3, hole=None, base=it["y"],
                               open_m=(10.4 if k == "wall" else -1.0)))
         elif k == "hurdle":
-            hurdles.append(dict(x=x, w=C["HURDLE_W"]))
+            hurdles.append(dict(x=x, w=C["HURDLE_W"], base=it["y"]))
         elif k == "gap":
             pits.append(dict(x=x, w=it["width_m"] * sc))
         elif k == "brick":
@@ -131,11 +131,11 @@ def check(sec, v):
             ti += 1
         front = px + HB_W
         for w in walls:
-            if w["hole"] is None and w["x"] + w["w"] > px:
+            if w["hole"] is None and w["x"] + w["w"] > px and w["base"] <= ry + HB_H:
                 if (w["x"] - front) / v <= 0.21:
                     w["hole"] = dict(ran=0.0, ready_m=C["HOLE_OPEN_S"] * v, shrink_m=C["SNAP_SHRINK_S"] * v,
                                      open_m=w["open_m"], locked=False, margin=0.8, floor_snap=1.0,
-                                     air=False, floor=True, core_b=0.0, core_t=C["HOLE_H"])
+                                     air=False, floor=True, core_b=0.0, core_t=C["HOLE_H"], base=w["base"])
                 break
         # physics
         jbuf -= DT
@@ -173,15 +173,19 @@ def check(sec, v):
                     sim.lock_hole(h, ry, on_ground)
         x0b, x1b, y0b, y1b = px, px + HB_W, ry, ry + HB_H
         for w in walls:
-            if x1b > w["x"] and x0b < w["x"] + w["w"]:
+            if x1b > w["x"] and x0b < w["x"] + w["w"] and y1b > w["base"] and y0b < C["WALL_H"]:
                 h = w["hole"]
                 if h is None or h["ran"] < h["ready_m"]:
                     return False, sum(c[2] for c in coins), len(coins)
-                b = sim.hole_band(h) if h["open_m"] >= 0 else ((0.0, h["core_t"] + (h["margin"] if h["air"] else 0)) if not h["air"] or h.get("floor") else (h["core_b"] - h["margin"], h["core_t"] + h["margin"]))
+                if h["open_m"] >= 0:
+                    b = sim.hole_band(h)
+                else:   # glass: never closes
+                    hh = dict(h, open_m=1e9, ran=0.0)
+                    b = sim.hole_band(hh)
                 if not (y0b >= b[0] - 0.001 and y1b <= b[1] + 0.001):
                     return False, sum(c[2] for c in coins), len(coins)
         for hd in hurdles:
-            if x1b > hd["x"] and x0b < hd["x"] + hd["w"] and y0b < C["HURDLE_H"]:
+            if x1b > hd["x"] and x0b < hd["x"] + hd["w"] and y0b < hd["base"] + C["HURDLE_H"] and y1b > hd["base"]:
                 return False, sum(c[2] for c in coins), len(coins)
         for bk in blocks:
             if bk["solid"] and x1b > bk["x"] and x0b < bk["x"] + bk["w"] and y0b < bk["y1"] - 0.05 and y1b > bk["y0"]:
@@ -300,6 +304,18 @@ def main():
     s.jump(lo_x + lo_w - HB_W - C["BRICK_TAKE_S"] * V, y0=top)
     s.add("brick", hx, hi_top, width_m=4.5)
     s.add("coin", hx + 0.8, hi_top + HB_H / 2); s.add("power", hx + 2.0, hi_top + HB_H / 2 + 0.25); s.add("coin", hx + 3.2, hi_top + HB_H / 2)
+    S.append(s)
+
+    # 20. High road: a long brick row with a wall standing on it. Stay low and hole the ground wall,
+    #     or go up, hole the wall on the bricks and take the coins behind it.
+    s = Section("s20_high_road", 2, 1.0, "Two roads: low (ground wall) or high (wall on the bricks, coins behind it).")
+    rx, rw = 4.5, 12.0
+    s.jump(rx - HB_W - C["BRICK_TAKE_S"] * V)
+    s.add("brick", rx, top, width_m=rw)
+    s.add("wall", rx + 7.0, top)                    # stands on the brick
+    s.coins_line(rx + 8.3, 3, top)
+    s.add("wall", rx + rw + 4.0)                    # the low road's wall, after the bricks
+    s.coins_line(rx + rw + 5.3, 3, 0.0)
     S.append(s)
 
     for sec in S:

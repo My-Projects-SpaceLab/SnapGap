@@ -241,3 +241,8 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **Jump spots:** the player always chooses when to jump. Take-off markers guide the autopilot and coins; in stages 0–2 (and the test bench) they also show a small glowing arrow on the ground. Later stages rely on coins and shapes.
 - **Editor:** take-off markers snap to the ground or the top of a brick / step; arcs start at the marker's real height; bricks show green (reachable) or red (nothing lands on it).
 - **Result:** step window 267 → 317 ms, brick gap 358 → 417 ms; all 11 sections still pass at 8 / 10 / 13 m/s.
+
+## D56 — Walls, glass and hurdles can stand on bricks and steps (2026-11-30, owner)
+- **Editor:** drag a wall / glass / hurdle onto a brick or step and it snaps to its top (like take-off markers). Gaps and steps stay on the ground.
+- **Game:** a raised piece only blocks where it stands; runners underneath pass. Holes are measured from the wall's foot (`base`): standing on the brick gives a normal hole from the brick's top. Throw aim and the autopilot skip walls entirely above the runner's head.
+- **New starter:** `s20_high_road` (stage 2): a long brick row with a wall on it (high road, coins) and a ground wall after it (low road). Bot passes at 8 / 10 / 13 m/s.

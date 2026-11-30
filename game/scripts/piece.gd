@@ -11,6 +11,7 @@ const PX := Tuning.SECTION_PX_PER_M
 	set(value):
 		kind = value
 		queue_redraw()
+## Walls, glass and hurdles can stand on a brick or step: drag them onto it and they snap to its top.
 ## gap / brick / step: length along the track (m)
 @export var width_m := 2.0:
 	set(value):
@@ -32,9 +33,15 @@ const PX := Tuning.SECTION_PX_PER_M
 
 func _process(_delta: float) -> void:
 	if Engine.is_editor_hint():
-		# ground pieces always stand on the ground (use Godot's grid snap in the toolbar if you like)
-		if kind in ["wall", "glass", "hurdle", "gap", "step"] and position.y != 0.0:
+		# gaps and steps stand on the ground; walls, glass and hurdles stand on the ground OR on
+		# the top of a brick / step under them (drag them up onto a brick and they snap to its top)
+		if kind in ["gap", "step"] and position.y != 0.0:
 			position.y = 0.0
+		if kind in ["wall", "glass", "hurdle"]:
+			var w_m: float = Tuning.HURDLE_W if kind == "hurdle" else Tuning.WALLS["brick" if kind == "wall" else "glass"]["thick"]
+			var gy := surface_y(position.x + w_m * 0.5 * PX, position.y)
+			if gy != position.y:
+				position.y = gy
 		# a take-off marker sits on a surface: the ground, or the top of a brick / step under it
 		if kind == "takeoff":
 			var sy := surface_y(position.x + Tuning.HITBOX_W * 0.5 * PX, position.y)
@@ -119,11 +126,13 @@ static func jump_points(v: float, hold: bool, y_start: float) -> PackedVector2Ar
 func _draw() -> void:
 	match kind:
 		"wall":
-			draw_rect(Rect2(0, -Tuning.WALL_H * PX, Tuning.WALLS["brick"]["thick"] * PX, Tuning.WALL_H * PX), Color(0.62, 0.3, 0.22))
+			var wh := (Tuning.WALL_H + position.y / PX) * PX       # walls reach the same top; on a brick they are shorter
+			draw_rect(Rect2(0, -wh, Tuning.WALLS["brick"]["thick"] * PX, wh), Color(0.62, 0.3, 0.22))
 			if air:
 				draw_rect(Rect2(-4, -2.6 * PX, Tuning.WALLS["brick"]["thick"] * PX + 8, 1.6 * PX), Color(0.75, 0.4, 1.0, 0.35))
 		"glass":
-			draw_rect(Rect2(0, -Tuning.WALL_H * PX, Tuning.WALLS["glass"]["thick"] * PX, Tuning.WALL_H * PX), Color(0.6, 0.85, 1.0, 0.5))
+			var gh := (Tuning.WALL_H + position.y / PX) * PX
+			draw_rect(Rect2(0, -gh, Tuning.WALLS["glass"]["thick"] * PX, gh), Color(0.6, 0.85, 1.0, 0.5))
 		"hurdle":
 			draw_rect(Rect2(0, -Tuning.HURDLE_H * PX, Tuning.HURDLE_W * PX, Tuning.HURDLE_H * PX), Color(0.95, 0.75, 0.2))
 		"gap":

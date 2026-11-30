@@ -215,11 +215,12 @@ def hole_band(h):
     if left <= 0:
         return (0.0, 0.0)
     k = min(max(left / h["shrink_m"], 0.0), 1.0)
+    b0 = h.get("base", 0.0)
     if not h["air"]:
-        return (0.0, h["core_t"] * k)
+        return (b0, b0 + (h["core_t"] - b0) * k)
     if h.get("floor"):
-        return (0.0, (h["core_t"] + h["margin"]) * k)
-    b = max(h["core_b"] - h["margin"], 0.0)
+        return (b0, b0 + (h["core_t"] + h["margin"] - b0) * k)
+    b = max(h["core_b"] - h["margin"], b0)
     t = h["core_t"] + h["margin"]
     c, half = (b + t) / 2, (t - b) / 2 * k
     return (c - half, c + half)
@@ -251,13 +252,15 @@ def grade_of(ttc, perfect, good):
 
 
 def lock_hole(h, ry, on_ground):
-    """main.gd lock_hole (D44 rule B)"""
+    """main.gd lock_hole (rule B), relative to the wall's base (0 = ground or a brick top)"""
     h["locked"] = True
-    if ry <= C["AIR_HOLE_MIN_Y"]:
-        h.update(air=False, floor=True,
-                 core_t=C["HOLE_H"] if on_ground else max(C["HOLE_H"], ry + HB_H + h["margin"]))
+    base = h.get("base", 0.0)
+    rel = ry - base
+    if rel <= C["AIR_HOLE_MIN_Y"]:
+        h.update(air=False, floor=True, core_b=base,
+                 core_t=base + (C["HOLE_H"] if on_ground else max(C["HOLE_H"], rel + HB_H + h["margin"])))
         return
-    h.update(air=True, core_b=ry, core_t=ry + HB_H, floor=(not on_ground) and ry <= h["floor_snap"])
+    h.update(air=True, core_b=ry, core_t=ry + HB_H, floor=(not on_ground) and rel <= h["floor_snap"])
 
 
 def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m=9.6,

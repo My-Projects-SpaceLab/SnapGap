@@ -403,15 +403,20 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 				objs.append({"t": "mark", "x": x, "y": y, "w": 0.0, "take": x, "tap": it["tap"]})
 			"wall":
 				var w := Placement.make_wall(x, "brick", st["brick_open_m"])
+				w["base"] = y
 				if it["air"]:
 					w["air"] = true
 					if last_take >= 0.0:
 						w["take"] = last_take
 				objs.append(w)
 			"glass":
-				objs.append(Placement.make_wall(x, "glass", -1.0))
+				var gl := Placement.make_wall(x, "glass", -1.0)
+				gl["base"] = y
+				objs.append(gl)
 			"hurdle":
-				objs.append(Placement.make_hurdle(x))
+				var hd := Placement.make_hurdle(x)
+				hd["base"] = y
+				objs.append(hd)
 			"gap":
 				objs.append({"t": "pit", "x": x, "w": float(it["w"]) * sc})
 			"brick":
@@ -889,7 +894,7 @@ func bot_think() -> void:
 				bot_hold = not o.get("tap", false)
 		break
 	for o in objs:
-		if o["t"] != "wall" or o["broken"] or o["hole"] != null or o["passed"]:
+		if o["t"] != "wall" or o["broken"] or o["hole"] != null or o["passed"] or wall_above_me(o):
 			continue
 		if not o.has("bot_dt"):
 			o["bot_dt"] = sk["aim"] - sk["late"] - randfn(0.0, sk["sigma"])
@@ -1069,13 +1074,18 @@ func activate_power(k: String) -> void:
 
 
 # ---------------- the magic hole ----------------
+func wall_above_me(o: Dictionary) -> bool:
+	## a wall standing on a brick, entirely above the runner's head: not my wall to hole
+	return float(o.get("base", 0.0)) > ry + Tuning.HITBOX_H
+
+
 func find_target() -> Dictionary:
 	## Next wall ahead within throw range, or {} if none.
 	var front := px + Tuning.HITBOX_W
 	for o: Dictionary in objs:
 		if o["t"] != "wall" or o["broken"] or o["hole"] != null or o["passed"]:
 			continue
-		if o["x"] + o["w"] <= px:
+		if o["x"] + o["w"] <= px or wall_above_me(o):
 			continue
 		if o["x"] - front <= Tuning.THROW_RANGE:
 			return o
@@ -1107,7 +1117,8 @@ func do_throw() -> void:
 		"shrink_m": Tuning.SNAP_SHRINK_S * sp, "ready_m": Tuning.HOLE_OPEN_S * sp,
 		"locked": false, "air": false, "floor": true, "core_b": 0.0, "core_t": Tuning.HOLE_H,
 		"margin": st["air_margin"] * Tuning.AIR_GRADE_ROOM[grade],   # D39: better timing = bigger hole
-		"floor_snap": st["floor_snap"], "margin_shrink_s": 0.0, "grade": grade}
+		"floor_snap": st["floor_snap"], "margin_shrink_s": 0.0, "grade": grade,
+		"base": float(o.get("base", 0.0))}
 	o["hole"] = hole
 	if o["mat"] != "glass" and hole["ready_m"] <= 0.0:
 		lock_hole(hole)
@@ -1170,15 +1181,19 @@ func lock_hole(h: Dictionary) -> void:
 	##   feet <= stage floor_snap  -> floor-anchored: from the floor up to head + room (protection)
 	##   higher                    -> air hole: body +- room
 	h["locked"] = true
-	if ry <= Tuning.AIR_HOLE_MIN_Y:
+	var base: float = h.get("base", 0.0)          # the wall's foot (0 = ground, or a brick top)
+	var rel := ry - base
+	if rel <= Tuning.AIR_HOLE_MIN_Y:
+		# a normal hole from the wall's foot
 		h["air"] = false
 		h["floor"] = true
-		h["core_t"] = Tuning.HOLE_H if on_ground else maxf(Tuning.HOLE_H, ry + Tuning.HITBOX_H + h["margin"])
+		h["core_b"] = base
+		h["core_t"] = base + (Tuning.HOLE_H if on_ground else maxf(Tuning.HOLE_H, rel + Tuning.HITBOX_H + h["margin"]))
 		return
 	h["air"] = true
 	h["core_b"] = ry
 	h["core_t"] = ry + Tuning.HITBOX_H
-	h["floor"] = (not on_ground) and ry <= h["floor_snap"]   # standing on a block: hole around you
+	h["floor"] = (not on_ground) and rel <= h["floor_snap"]   # low in the air: reaches the wall's foot
 
 
 func hole_band(h: Dictionary) -> Vector2:
@@ -1189,15 +1204,16 @@ func hole_band(h: Dictionary) -> Vector2:
 		if left <= 0.0:
 			return Vector2.ZERO
 		k = clampf(left / h["shrink_m"], 0.0, 1.0)
+	var b0: float = h.get("base", 0.0)
 	if not h["air"]:
-		# D09: bottom stays on the floor, top comes down
-		return Vector2(0.0, h["core_t"] * k)
+		# bottom stays on the wall's foot, top comes down
+		return Vector2(b0, b0 + (h["core_t"] - b0) * k)
 	if h.get("floor", false):
-		return Vector2(0.0, (h["core_t"] + h["margin"]) * k)   # D44 protection: reaches the floor
+		return Vector2(b0, b0 + (h["core_t"] + h["margin"] - b0) * k)   # protection: reaches the wall's foot
 	var m: float = h["margin"]
 	if h["margin_shrink_s"] > 0.0:
 		m *= clampf(1.0 - h["age"] / h["margin_shrink_s"], 0.0, 1.0)
-	var b := maxf(h["core_b"] - m, 0.0)
+	var b := maxf(h["core_b"] - m, b0)
 	var t: float = h["core_t"] + m
 	var c := (b + t) * 0.5
 	var half := (t - b) * 0.5 * k
@@ -1223,7 +1239,8 @@ func collide() -> void:
 		if t == "wall":
 			if o["broken"] or o["passed"]:
 				continue
-			if x1 > o["x"] and x0 < o["x"] + o["w"]:
+			var wb: float = o.get("base", 0.0)
+			if x1 > o["x"] and x0 < o["x"] + o["w"] and y1 > wb and y0 < Tuning.WALL_H:
 				var h = o["hole"]
 				if h == null:
 					die(Tuning.WALLS[o["mat"]]["death"] if o["mat"] == "glass" else "BONK - no hole", o)
@@ -1262,7 +1279,8 @@ func collide() -> void:
 		elif t == "hurdle":
 			if o["passed"]:
 				continue
-			if x1 > o["x"] and x0 < o["x"] + o["w"] and y0 < Tuning.HURDLE_H:
+			var hb: float = o.get("base", 0.0)
+			if x1 > o["x"] and x0 < o["x"] + o["w"] and y0 < hb + Tuning.HURDLE_H and y1 > hb:
 				die("TRIPPED!", o)
 				return
 			if x0 >= o["x"] + o["w"]:
@@ -1537,8 +1555,9 @@ func _draw() -> void:
 			draw_wall(v, o, is_same(o, target))
 		elif o["t"] == "hurdle":
 			var c := Color(0.95, 0.75, 0.2)
-			draw_rect(wrect(v, o["x"], 0.0, o["w"], Tuning.HURDLE_H), c)
-			draw_rect(wrect(v, o["x"], 0.28, o["w"], 0.08), Color(0.15, 0.12, 0.1))
+			var hb2: float = o.get("base", 0.0)
+			draw_rect(wrect(v, o["x"], hb2, o["w"], Tuning.HURDLE_H), c)
+			draw_rect(wrect(v, o["x"], hb2 + 0.28, o["w"], 0.08), Color(0.15, 0.12, 0.1))
 		elif o["t"] == "block":
 			var br := wrect(v, o["x"], o["y0"], o["w"], o["y1"] - o["y0"])
 			if o["solid"]:
@@ -1621,7 +1640,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var col := Color(0.62, 0.3, 0.22)
 	if o["mat"] == "glass":
 		col = Color(0.6, 0.85, 1.0, 0.45)
-	var base := -3.0 if o.get("deep", false) else 0.0      # bridge walls go down into the gap
+	var base: float = -3.0 if o.get("deep", false) else float(o.get("base", 0.0))   # bridge walls go down into the gap; brick walls start on the brick
 	draw_rect(wrect(v, o["x"], base, o["w"], Tuning.WALL_H - base), col)
 	if o["mat"] == "brick":
 		var y := 0.25
@@ -1654,7 +1673,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		# timer ring
 		if h["open_m"] > 0.0:
 			var left := clampf((h["open_m"] - h["ran"]) / h["open_m"], 0.0, 1.0)
-			var c := w2s(v, o["x"] + o["w"] * 0.5, Tuning.WALL_H * 0.5 + 0.9)
+			var c := w2s(v, o["x"] + o["w"] * 0.5, (Tuning.WALL_H + maxf(base, 0.0)) * 0.5 + 0.9)
 			draw_arc(c, 0.3 * ppm, -PI / 2, -PI / 2 + TAU * left, 32, Color.WHITE if left > 0.2 else Color(1, 0.3, 0.3), 4)
 	if is_target:
 		var tp := w2s(v, o["x"] + o["w"] * 0.5, Tuning.HOLE_H + 0.3)
