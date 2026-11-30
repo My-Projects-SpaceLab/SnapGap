@@ -2,9 +2,9 @@
 """Jump chain table: time AND distance for every phase, tap vs hold, at every speed,
 for two jump models, and the air-hole pass map by TAKE-OFF DISTANCE.
 
-  TIME model     (current game, like Subway Surfers): the jump always lasts the same time,
+  TIME model     (current game): the jump always lasts the same time,
                  so it covers more metres the faster you run.
-  DISTANCE model (like Cat Runner "height / length"): the jump always has the same shape in
+  DISTANCE model ("height / length"): the jump always has the same shape in
                  metres; gravity and jump speed scale with running speed (g ~ v^2, jump v ~ v).
                  At 7.5 m/s both models are identical.
 

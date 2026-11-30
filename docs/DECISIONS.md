@@ -136,7 +136,6 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **Decision:** 15 short patterns (wall, double, triple, glass run, hop, double hop, hop→hole, hole→hop, leap, leap→hole, hole→leap, slalom, air hole, bridge, air double). Each stage has pattern weights.
 - **Variety rules:** never the same pattern twice in a row; never 3 wall-only patterns in a row; rest between patterns alternates short / long (tension → release).
 - **Spacing inside a pattern:** physics minimum (D28) + a small authored extra, so doubles and triples feel like rhythm, not random gaps.
-- **Inspired by:** Subway Surfers' sections + no-repeat picking, Temple Run's max back-to-back rule (`docs/research/ALL_FINDINGS.md`).
 
 ## D33 — New piece: the bridge (2026-11-29)
 - **Decision:** a brick wall standing in the middle of a gap. You must jump the gap and hole the wall mid-air. From 900 m.
@@ -181,8 +180,8 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **Death screen:** "% of your best distance", "SO CLOSE!" from 85%, and why you died (hole band vs your body, throw grade).
 - Not added: ghost runner (GDD "never" list).
 
-## D43 — Jump designed by result, Mario-style (2026-11-30, owner: tap and hold, no double jump)
-- **Decision:** take-off 9.0 m/s; light gravity (25.3) while held and rising; letting go switches to heavier gravity (45) for the rest of the rise (rounded, like Mario's VerticalForceDown); fall gravity 45; no float at the top.
+## D43 — Jump designed by result (2026-11-30, owner: tap and hold, no double jump)
+- **Decision:** take-off 9.0 m/s; light gravity (25.3) while held and rising; letting go switches to heavier gravity (45) for the rest of the rise (rounded, not a dead stop); fall gravity 45; no float at the top.
 - **Result:** tap 0.86 m / 400 ms, quick tap (0.08 s) 1.13 m, half hold (0.2 s) 1.43 m, full hold 1.56 m / 617 ms. Length at 7.5 m/s: 3.0 m (tap) to 4.6 m (hold).
 - **Replaces:** D27 / D30 (apex float, hard cut to 2 m/s). **Double jump dropped** (owner: tap + hold is enough).
 
@@ -193,7 +192,37 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - **Tuned with the bot:** at introduction BEGINNER passes 45%, AVERAGE 81%, GOOD 95% of air holes. Typical run: BEGINNER 651 m, AVERAGE 914 m, GOOD 1,287 m, PRO 1,644 m.
 
 ## D45 — Placement rules C6–C8 built (2026-11-30)
-- C6: between patterns, space = physics need × (1 + random 0–0.5) + the stage's alternating rest (Chrome Dino maxGap 1.5×).
-- C7: never 3 of the same piece in a row across patterns (Dino `maxObstacleDuplication: 2`).
+- C6: between patterns, space = physics need × (1 + random 0–0.5) + the stage's alternating rest.
+- C7: never 3 of the same piece in a row across patterns.
 - C8: groups unlock with speed: double / double hop from 8.0 m/s, slalom 8.5, triple / air double 9.0.
 - Not built yet: C4 floating brick layers, C9 power-ups (no power-ups in the game yet).
+
+## D46 — Speed 8.0 → 13 m/s, smoother climb (2026-11-30, owner)
+- **Decision:** start 8.0 m/s, `speed = 8 + 5 × (1 − e^(−m / 2200))`: 300 m 8.6, 600 m 9.2, 1,000 m 9.8, 2,000 m 11.0, cap 13.
+- **View:** runner at 22% of the screen (was 28%), so 17 m ahead = 1.3 s at the cap.
+
+## D47 — All constants in tuning.gd; placement in placement.gd (2026-11-30, owner)
+- Every gameplay number lives in `game/scripts/tuning.gd` (speed, view, jump, hole, pieces, coins, power-ups, feel, tutorial, test tools). Piece / coin placement is `game/scripts/placement.gd`, shared by the game and the coin lab.
+
+## D48 — No reference names anywhere in the project (2026-11-30, owner)
+- **Decision:** never name other games or where a number came from, in code, tools or docs. Research files that named them were removed from the repo and given to the owner as a zip. Owner's design doc (`docs/design/v1.0_Base.md`) left as written until the owner decides.
+- **Note:** older commits in git history still contain those files.
+
+## D49 — Late-jump grace 0.10 → 0.085 s (2026-11-30, owner: 10–20% less)
+
+## D50 — Glass needs a hole; the hole never closes (2026-11-30, owner)
+- **Decision:** glass works like a wall: running into it without a hole = crash. A thrown hole cuts it cleanly (no blast) and never snaps shut, so glass is a breather.
+
+## D51 — Normal mode vs dev mode (2026-11-30, owner)
+- **Normal (default):** score, best, coins, PERFECT, NEW BEST, teaching cues, "SO CLOSE!", power-up icons.
+- **Dev (F3):** stage names, death reasons and hole-vs-body numbers, EARLY / GOOD / TOO LATE, bullseye, streak bonus label, autopilot, debug line, test-key hints.
+
+## D52 — Power-ups (2026-11-30, owner)
+- Magnet 8 s (pulls coins within 4 m), shield (one crash; you pass through), auto-hole 6 s (holes open at the Perfect moment; jumping is still yours), double coins 10 s.
+- One every 140–220 m (first after 250 m), always on the harder path: top of a held hurdle jump, on a brick row, on the high row.
+
+## D53 — Build 2 pieces: bricks and steps (2026-11-30)
+- Floating bricks are one-way (jump up through, land on top). Low row: bottom 0.95 m (you run under), top 1.25 m (a hold reaches it). High row top 2.5 m (from the low row).
+- Steps are solid (side trips you), tap pieces: 0.5 m and 1.0 m; length grows with speed so there is room to land and tap again. Planned take-off 0.20 s before a step = centre of its timing window.
+- Pieces: brick row, brick stairs, step, step up, brick gap (gap too wide to jump, bricks over it), step → hole, bricks → hole.
+- **Bot:** all pass at 8–13 m/s. Windows: step / step up 267 ms, brick gap 300–358 ms. Typical run: BEGINNER 556 m, AVERAGE 911 m, GOOD 1,403 m, PRO 2,122 m.

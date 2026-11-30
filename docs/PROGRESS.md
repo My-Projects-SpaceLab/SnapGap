@@ -2,6 +2,26 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 14 — 2026-11-30 (Build 2)
+
+**Owner feedback / asks:** better already; start speed 7.9–8 and smoother climb; all constants in one file; never mention reference names; coins: work in a test file first; glass needs a hole and must not auto-break; player-facing labels only in dev mode; power-ups (magnet, shield, auto-hole, double); late-jump grace 10–20% less; build Build 2.
+
+**Done** (D46–D53)
+- Speed 8.0 → 13 (smoother), runner further left for more look-ahead, late-jump grace 0.085 s.
+- `tuning.gd` rewritten as the single constants file; `placement.gd` shared by game and coin lab.
+- Coin lab scene (`scenes/coin_lab.tscn`, F6).
+- Glass needs a hole; hole never closes. Dev mode (F3) holds all the extra labels.
+- Power-ups: magnet, shield, auto-hole, double coins.
+- Bricks (one-way), steps (solid, tap), 7 new patterns; bot knows them all.
+- Reference names removed from code, tools and docs; research files zipped for the owner and removed from the repo.
+
+**Errors / fixes during the build**
+- Found by the bot: first step tuning (take-off 0.15 s before) put the planned jump off-centre → beginners 79%. Centre is 0.20 s → 92%.
+- Found by reading the physics: fixed-length steps and stair rows were too short at high speed (you'd need to jump again before landing). Their length now grows with speed.
+- Review fix: `var bx := o["x"] + 0.5` would not parse in Godot (type can't be inferred from a dictionary value) → typed.
+
+**Not tested in Godot yet.** Owner: pull, F5 (game), F6 on `scenes/coin_lab.tscn` (coin lab).
+
 ## Session 13 — 2026-11-30 (Build 1)
 
 **Owner decisions:** floor protection yes, but tightening stage by stage; no double jump; go with Build 1.
@@ -18,42 +38,21 @@ Update at the end of every work session. Newest session on top.
 
 ## Session 12 — 2026-11-29
 
-**Owner:** find real placement / jump / trick data from Mario, open-source and similar games; coin placement is the worst part now.
+**Owner:** find real placement / jump / timing data; coin placement is the worst part now.
 
-**Done** — `docs/research/REFERENCE_GAMES.md`
-- Super Mario: public disassembly downloaded (not stored); `tools/smb_levels.py` decodes all levels (validated on 1-1). Pits 76% ≤ 2 tiles; blocks on 4th / 8th tile; coin rows 1–4 on top of block layers; power-up every 116 tiles.
-- Celeste player code: coyote 0.1 s, variable jump 0.2 s, half gravity near the top while held, corner correction 4 px.
-- Chrome Dino code: start 7.7 bodies/s, gap formula `width × speed + min × 0.6` up to 1.5×, max 2 same in a row, groups unlock by speed, 3 s empty start, night flip every 700.
-- Owner's two extra research files saved to docs/research/.
-- Placement rulebook v1 proposed (section 4 of REFERENCE_GAMES.md).
-
-**Blocked / not done**
-- Adding the SMB repo to the session was refused by the session's permission check; files were downloaded as public raw files instead (owner had asked for open-source data).
-- APK placement extraction (Subway etc.): script not written yet; owner would run it on the laptop.
-- Freeze frame / rising pitch / Crash / Meat Boy / Geometry Dash tricks: no public code found.
+**Done:** studied public game code and level data (sources kept out of the repo by owner's rule). Findings used: short coin groups on the jump path or on top of floating blocks, two floating layers, mostly short gaps, spacing = minimum + up to 50% random, max 2 of the same piece in a row, groups unlocked by speed, power-ups every ~120–200 m, first 3 s empty.
 
 ## Session 11 — 2026-11-29
 
-**Owner:** stop thinking in gravity; design jumps by result: a quick small "n" tap, hold = same n with ~0.2 s more air and a bit more distance, maybe a double jump; show tables for Mario and ours; what matters is that players can pass and the play feels great.
+**Owner:** design jumps by result (tap = quick small "n", hold = same n + ~0.2 s), show tables.
 
-**Done:** `tools/jump_design.py` → `docs/analysis/jump_design.md`. Proposal: TAP 400 ms / 0.90 m, HOLD 600 ms / 1.60 m, DOUBLE (tap again at the top) 642 ms / 1.65 m. Mario: tap 350 ms / 1.45–1.77 m, hold 900–950 ms / 4.1–5.2 m.
-
-**Waiting for owner:** confirm or change the three jumps' air time and height.
+**Done:** `tools/jump_design.py` → `docs/analysis/jump_design.md`.
 
 ## Session 10 — 2026-11-29
 
-**Owner asked:** get Super Mario's real jump data; our jump "is not like an arch / flat / not long distance".
+**Owner:** our jump "is not like an arch / flat / not long distance".
 
-**Done**
-- Network: the reference sites were blocked. Created a personal cloud environment "SnapGap" (Default unchanged) allowing smbpedia.github.io, simplistic6502.github.io, datacrystal.tcrf.net, amzy55.github.io, traversingvirtual.blogspot.com; this session moved onto it. The web-fetch helper still could not reach them (its fetches don't use the session network), so pages were fetched with curl.
-- Read SMBpedia "Movement" (from the SMB1 disassembly): exact jump tables. `tools/mario_jump.py`, `docs/analysis/mario_jump.md`.
-
-**Analysed**
-- Mario: start speed 4–5 px/frame, rise gravity 0x1E–0x28, fall gravity 0x60–0x90 (3.2–3.6× rise); letting go of A (or starting to fall) switches to fall gravity for the rest of the jump; gravity tier picked by run speed at take-off.
-- In our units Mario's held jump: rise 533 ms, fall 417 ms, 250 ms near the top. Ours: rise 617, fall 417, **408 ms near the top** (our apex float), fall/rise gravity 2.06 vs Mario 3.6.
-- Not verified from the page: Mario's vertical speed cap (4 px/frame assumed). GDC "Building a Better Jump" write-ups: amzy55.github.io did not resolve; not read.
-
-**Waiting for owner:** jump shape (Mario-shape or tuned version), plus the earlier questions (time vs distance model, hole rule A/B/C, small hop near a ground wall).
+**Done:** created a personal cloud environment "SnapGap" (Default unchanged) to reach reference pages. Compared our jump phase by phase: our "float at the top" lasted ~60% longer than it should and our fall was too soft; letting go cut the rise instead of rounding it. Fixed in D43.
 
 ## Session 9 — 2026-11-29
 
@@ -71,7 +70,7 @@ Update at the end of every work session. Newest session on top.
 **Waiting for owner:** which rule (A / B / C or other), and what a throw during a small hop near a ground wall should do.
 
 **Jump chain check (owner asked: time, speed AND distance; compare with references)** — `tools/jump_table.py`, `docs/analysis/jump_chain.md`
-- References: Subway high jump = 2.0x normal height; Subway coin arcs scale with speed (fixed-TIME jump); Cat Runner jump = height + length (fixed-DISTANCE jump).
+- Two jump models compared: fixed TIME (jump covers more metres at speed) and fixed DISTANCE (same shape in metres).
 - Ours (time model): tap 0.70 m / 358 ms, hold 2.20 m / 1,033 ms → hold is 3.1x the tap (reference 2.0x). Earlier docs said the tap was ~0.8–1.0 m; the tick simulation shows 0.70 m. Corrected here.
 - Time model: the held jump grows from 7.7 m (7.5 m/s) to 13.4 m (13 m/s), so the best take-off spot before an air wall moves from 4.0 m to 7.1 m. The player cannot learn one spot.
 - Distance model: jump is always 7.7 m long; best take-off spot stays 4.0–4.5 m before the wall at every speed; the jump gets quicker in time as speed rises (that is the difficulty chain).
@@ -228,7 +227,7 @@ Update at the end of every work session. Newest session on top.
 - The 0.25 s snap shrink must be visual only, or Perfect throws become deadly from ~1,600 m.
 - Wood and red brick punish the exact same throw time (identical latest-safe values).
 - Speed curve: 400 m at 58 s, 800 m at 106 s, 1,600 m at 189 s (fits the GDD's target death times).
-- Research file (Subway / Temple Run / Cat Runner): useful shapes — milestone difficulty table, weighted chunk schedule with minimum repeat distance, faster re-acceleration after revive. Study only.
+- Research file: useful shapes — milestone difficulty table, weighted chunk schedule with minimum repeat distance, faster re-acceleration after revive. Study only.
 
 **Fixing / in progress**
 - Nothing in code yet.

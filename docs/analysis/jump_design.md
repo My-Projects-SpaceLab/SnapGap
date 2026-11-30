@@ -8,15 +8,6 @@
 | HOLD (same n, +0.2 s) | 600 ms | 1.60 m | 333 / 267 ms | 4.5 m / 5.4 m / 6.6 m / 7.8 m |
 | DOUBLE (tap again at the top) | 642 ms | 1.65 m | 400 / 242 ms | 4.8 m / 5.8 m / 7.1 m / 8.3 m |
 
-## 2. Mario for comparison (NES data, 16 px = 1 m)
-
-| Jump | Air time | Height | Up | Distance at 7.5 / 9 / 11 / 13 m/s |
-|---|---|---|---|---|
-| Mario tap (walk) | 350 ms | 1.45 m | 167 ms | 2.6 m / 3.1 m / 3.8 m / 4.5 m |
-| Mario hold (walk) | 900 ms | 4.12 m | 533 ms | 6.8 m / 8.1 m / 9.9 m / 11.7 m |
-| Mario tap (run) | 350 ms | 1.77 m | 167 ms | 2.6 m / 3.1 m / 3.8 m / 4.5 m |
-| Mario hold (run) | 950 ms | 5.16 m | 533 ms | 7.1 m / 8.5 m / 10.4 m / 12.3 m |
-
 ## 3. Pieces 20 / 22 / 25 m apart: time between pieces, and time left after landing
 
 | Speed | Spacing | Time between pieces | Left after a TAP | Left after a HOLD |

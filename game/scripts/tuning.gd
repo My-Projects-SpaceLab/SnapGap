@@ -1,86 +1,168 @@
 extends RefCounted
-## Every number the game plays by. Mirrors tools/chain_check.py.
-## Units: metres and seconds. Runner is 1.0 m tall.
-## Change numbers here, then run `python3 tools/chain_check.py` to check the chain.
+## SnapGap: every number the game plays by, in one file. Edit here, nowhere else.
+## Units: metres and seconds. The runner is 1.0 m tall. Physics runs at 120 ticks per second.
+## After changing gameplay numbers, run:  python3 tools/sim.py  and  python3 tools/sim.py --skills
 
-# ---- speed (smooth curve, never steps) ----
-const SPEED_START := 7.5          # = owner's 2D sample start (7.5 runner-heights per second)
-const SPEED_GAIN := 5.5           # cap 13 m/s (keeps every danger visible >= 1.2 s, see VIEW_* in main.gd)
-const SPEED_SCALE := 2500.0
-const TUTORIAL_SPEED := 1.0       # tutorial runs at start speed (0.7 felt like slow motion)
-# D26: speed NEVER jumps. It moves toward its target by at most these rates.
-const ACCEL := 3.0                # m/s per second (standstill -> 7.5 in 2.5 s)
-const DECEL := 2.0                # m/s per second
+# ============================ SPEED ============================
+# Smooth curve: speed = START + GAIN * (1 - e^(-metres / SCALE)). Never steps.
+#   0 m: 8.0  |  300 m: 8.6  |  600 m: 9.2  |  1,000 m: 9.8  |  2,000 m: 11.0  |  cap 13.0 m/s
+const SPEED_START := 8.0
+const SPEED_GAIN := 5.0
+const SPEED_SCALE := 2200.0
+const TUTORIAL_SPEED := 1.0           # tutorial runs at start speed
+const ACCEL := 3.0                    # speed moves toward its target by at most this (m/s per s)
+const DECEL := 2.0
 
-# ---- runner ----
+# ============================ VIEW ============================
+const VIEW_H_M := 12.5                # metres visible vertically (16:9 -> 22 m wide)
+const GROUND_FRAC := 0.75             # ground line at 75% of screen height
+const RUNNER_FRAC := 0.22             # runner at 22% of the width: 17 m ahead = 1.3 s at the cap
+
+# ============================ RUNNER ============================
 const HITBOX_W := 0.44
 const HITBOX_H := 0.86
 const DRAW_W := 0.6
 const DRAW_H := 1.0
+const DT := 1.0 / 120.0               # physics tick (project setting physics_ticks_per_second)
 
-# ---- jump (D07: hold = rise, release = start falling) ----
-# D43 jump designed by result (Mario-style, no apex float):
+# ============================ JUMP ============================
+# Designed by result:
 #   tap  (release at once) = 0.86 m high, 400 ms in the air
-#   hold (full)            = 1.56 m high, 617 ms in the air  ("same n, +0.2 s")
-#   holding longer in between = smoothly higher (0.08 s -> 1.13 m, 0.2 s -> 1.43 m)
+#   hold (full)            = 1.56 m high, 617 ms in the air
+#   in between             = smoothly higher the longer you hold (0.08 s -> 1.13 m, 0.2 s -> 1.43 m)
 # Letting go switches to the heavier gravity for the rest of the rise (rounded, not a dead stop).
 const JUMP_V := 9.0
-const G_HOLD := 25.3              # rising while held
-const G_RELEASE := 45.0           # rising after release (stays until the top, like Mario)
-const G_FALL := 45.0              # falling
+const G_HOLD := 25.3                  # rising while held
+const G_RELEASE := 45.0               # rising after letting go
+const G_FALL := 45.0                  # falling
 const MAX_FALL := 18.0
-# D30 apex hang: near the top of a HELD jump gravity drops, so you float almost flat for ~0.25 s.
-# That flat moment is the window for an air hole.
-const APEX_VY := 1.0              # |vertical speed| below this = "at the top" (coach cue only)
-const DT := 1.0 / 120.0           # physics tick (project setting physics_ticks_per_second = 120)
-# D35: air walls are placed from the real jump path: you touch the wall this long after the top
-# of a held jump, and the hurdle in front is reached this long after take-off.
-const AIR_CONTACT_AFTER_PEAK := 0.05     # tuned with tools/sim.py: beginner 44% / average 82% / good 98% at introduction (D43)
-const AIR_HURDLE_AT_S := 0.15
-const COYOTE := 0.10
-const JUMP_BUFFER := 0.12
+const COYOTE := 0.085                 # late-jump grace after running off an edge (s)
+const JUMP_BUFFER := 0.12             # a tap this long before landing still jumps (s)
+const APEX_VY := 1.0                  # |vertical speed| below this = "at the top" (coach cue)
 
-# ---- magic hole ----
+# ============================ MAGIC HOLE ============================
 const THROW_RANGE := 8.0
-const RECHARGE_M := 2.1
-const RECHARGE_MIN := 0.12
-const RECHARGE_MAX_FRAC := 0.45
-const THROW_EARLY_FIRE := 0.10    # tap in last 0.10 s of recharge fires when ready
-const HOLE_H := 1.4
-const HOLE_OPEN_S := 0.12         # hole takes this long to open = the "too late" line
-const SNAP_SHRINK_S := 0.25       # real crush (D09): top comes down over this time
-const AIR_HOLE_MIN_Y := 0.30      # above this feet height a throw makes a jump hole
-# D31: air-hole extra room (above head AND below feet) comes from the stage: big when introduced,
-# smaller later. The room SHRINKING over time is a v2 feature.
+const RECHARGE_M := 2.1               # recharge = this many metres of running...
+const RECHARGE_MIN := 0.12            # ...but never less than this (s)
+const RECHARGE_MAX_FRAC := 0.45       # ...and never more than 45% of the time to the next wall
+const THROW_EARLY_FIRE := 0.10        # a tap in the last 0.10 s of recharge fires when ready
+const HOLE_H := 1.4                   # normal floor hole height
+const HOLE_OPEN_S := 0.12             # the ripple: contact before it finishes = too late
+const SNAP_SHRINK_S := 0.25           # the top comes down over this time and crushes
+const AIR_HOLE_MIN_Y := 0.30          # feet above this when the hole locks = air hole
+# The hole appears at the click; its height locks when the ripple finishes.
+# Extra room around the body = stage air_margin x grade factor:
+const AIR_GRADE_ROOM := {"perfect": 1.0, "good": 0.7, "early": 0.45, "late": 0.45}
+const BULLSEYE_M := 0.12              # pass within this of the air hole's centre = bonus
+const BULLSEYE_POINTS := 10
 
-# ---- pieces ----
+# ============================ PIECES ============================
 const WALL_H := 5.0
 const WALLS := {
-	"brick": {"thick": 0.5, "open_m": 9.6, "death": "CRUSHED!"},
-	"glass": {"thick": 0.3, "open_m": -1.0, "death": ""},
-	"wood": {"thick": 1.5, "open_m": 6.8, "death": "STUCK!"},
-	"red": {"thick": 0.5, "open_m": 5.8, "death": "CRUSHED!"},
+	"brick": {"thick": 0.5, "open_m": 9.6, "death": "CRUSHED"},
+	"glass": {"thick": 0.3, "open_m": -1.0, "death": "SMASHED INTO GLASS"},   # hole never closes
+	"wood": {"thick": 1.5, "open_m": 6.8, "death": "STUCK"},
+	"red": {"thick": 0.5, "open_m": 5.8, "death": "CRUSHED"},
 }
 const HURDLE_H := 0.5
 const HURDLE_W := 0.3
 const FALL_DEATH_Y := -1.5
-const COIN_R := 0.25
-const BULLSEYE_M := 0.12          # air hole: pass within 12 cm of its centre = BULLSEYE
-# D44 rule B: the hole appears at the click, and takes the runner's height when its
-# HOLE_OPEN_S ripple finishes. If the feet are at or below the stage's floor_snap then,
-# the hole reaches down to the floor (protection), shrinking stage by stage.
-# D39: the air hole's extra room depends on how well you timed the throw.
-# Perfection is the skill, not a big hole.
-const AIR_GRADE_ROOM := {"perfect": 1.0, "good": 0.7, "early": 0.45, "late": 0.45}
+# Air pieces are placed on the real held-jump path:
+const AIR_CONTACT_AFTER_PEAK := 0.05  # the wall is touched this long after the top of a held jump
+const AIR_HURDLE_AT_S := 0.15         # the hurdle in front is reached this long after take-off
+const BRIDGE_PIT_LEAD_S := 0.04       # bridge gap starts this long after take-off
+const BRIDGE_PIT_TAIL_S := 0.15       # ...and ends this long after the wall
+# Floating bricks (one-way: jump up through them, land on top) [bottom, top]
+const BRICK_LOW := [0.95, 1.25]       # run under it; a hold reaches the top
+const BRICK_HIGH := [2.2, 2.5]        # reachable from the low row
+const BRICK_ROW_LEN := [3.0, 4.5]
+const BRICK_ROW_LEN_S := 0.35         # a row is at least this many seconds of running long
+const BRICK_TAKE_S := 0.30            # take off this long before reaching a row
+const STAIRS_LOW_LEN_S := 0.8         # low row of the stairs: room to land and jump again
+const STAIRS_LOW_LEN_ADD := 1.0
+const STAIRS_OVERLAP := 1.0           # high row starts this far before the low row ends
+const BRICK_GAP_ROW_LEAD := 0.3       # brick row over a wide gap starts a bit before the jump's top
+const BRICK_GAP_RUN_S := 0.45         # time running on that row before jumping off
+const BRICK_GAP_RUN_MIN := 2.0
+const BRICK_GAP_JUMP_OFF_S := 0.05
+const BRICK_GAP_AFTER_FRAC := 0.45    # gap after the row = this x a full jump
+# Steps (solid blocks on the ground; their side trips you; tap pieces)
+const STEP_H := 0.5
+const STEP_H2 := 1.0
+const STEP_W := 2.5
+const STEP_W_S := 0.4                 # a step is at least this many seconds of running long
+const STEP_TAKE_S := 0.20            # centre of the step jump window (tools/sim.py)
 
-# ---- FEVER (D41): a streak of Perfects -> 6 s of double points and a small, eased speed boost ----
-const FEVER_STREAK := 5
+# ============================ COINS ============================
+const COIN_R := 0.25
+const COIN_SPACING := 0.8             # along a jump path
+const COIN_LINE_GAP := 0.7            # on the ground / on top of blocks
+const COINS_AFTER_WALL := 3
+const COINS_HURDLE := 3
+const COINS_PIT := 5
+const COINS_AIR := 5
+const COINS_ON_BLOCK := 3
+
+# ============================ POWER-UPS ============================
+# One every POWER_EVERY_M metres (random in range), first after POWER_FIRST_M,
+# always on the harder path (top of a jump, on bricks). Never two close together.
+const POWER_FIRST_M := 250.0
+const POWER_EVERY_M := [140.0, 220.0]
+const POWER_ABOVE_COINS := 0.25
+const POWER_R := 0.35
+const POWERS := {
+	"magnet": {"time": 8.0, "color": Color(1.0, 0.4, 0.8)},     # pulls coins in
+	"shield": {"time": -1.0, "color": Color(0.4, 1.0, 0.6)},    # survive one crash
+	"auto": {"time": 6.0, "color": Color(0.75, 0.5, 1.0)},      # holes open by themselves (you still jump)
+	"double": {"time": 10.0, "color": Color(1.0, 0.85, 0.2)},   # coins x2
+}
+const POWER_LABELS := {"magnet": "M", "shield": "S", "auto": "A", "double": "x2"}
+const MAGNET_R := 4.0
+const MAGNET_PULL := 14.0             # m/s
+const SHIELD_INVULN_S := 0.6
+
+# ============================ STREAK BONUS ============================
+const FEVER_STREAK := 5               # Perfects in a row
 const FEVER_TIME := 6.0
-const FEVER_SPEED := 1.06
+const FEVER_SPEED := 1.06             # small eased speed boost
 const FEVER_POINTS := 2
 
-# ---- autopilot skill tiers (D40): timing error (s, 1 sigma) and average lateness (s) ----
-# aim = how long before contact they TRY to throw (beginners play safe, pros go for Perfect)
+# ============================ FEEL ============================
+const FREEZE_THROW := 0.0
+const FREEZE_PERFECT := 0.0
+const NEAR_MISS_S := 0.12
+const NEAR_MISS_SCALE := 0.3
+const NEAR_MISS_TIME := 0.5
+const SLOWMO_IN_RATE := 8.0
+const SLOWMO_OUT_RATE := 3.0
+const DEATH_SHAKE := 0.35
+
+# ============================ PLACEMENT ============================
+const REACTION_S := 0.5               # time to see the next piece and act
+const LAND_FRAC := 0.6                # after a jump piece you may land up to 60% of a full jump later
+const GAP_RANDOM := 0.5               # between patterns: need x (1 + random 0..0.5)
+const MAX_SAME_IN_ROW := 2            # never 3 of the same piece in a row
+const SPAWN_AHEAD_M := 50.0
+const FIRST_PIECE_M := 25.0
+
+# ============================ TUTORIAL ============================
+const TUT_RUNUP_S := 3.0
+const TUT_WALL_OPEN_M := 12.0
+const REWIND_TIME := 0.5
+
+# ============================ BREATHERS (speed dip) ============================
+const BREATHER_FIRST_M := 450.0
+const BREATHER_EVERY_M := 450.0
+const BREATHER_DIP := 0.05
+const BREATHER_DOWN_S := 1.0
+const BREATHER_HOLD_S := 10.0
+const BREATHER_UP_S := 3.0
+
+# ============================ TEST TOOLS ============================
+const SAVE_PATH := "user://snapgap.cfg"
+const BATCH_RUNS := 8
+const BATCH_CAP_M := 3000.0
+# autopilot skill levels: timing error (s), average lateness (s), aim (s before contact)
 const SKILLS := [
 	{"name": "BEGINNER", "sigma": 0.070, "late": 0.040, "aim": 0.40},
 	{"name": "AVERAGE", "sigma": 0.050, "late": 0.025, "aim": 0.32},
@@ -90,37 +172,10 @@ const SKILLS := [
 	{"name": "MACHINE", "sigma": 0.0, "late": 0.0, "aim": 0.20},
 ]
 
-# ---- feel ----
-const FREEZE_THROW := 0.0         # D38: freeze frames removed (owner saw a hitch on glass)
-const FREEZE_PERFECT := 0.0
-const NEAR_MISS_S := 0.12
-const NEAR_MISS_SCALE := 0.3
-const NEAR_MISS_TIME := 0.5
-const SLOWMO_IN_RATE := 8.0       # time scale eases down (per second), never a hard cut
-const SLOWMO_OUT_RATE := 3.0
-
-# ---- placement (D28): space after each piece comes from physics, not guesses ----
-const REACTION_S := 0.5           # time to see the next piece and act
-const LAND_FRAC := 0.6            # after a jump piece you may land up to 60% of a full jump later
-const GAP_RANDOM := 0.5           # C6: between patterns, space = need x (1 + random 0..0.5) (Chrome Dino max 1.5x)
-const MAX_SAME_IN_ROW := 2        # C7: never 3 of the same piece in a row across patterns
-
-# ---- tutorial (D25) ----
-const TUT_RUNUP_S := 3.0          # each tutorial piece has its own 3 s run-up; rewind goes to its start
-
-# ---- breathers (D15): speed dip, content stays the same ----
-const BREATHER_FIRST_M := 450.0
-const BREATHER_EVERY_M := 450.0
-const BREATHER_DIP := 0.05
-const BREATHER_DOWN_S := 1.0
-const BREATHER_HOLD_S := 10.0
-const BREATHER_UP_S := 3.0
-
-# ---- patterns (D32): short authored phrases, like bars of music ----
-# pieces: [kind, extra seconds after it]. The space after each piece is ALWAYS at least what
-# physics needs (recharge + reaction after a wall, landing + reaction after a jump), plus the extra.
-# wall_only = patterns with no jumping, used to stop long wall-only streaks.
-# min_speed = groups unlock with speed (C8, like Chrome Dino's cactus groups).
+# ============================ PATTERNS ============================
+# Short authored phrases. pieces: [kind, extra seconds after it]. The space after each piece is
+# always at least what physics needs (placement.gd need_after), plus the extra.
+# wall_only = no jumping (stops long wall-only streaks). min_speed = unlocks at this speed.
 const PATTERNS := {
 	"wall": {"wall_only": true, "pieces": [["wall", 0.0]]},
 	"double": {"min_speed": 8.0, "wall_only": true, "pieces": [["wall", 0.1], ["wall", 0.0]]},
@@ -137,43 +192,57 @@ const PATTERNS := {
 	"air_hole": {"wall_only": false, "pieces": [["hurdle_wall", 0.0]]},
 	"bridge": {"wall_only": false, "pieces": [["bridge", 0.0]]},
 	"air_double": {"min_speed": 9.0, "wall_only": false, "pieces": [["hurdle_wall", 0.2], ["bridge", 0.0]]},
+	"step": {"wall_only": false, "pieces": [["step", 0.0]]},
+	"steps": {"wall_only": false, "pieces": [["step_up", 0.0]]},
+	"bricks": {"wall_only": false, "pieces": [["brick_row", 0.0]]},
+	"stairs": {"wall_only": false, "pieces": [["brick_stairs", 0.0]]},
+	"brick_gap": {"wall_only": false, "pieces": [["brick_gap", 0.0]]},
+	"step_hole": {"wall_only": false, "pieces": [["step", 0.1], ["wall", 0.0]]},
+	"bricks_hole": {"min_speed": 8.5, "wall_only": false, "pieces": [["brick_row", 0.1], ["wall", 0.0]]},
 }
 
-# ---- stages: introduce -> hold -> tighten -> next (docs/PACING.md) ----
-# p = pattern weights, rest_s = extra rest between patterns (alternates short / long),
-# perfect/good = upper edge of the window in seconds (lower edge is HOLE_OPEN_S),
-# air_margin = extra room above head and below feet for an air hole.
+# ============================ STAGES ============================
+# Introduce -> hold -> tighten -> next.
+# p = pattern weights; rest_s = extra rest between patterns (alternates short / long);
+# perfect / good = upper edge of the timing windows (s); air_margin = air-hole room (m);
+# floor_snap = feet at or below this when the hole locks -> the hole reaches the floor (m).
 const STAGES := [
 	{"from": 0.0, "name": "Warm-up", "rest_s": [0.9, 1.8], "air_margin": 0.8, "floor_snap": 1.2,
-		"p": {"wall": 3.0, "hop": 3.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0},
+		"p": {"wall": 3.0, "hop": 3.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0, "step": 1.0},
 		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.0]},
 	{"from": 150.0, "name": "Leaps", "rest_s": [0.8, 1.6], "air_margin": 0.8, "floor_snap": 1.2,
 		"p": {"wall": 2.0, "hop": 2.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0,
-			"leap": 3.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0},
+			"leap": 3.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "step": 1.0, "steps": 1.0, "bricks": 2.0},
 		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.2]},
 	{"from": 350.0, "name": "Rhythm", "rest_s": [0.6, 1.4], "air_margin": 0.8, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop": 1.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 2.0, "glass_run": 1.0,
-			"leap": 2.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "triple": 2.0, "slalom": 2.0},
+			"leap": 2.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "triple": 2.0, "slalom": 2.0,
+			"steps": 1.0, "bricks": 1.0, "stairs": 1.0, "brick_gap": 1.0, "step_hole": 1.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
-	{"from": 600.0, "name": "Air holes: hold jump, throw at the top", "rest_s": [0.6, 1.4], "air_margin": 1.0, "floor_snap": 1.0,
+	{"from": 600.0, "name": "Air holes", "rest_s": [0.6, 1.4], "air_margin": 1.0, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
-			"leap": 1.0, "leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 1.0, "air_hole": 4.0},
+			"leap": 1.0, "leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 1.0, "air_hole": 4.0,
+			"stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
-	{"from": 900.0, "name": "Bridges: hole in a wall over a gap", "rest_s": [0.6, 1.3], "air_margin": 0.8, "floor_snap": 0.8,
+	{"from": 900.0, "name": "Bridges", "rest_s": [0.6, 1.3], "air_margin": 0.8, "floor_snap": 0.8,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
-			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0},
+			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0,
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "pit": [1.8, 2.8]},
 	{"from": 1300.0, "name": "Faster", "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
-			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0},
+			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0,
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
 	{"from": 2000.0, "name": "Expert", "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
-			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0},
+			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
+			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0},
 		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
 ]
 
 
+# ============================ HELPERS ============================
 static func speed_at(m: float) -> float:
 	return SPEED_START + SPEED_GAIN * (1.0 - exp(-maxf(m, 0.0) / SPEED_SCALE))
 
@@ -190,11 +259,10 @@ static func stage_at(m: float) -> Dictionary:
 	return STAGES[stage_index(m)]
 
 
-# ---- the real jump path (D35) ----
-# Feet height for every physics tick of a fully HELD jump, integrated EXACTLY like
-# main.gd runner_physics(). Index k = k-th tick after take-off (k = 0 is the take-off tick).
-# During tick k the runner also moves forward, so its left edge is at take_x + v * DT * (k + 1).
-# Coins, air walls, bridges and jump lengths all come from this one array.
+# The real jump path: feet height for every tick of a fully HELD jump, integrated exactly like
+# main.gd runner_physics(). Index k = k-th tick after take-off. During tick k the runner also
+# moves forward, so its left edge is at take_x + v * DT * (k + 1).
+# Coins, air walls, bricks and jump lengths all come from this one array.
 static var _held: PackedFloat32Array = PackedFloat32Array()
 
 

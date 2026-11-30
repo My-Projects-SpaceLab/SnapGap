@@ -1,14 +1,11 @@
 extends Node2D
-## SnapGap prototype (week 1): runner, jump, magic hole (ground + jump holes),
-## brick / glass walls, hurdles, gaps, real shrink crush, stages, breathers,
-## first-run tutorial with rewind, two control modes. Grey boxes only.
-## All numbers live in tuning.gd. Everything is drawn in _draw (no Control nodes).
+## SnapGap prototype: runner, jump, magic hole, walls, glass, hurdles, gaps, bricks, steps,
+## power-ups, stages, breathers, first-run tutorial, two control modes. Grey boxes only.
+## Every number lives in tuning.gd. Piece and coin placement lives in placement.gd.
+## Everything is drawn in _draw (no Control nodes). F3 = dev mode (extra info on screen).
 
 const Tuning = preload("res://scripts/tuning.gd")
-const SAVE_PATH := "user://snapgap.cfg"
-const VIEW_H_M := 12.5           # metres visible vertically (16:9 -> 22 m wide)
-const GROUND_FRAC := 0.75        # ground line at 75% of screen height
-const RUNNER_FRAC := 0.28        # runner at 28%: 16 m ahead = 1.23 s at 13 m/s
+const Placement = preload("res://scripts/placement.gd")
 
 # ---------------- saved data ----------------
 var best := 0
@@ -17,7 +14,7 @@ var control_mode := "split"      # "split" (Mode A) or "buttons" (Mode B)
 var dead_zone := 0.12            # Mode A: middle part of the screen that ignores touches
 var btn_jump := Rect2(0.03, 0.60, 0.17, 0.32)   # Mode B, fractions of the screen
 var btn_throw := Rect2(0.80, 0.60, 0.17, 0.32)
-var show_debug := true
+var show_debug := false          # dev mode (F3): stage names, death reasons, numbers
 
 # ---------------- run state ----------------
 var state := "ready"             # ready, play, dead, pause, edit
@@ -83,14 +80,17 @@ var bot_hold := false
 var batch_on := false
 var batch_results := {}          # skill name -> Array of metres
 var batch_report: Array = []     # lines shown on the start screen after a batch
-const BATCH_RUNS := 8
-const BATCH_CAP_M := 3000.0
 # D41 fever + best flag
 var perfect_streak := 0
 var fever_t := 0.0
 var best_m := 0.0
 var passed_best := false
 var last_fail := ""
+# power-ups
+var next_power_m := Tuning.POWER_FIRST_M
+var power_t := {}                # kind -> seconds left (magnet / auto / double)
+var shield_on := false
+var invuln_t := 0.0
 var players: Array = []
 var next_player := 0
 
@@ -118,7 +118,7 @@ func _ready() -> void:
 # ================= save =================
 func load_save() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(SAVE_PATH) != OK:
+	if cf.load(Tuning.SAVE_PATH) != OK:
 		return
 	best = cf.get_value("p", "best", 0)
 	tutorial_done = cf.get_value("p", "tutorial_done", false)
@@ -126,7 +126,7 @@ func load_save() -> void:
 	dead_zone = cf.get_value("p", "dead_zone", 0.12)
 	btn_jump = cf.get_value("p", "btn_jump", btn_jump)
 	btn_throw = cf.get_value("p", "btn_throw", btn_throw)
-	show_debug = cf.get_value("p", "show_debug", true)
+	show_debug = cf.get_value("p", "show_debug", false)
 	coins_total = cf.get_value("p", "coins_total", 0)
 	air_learned = cf.get_value("p", "air_learned", 0)
 	best_m = cf.get_value("p", "best_m", 0.0)
@@ -144,7 +144,7 @@ func write_save() -> void:
 	cf.set_value("p", "coins_total", coins_total)
 	cf.set_value("p", "air_learned", air_learned)
 	cf.set_value("p", "best_m", best_m)
-	cf.save(SAVE_PATH)
+	cf.save(Tuning.SAVE_PATH)
 
 
 # ================= run setup =================
@@ -175,7 +175,7 @@ func reset_world() -> void:
 	run_time = 0.0
 	tut_done_t = -1.0
 	rewind_t = -1.0
-	next_spawn_x = 25.0
+	next_spawn_x = Tuning.FIRST_PIECE_M
 	speed = 0.0                    # D26: every run starts from standing and speeds up smoothly
 	origin = 0.0
 	tscale = 1.0
@@ -193,6 +193,10 @@ func reset_world() -> void:
 	passed_best = false
 	last_fail = ""
 	bot_hold = false
+	next_power_m = Tuning.POWER_FIRST_M
+	power_t = {}
+	shield_on = false
+	invuln_t = 0.0
 
 
 func run_m() -> float:
@@ -220,6 +224,7 @@ func continue_into_run() -> void:
 	wall_streak = 0
 	coins_run = 0
 	next_breather_m = Tuning.BREATHER_FIRST_M
+	next_power_m = Tuning.POWER_FIRST_M
 	next_spawn_x = px + 20.0
 	tut_done_t = -1.0
 
@@ -235,7 +240,7 @@ func start_tutorial() -> void:
 	var seg := 0.0
 	var x := runup + 9.0           # + ~9 m while speeding up from standing
 	for i in 3:
-		var w := make_wall(x, "brick", 12.0, true)
+		var w := Placement.make_wall(x, "brick", Tuning.TUT_WALL_OPEN_M, true)
 		w["seg"] = seg
 		objs.append(w)
 		seg = x + w["w"] + Tuning.RECHARGE_M
@@ -246,11 +251,6 @@ func start_tutorial() -> void:
 		x = seg + runup
 	tut_finish_x = seg + 2.0
 	show_banner("TAP RIGHT SIDE TO THROW A HOLE")
-
-
-func make_wall(x: float, mat: String, open_m: float, tut := false) -> Dictionary:
-	return {"t": "wall", "mat": mat, "x": x, "w": Tuning.WALLS[mat]["thick"], "open_m": open_m,
-		"hole": null, "broken": false, "inside": false, "passed": false, "tut": tut}
 
 
 # ================= world generation =================
@@ -268,7 +268,7 @@ func pick(weights: Dictionary) -> String:
 
 func spawn_ahead() -> void:
 	## D32: the track is built from authored patterns, not single random pieces.
-	while next_spawn_x < px + 50.0:
+	while next_spawn_x < px + Tuning.SPAWN_AHEAD_M:
 		var m := next_spawn_x - origin
 		var st: Dictionary = Tuning.stage_at(m)
 		var v := maxf(Tuning.speed_at(m), 1.0)
@@ -280,13 +280,21 @@ func spawn_ahead() -> void:
 		for piece in pieces:
 			var kind: String = piece[0]
 			var extra: float = piece[1]
-			var end_x := place_piece(kind, x, st, v)
-			last_need = need_after(kind, v)
+			var res: Dictionary = Placement.place(objs, kind, x, st, v, rng)
+			var end_x: float = res["end"]
+			last_need = Placement.need_after(kind, v)
+			# power-ups go on the harder path (top of a jump, on bricks), one every 140-220 m
+			if res["has_spot"] and x - origin >= next_power_m:
+				var keys: Array = Tuning.POWERS.keys()
+				var spot: Vector2 = res["spot"]
+				objs.append({"t": "power", "k": keys[rng.randi() % keys.size()], "x": spot.x, "y": spot.y,
+					"w": 0.0, "taken": false})
+				next_power_m = x - origin + rng.randf_range(Tuning.POWER_EVERY_M[0], Tuning.POWER_EVERY_M[1])
 			x = end_x + last_need + extra * v
 			last_kinds.append(kind)
 			if last_kinds.size() > 2:
 				last_kinds.pop_front()
-		# C6: never less than physics needs, plus up to 50% random extra (Chrome Dino 1.5x)
+		# never less than physics needs, plus up to 50% random extra
 		x += last_need * rng.randf_range(0.0, Tuning.GAP_RANDOM)
 		# rest between patterns alternates short / long: tension, release, tension...
 		var r0: float = st["rest_s"][0]
@@ -323,90 +331,6 @@ func pick_pattern(st: Dictionary, v: float) -> String:
 	if w.is_empty():
 		return "hop"
 	return pick(w)
-
-
-func need_after(kind: String, v: float) -> float:
-	## D28: free space physics needs after a piece (metres)
-	var react := Tuning.REACTION_S * v
-	if kind in ["hurdle", "pit", "hurdle_wall", "bridge"]:
-		return Tuning.LAND_FRAC * Tuning.jump_len(v) + react
-	return Tuning.RECHARGE_M + react
-
-
-func make_hurdle(x: float) -> Dictionary:
-	return {"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": false, "passed": false}
-
-
-func place_piece(kind: String, x: float, st: Dictionary, v: float) -> float:
-	## Places one piece (plus its coins) at x. Returns where the piece ends.
-	var jl := Tuning.jump_len(v)
-	match kind:
-		"wall":
-			objs.append(make_wall(x, "brick", st["brick_open_m"]))
-			var e: float = x + Tuning.WALLS["brick"]["thick"]
-			coin_line(e + 0.8, 3, 0.45)            # small reward right after the hole
-			return e
-		"glass":
-			objs.append(make_wall(x, "glass", -1.0))
-			return x + Tuning.WALLS["glass"]["thick"]
-		"hurdle":
-			# coins trace a HELD jump whose top is right over the hurdle (D35)
-			var hc := x + Tuning.HURDLE_W * 0.5 - Tuning.HITBOX_W * 0.5
-			var take := hc - v * Tuning.DT * (Tuning.peak_tick() + 1)
-			var hd := make_hurdle(x)
-			hd["take"] = take
-			objs.append(hd)
-			coin_group(take, v, Tuning.peak_tick(), 3)      # 3 coins at the top
-			return x + Tuning.HURDLE_W
-		"pit":
-			var pw := minf(rng.randf_range(st["pit"][0], st["pit"][1]), Tuning.LAND_FRAC * jl)
-			objs.append({"t": "pit", "x": x, "w": pw, "take": x - Tuning.HITBOX_W})
-			# 5 coins over the top of a held jump taken when your front reaches the edge
-			coin_group(x - Tuning.HITBOX_W, v, Tuning.peak_tick(), 5)
-			return x + pw
-		"hurdle_wall", "bridge":
-			# D35: x = the take-off spot. Everything is placed on the real held-jump path:
-			#   hurdle  -> reached AIR_HURDLE_AT_S after take-off (forces the jump, natural timing)
-			#   wall    -> touched AIR_CONTACT_AFTER_PEAK after the top (you are floating flat)
-			var take := x
-			var kc := Tuning.peak_tick() + int(round(Tuning.AIR_CONTACT_AFTER_PEAK / Tuning.DT))
-			var wx := take + Tuning.HITBOX_W + v * Tuning.DT * (kc + 1)
-			var thick: float = Tuning.WALLS["brick"]["thick"]
-			if kind == "hurdle_wall":
-				var hd2 := make_hurdle(take + Tuning.HITBOX_W + v * Tuning.AIR_HURDLE_AT_S)
-				hd2["take"] = take
-				objs.append(hd2)
-			else:
-				var p0 := take + Tuning.HITBOX_W + v * 0.04
-				var p1 := wx + thick + v * 0.15
-				objs.append({"t": "pit", "x": p0, "w": p1 - p0, "take": take})
-			var w := make_wall(wx, "brick", st["brick_open_m"])
-			w["air"] = true
-			w["take"] = take
-			w["deep"] = kind == "bridge"
-			objs.append(w)
-			coin_group(take, v, kc, 5)      # 5 coins through the hole: they show the height to be at
-			return wx + thick
-	return x
-
-
-func add_coin(x: float, y: float) -> void:
-	objs.append({"t": "coin", "x": x, "y": y, "w": 0.0, "taken": false})
-
-
-func coin_line(x: float, n: int, y: float) -> void:
-	for i in n:
-		add_coin(x + i * 0.7, y)
-
-
-func coin_group(take: float, v: float, k_center: int, n: int) -> void:
-	## D38: a SMALL group of n coins on the exact held-jump path (take-off at x = take),
-	## centred on tick k_center, 0.8 m apart. Following the jump collects them all.
-	var path := Tuning.held_path()
-	var step := maxi(int(round(0.8 / (v * Tuning.DT))), 1)
-	for i in n:
-		var k := clampi(k_center + (i - n / 2) * step, 0, path.size() - 1)
-		add_coin(take + v * Tuning.DT * (k + 1) + Tuning.HITBOX_W * 0.5, path[k] + Tuning.HITBOX_H * 0.5)
 
 
 # ================= input =================
@@ -669,7 +593,7 @@ func _physics_process(delta: float) -> void:
 	# tutorial rewind animation (sim paused)
 	if rewind_t >= 0.0:
 		rewind_t += real_dt
-		var k := clampf(rewind_t / 0.5, 0.0, 1.0)
+		var k := clampf(rewind_t / Tuning.REWIND_TIME, 0.0, 1.0)
 		px = lerpf(rewind_from, rewind_to, k * k * (3.0 - 2.0 * k))
 		if k >= 1.0:
 			rewind_t = -1.0
@@ -720,21 +644,44 @@ func step(dt: float) -> void:
 		spawn_ahead()
 		var si := Tuning.stage_index(run_m())
 		if si != last_stage:
-			if last_stage >= 0:
-				show_banner("NEW: " + Tuning.STAGES[si]["name"])
+			if last_stage >= 0 and show_debug:
+				show_banner("STAGE: " + Tuning.STAGES[si]["name"])
 			last_stage = si
 
 	if bot_on and not tutorial:
 		bot_think()
 	if fever_t > 0.0:
 		fever_t -= dt
-		if fever_t <= 0.0:
-			say("fever over", Color(1, 0.85, 0.4))
+	# power-up timers and effects
+	if invuln_t > 0.0:
+		invuln_t -= dt
+	for k in power_t.keys():
+		power_t[k] -= dt
+		if power_t[k] <= 0.0:
+			power_t.erase(k)
+	if power_t.has("magnet"):
+		var cx := px + Tuning.HITBOX_W * 0.5
+		var cy := ry + Tuning.HITBOX_H * 0.5
+		for o in objs:
+			if o["t"] == "coin" and not o["taken"]:
+				var d := Vector2(cx - o["x"], cy - o["y"])
+				if d.length() < Tuning.MAGNET_R and d.length() > 0.01:
+					var mv := d.normalized() * Tuning.MAGNET_PULL * dt
+					o["x"] += mv.x
+					o["y"] += mv.y
+	if power_t.has("auto") and recharge <= 0.0:
+		# holes open by themselves at the Perfect moment; jumping is still yours
+		var tg: Dictionary = find_target()
+		if not tg.is_empty():
+			var st_a: Dictionary = Tuning.stage_at(run_m())
+			var aim: float = (Tuning.HOLE_OPEN_S + st_a["perfect"]) * 0.5
+			if (tg["x"] - (px + Tuning.HITBOX_W)) / maxf(speed, 1.0) <= aim:
+				do_throw()
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
 		passed_best = true
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6))
 		play("bullseye", 1.2)
-	if batch_on and run_m() > BATCH_CAP_M:
+	if batch_on and run_m() > Tuning.BATCH_CAP_M:
 		batch_record()
 		return
 
@@ -804,7 +751,7 @@ func bot_think() -> void:
 	var front := px + Tuning.HITBOX_W
 	for o in objs:
 		var t: String = o["t"]
-		var jumpy: bool = t == "hurdle" or t == "pit" or (t == "wall" and o.get("air", false))
+		var jumpy: bool = o.has("take") or t == "hurdle" or t == "pit"
 		if not jumpy or o.get("bot_j", false):
 			continue
 		var take: float = o.get("take", o["x"] - Tuning.HITBOX_W - 0.25 * sp)
@@ -814,7 +761,7 @@ func bot_think() -> void:
 			o["bot_j"] = true
 			if on_ground and px < take + o["bot_dj"] + 2.0:
 				pending.append("jump")
-				bot_hold = true
+				bot_hold = not o.get("tap", false)
 		break
 	for o in objs:
 		if o["t"] != "wall" or o["broken"] or o["hole"] != null or o["passed"]:
@@ -828,7 +775,7 @@ func bot_think() -> void:
 
 
 func start_batch() -> void:
-	## D40 batch test: every skill tier plays BATCH_RUNS runs at 4x speed (capped at 3,000 m).
+	## D40 batch test: every skill tier plays Tuning.BATCH_RUNS runs at 4x speed (capped at 3,000 m).
 	batch_on = true
 	bot_on = true
 	bot_skill = 0
@@ -843,14 +790,14 @@ func batch_record() -> void:
 	if not batch_results.has(nm):
 		batch_results[nm] = []
 	batch_results[nm].append(int(run_m()))
-	if batch_results[nm].size() >= BATCH_RUNS:
+	if batch_results[nm].size() >= Tuning.BATCH_RUNS:
 		bot_skill += 1
 	if bot_skill >= Tuning.SKILLS.size():
 		batch_on = false
 		bot_on = false
 		bot_skill = 2
 		Engine.time_scale = 1.0
-		batch_report = ["BATCH TEST (%d runs each, cap %d m)" % [BATCH_RUNS, int(BATCH_CAP_M)]]
+		batch_report = ["BATCH TEST (%d runs each, cap %d m)" % [Tuning.BATCH_RUNS, int(Tuning.BATCH_CAP_M)]]
 		for sk in Tuning.SKILLS:
 			var arr: Array = batch_results.get(sk["name"], [])
 			arr.sort()
@@ -917,11 +864,12 @@ func runner_physics(dt: float) -> void:
 		jump_released = false
 		squash = -0.22
 		play("jump")
+	var prev_ry := ry
 	if not on_ground:
 		if vy > 0.0:
 			rise_t += dt
-			# D43: light gravity while held; letting go switches to the heavier one for the
-			# rest of the rise (rounded stop, like Mario). Tap = 0.86 m, full hold = 1.56 m.
+			# light gravity while held; letting go switches to the heavier one for the
+			# rest of the rise (rounded stop). Tap = 0.86 m, full hold = 1.56 m.
 			if not jump_held():
 				jump_released = true
 			vy -= (Tuning.G_RELEASE if jump_released else Tuning.G_HOLD) * dt
@@ -929,20 +877,62 @@ func runner_physics(dt: float) -> void:
 			vy -= Tuning.G_FALL * dt
 		vy = maxf(vy, -Tuning.MAX_FALL)
 		ry += vy * dt
+	# walked off the end of a block you were standing on
+	if on_ground and ry > 0.001 and not standing_on_block():
+		on_ground = false
+	# landing on top of a block (one-way: only when coming down onto its top)
+	if not on_ground and vy <= 0.0:
+		var top := block_landing(prev_ry)
+		if top >= 0.0:
+			land(top)
 	var supported := not over_pit()
-	if on_ground and not supported:
+	if on_ground and ry <= 0.001 and not supported:
 		on_ground = false
 	if not on_ground and vy <= 0.0 and ry <= 0.0 and ry > -0.3 and supported:
-		if vy < -4.0:
-			squash = clampf(-vy / 40.0, 0.1, 0.3)
-			burst(px + Tuning.HITBOX_W * 0.5, 0.05, Color(0.8, 0.7, 0.6, 0.8), 6, 2.0)
-			play("land")
-		ry = 0.0
-		vy = 0.0
-		on_ground = true
-		bot_hold = false
+		land(0.0)
 	if ry < Tuning.FALL_DEATH_Y:
 		die("FELL!", null)
+
+
+func land(top: float) -> void:
+	if vy < -4.0:
+		squash = clampf(-vy / 40.0, 0.1, 0.3)
+		burst(px + Tuning.HITBOX_W * 0.5, top + 0.05, Color(0.8, 0.7, 0.6, 0.8), 6, 2.0)
+		play("land")
+	ry = top
+	vy = 0.0
+	on_ground = true
+	bot_hold = false
+
+
+func standing_on_block() -> bool:
+	for o in objs:
+		if o["t"] == "block" and px + Tuning.HITBOX_W > o["x"] and px < o["x"] + o["w"] and absf(ry - o["y1"]) < 0.01:
+			return true
+	return false
+
+
+func block_landing(prev_y: float) -> float:
+	## top of the block the runner comes down onto this tick, or -1
+	var best := -1.0
+	for o in objs:
+		if o["t"] != "block":
+			continue
+		if px + Tuning.HITBOX_W > o["x"] and px < o["x"] + o["w"]:
+			var top: float = o["y1"]
+			if prev_y >= top - 0.02 and ry <= top and top > best:
+				best = top
+	return best
+
+
+func activate_power(k: String) -> void:
+	var col: Color = Tuning.POWERS[k]["color"]
+	if k == "shield":
+		shield_on = true
+	else:
+		power_t[k] = Tuning.POWERS[k]["time"]
+	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, col, 18, 4.0)
+	play("bullseye", 1.3)
 
 
 # ---------------- the magic hole ----------------
@@ -992,9 +982,8 @@ func do_throw() -> void:
 	var hy: float = ry + Tuning.HITBOX_H * 0.5
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
 	if o["mat"] == "glass":
-		o["broken"] = true
-		burst(o["x"], 1.2, Color(0.7, 0.9, 1.0), 16, 5.0)
-		play("shatter")
+		burst(o["x"], hy, Color(0.7, 0.9, 1.0), 6, 2.0)     # a clean cut, not a blast
+		play("fizz", 1.6)
 
 	var py: float = hy + 1.3
 	var mult := Tuning.FEVER_POINTS if fever_t > 0.0 else 1
@@ -1002,7 +991,8 @@ func do_throw() -> void:
 		perfect_streak += 1
 		if perfect_streak >= Tuning.FEVER_STREAK and fever_t <= 0.0:
 			fever_t = Tuning.FEVER_TIME
-			show_banner("FEVER!  x2 POINTS")
+			if show_debug:
+				show_banner("STREAK BONUS x2")
 			play("bullseye", 0.8)
 	elif grade != "good":
 		perfect_streak = 0
@@ -1010,11 +1000,13 @@ func do_throw() -> void:
 		"early":
 			points += 1 * mult
 			combo = 1
-			popup(o["x"], py, "EARLY", Color(0.75, 0.8, 0.9))
+			if show_debug:
+				popup(o["x"], py, "EARLY", Color(0.75, 0.8, 0.9))
 			play("throw")
 		"good":
 			points += 2 * mult
-			popup(o["x"], py, "GOOD", Color(0.5, 0.9, 1.0))
+			if show_debug:
+				popup(o["x"], py, "GOOD", Color(0.5, 0.9, 1.0))
 			play("good")
 		"perfect":
 			points += 5 * combo * mult
@@ -1023,7 +1015,8 @@ func do_throw() -> void:
 			combo = mini(combo + 1, st["max_combo"])
 			flash_t = 0.12
 		"late":
-			popup(o["x"], py, "TOO LATE", Color(1, 0.4, 0.4))
+			if show_debug:
+				popup(o["x"], py, "TOO LATE", Color(1, 0.4, 0.4))
 			play("throw")
 	freeze = Tuning.FREEZE_PERFECT if grade == "perfect" else Tuning.FREEZE_THROW
 
@@ -1044,7 +1037,7 @@ func lock_hole(h: Dictionary) -> void:
 	##   feet <= stage floor_snap  -> floor-anchored: from the floor up to head + room (protection)
 	##   higher                    -> air hole: body +- room
 	h["locked"] = true
-	if on_ground or ry <= Tuning.AIR_HOLE_MIN_Y:
+	if ry <= Tuning.AIR_HOLE_MIN_Y:
 		h["air"] = false
 		h["floor"] = true
 		h["core_t"] = Tuning.HOLE_H if on_ground else maxf(Tuning.HOLE_H, ry + Tuning.HITBOX_H + h["margin"])
@@ -1052,17 +1045,17 @@ func lock_hole(h: Dictionary) -> void:
 	h["air"] = true
 	h["core_b"] = ry
 	h["core_t"] = ry + Tuning.HITBOX_H
-	h["floor"] = ry <= h["floor_snap"]
+	h["floor"] = (not on_ground) and ry <= h["floor_snap"]   # standing on a block: hole around you
 
 
 func hole_band(h: Dictionary) -> Vector2:
 	## Current open band (bottom, top) in metres. (0,0) = closed.
-	if h["open_m"] < 0.0:
-		return Vector2(0.0, Tuning.HOLE_H)        # never snaps (glass)
-	var left: float = h["open_m"] - h["ran"]
-	if left <= 0.0:
-		return Vector2.ZERO
-	var k := clampf(left / h["shrink_m"], 0.0, 1.0)
+	var k := 1.0                                  # glass holes (open_m < 0) never close
+	if h["open_m"] >= 0.0:
+		var left: float = h["open_m"] - h["ran"]
+		if left <= 0.0:
+			return Vector2.ZERO
+		k = clampf(left / h["shrink_m"], 0.0, 1.0)
 	if not h["air"]:
 		# D09: bottom stays on the floor, top comes down
 		return Vector2(0.0, h["core_t"] * k)
@@ -1099,15 +1092,8 @@ func collide() -> void:
 				continue
 			if x1 > o["x"] and x0 < o["x"] + o["w"]:
 				var h = o["hole"]
-				if o["mat"] == "glass" and h == null:
-					o["broken"] = true
-					combo = 1
-					popup(o["x"], 2.4, "SMASH! combo lost", Color(0.6, 0.9, 1.0))
-					burst(o["x"], 1.0, Color(0.7, 0.9, 1.0), 16, 5.0)
-					play("shatter")
-					continue
 				if h == null:
-					die("BONK! No hole", o)
+					die(Tuning.WALLS[o["mat"]]["death"] if o["mat"] == "glass" else "BONK - no hole", o)
 					return
 				if h["ran"] < h["ready_m"]:
 					die("TOO LATE! BONK", o)
@@ -1136,11 +1122,10 @@ func collide() -> void:
 						if o.get("air", false):
 							air_learned += 1
 						if absf(ry - ph["core_b"]) < Tuning.BULLSEYE_M:
-							points += 10
-							popup(o["x"], ry + 2.0, "BULLSEYE +10", Color(1.0, 0.5, 0.9))
+							points += Tuning.BULLSEYE_POINTS
 							play("bullseye")
-						else:
-							popup(o["x"], ry + 2.0, "AIR HOLE!", Color(0.85, 0.6, 1.0))
+							if show_debug:
+								popup(o["x"], ry + 2.0, "BULLSEYE +%d" % Tuning.BULLSEYE_POINTS, Color(1.0, 0.5, 0.9))
 		elif t == "hurdle":
 			if o["passed"]:
 				continue
@@ -1151,13 +1136,25 @@ func collide() -> void:
 				o["passed"] = true
 				if tutorial:
 					say("NICE!", Color(0.5, 1.0, 0.6))
+		elif t == "block":
+			# a step's side trips you if your feet are below its top (floating bricks are one-way)
+			if o["solid"] and x1 > o["x"] and x0 < o["x"] + o["w"] and y0 < o["y1"] - 0.05 and y1 > o["y0"]:
+				die("TRIPPED ON A STEP", o)
+				return
+		elif t == "power":
+			if o["taken"]:
+				continue
+			var pr := Tuning.POWER_R
+			if o["x"] > x0 - pr and o["x"] < x1 + pr and o["y"] > y0 - pr and o["y"] < y1 + pr:
+				o["taken"] = true
+				activate_power(o["k"])
 		elif t == "coin":
 			if o["taken"]:
 				continue
 			var cr := Tuning.COIN_R
 			if o["x"] > x0 - cr and o["x"] < x1 + cr and o["y"] > y0 - cr and o["y"] < y1 + cr:
 				o["taken"] = true
-				coins_run += 2 if fever_t > 0.0 else 1
+				coins_run += 2 if (fever_t > 0.0 or power_t.get("double", 0.0) > 0.0) else 1
 				play("coin", 1.0 + randf() * 0.08)
 				burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5)
 
@@ -1171,20 +1168,34 @@ func near_miss_check(o: Dictionary) -> void:
 	var left_s: float = (crush_at_m - h["ran"]) / maxf(speed, 1.0)
 	if left_s < Tuning.NEAR_MISS_S:
 		slowmo_t = Tuning.NEAR_MISS_TIME
-		say("CLOSE CALL!", Color(1.0, 0.5, 1.0))
+		if show_debug:
+			say("CLOSE CALL", Color(1.0, 0.5, 1.0))
 		play("whoosh")
 	elif tutorial:
 		say("NICE!", Color(0.5, 1.0, 0.6))
 
 
 func die(cause: String, o) -> void:
+	if invuln_t > 0.0 and o != null:
+		return
+	if shield_on and not tutorial and o != null:
+		# the shield takes the hit: the piece is cleared and you run on
+		shield_on = false
+		invuln_t = Tuning.SHIELD_INVULN_S
+		o["passed"] = true
+		if o["t"] == "block":
+			o["solid"] = false
+		burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Tuning.POWERS["shield"]["color"], 24, 5.0)
+		play("shatter")
+		return
 	Input.vibrate_handheld(60)
-	shake = 0.35
+	shake = Tuning.DEATH_SHAKE
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, 0.4), 22, 6.0)
 	play("bonk")
 	if tutorial and o != null:
-		# D19/D25: rewind to the start of the failed piece's own segment
-		say(cause, Color(1, 0.4, 0.4))
+		# rewind to the start of the failed piece's own segment
+		if show_debug:
+			say(cause, Color(1, 0.4, 0.4))
 		if o["t"] == "wall":
 			o["hole"] = null
 			o["inside"] = false
@@ -1327,9 +1338,9 @@ func _process(delta: float) -> void:
 
 func view() -> Dictionary:
 	var size := get_viewport_rect().size
-	var ppm := size.y / VIEW_H_M
-	return {"size": size, "ppm": ppm, "gy": size.y * GROUND_FRAC,
-		"cam": px - RUNNER_FRAC * size.x / ppm}
+	var ppm := size.y / Tuning.VIEW_H_M
+	return {"size": size, "ppm": ppm, "gy": size.y * Tuning.GROUND_FRAC,
+		"cam": px - Tuning.RUNNER_FRAC * size.x / ppm}
 
 
 func w2s(v: Dictionary, x: float, y: float) -> Vector2:
@@ -1395,6 +1406,25 @@ func _draw() -> void:
 			var c := Color(0.95, 0.75, 0.2)
 			draw_rect(wrect(v, o["x"], 0.0, o["w"], Tuning.HURDLE_H), c)
 			draw_rect(wrect(v, o["x"], 0.28, o["w"], 0.08), Color(0.15, 0.12, 0.1))
+		elif o["t"] == "block":
+			var br := wrect(v, o["x"], o["y0"], o["w"], o["y1"] - o["y0"])
+			if o["solid"]:
+				draw_rect(br, Color(0.45, 0.4, 0.42))
+				draw_rect(Rect2(br.position, Vector2(br.size.x, 4)), Color(0.7, 0.65, 0.6))
+			else:
+				draw_rect(br, Color(0.78, 0.45, 0.25))
+				var bx: float = o["x"] + 0.5
+				while bx < o["x"] + o["w"]:
+					var a2 := w2s(v, bx, o["y0"])
+					draw_line(a2, a2 + Vector2(0, -(o["y1"] - o["y0"]) * ppm), Color(0.5, 0.25, 0.12), 2)
+					bx += 0.5
+				draw_rect(Rect2(br.position, Vector2(br.size.x, 3)), Color(0.95, 0.65, 0.4))
+		elif o["t"] == "power" and not o["taken"]:
+			var pcol: Color = Tuning.POWERS[o["k"]]["color"]
+			var pp := w2s(v, o["x"], o["y"] + sin(run_time * 4.0) * 0.08)
+			draw_circle(pp, Tuning.POWER_R * ppm * 1.25, Color(pcol.r, pcol.g, pcol.b, 0.25))
+			draw_circle(pp, Tuning.POWER_R * ppm, pcol)
+			text(Tuning.POWER_LABELS[o["k"]], pp, 18, Color(0.1, 0.05, 0.15))
 		elif o["t"] == "coin" and not o["taken"]:
 			var cp := w2s(v, o["x"], o["y"])
 			draw_circle(cp, Tuning.COIN_R * ppm, Color(1.0, 0.82, 0.2))
@@ -1521,10 +1551,27 @@ func draw_hud(v: Dictionary) -> void:
 	text_l("BEST %d" % best, Vector2(20, 28), 22, Color(0.8, 0.8, 0.9))
 	text_l("YOU %d" % score(), Vector2(20, 60), 30, white)
 	text_l("COINS %d" % coins_run, Vector2(20, 94), 20, Color(1, 0.82, 0.2))
-	if fever_t > 0.0:
-		text("FEVER x2  %.1f" % fever_t, Vector2(size.x * 0.5, 30), 26, Color(1.0, 0.8, 0.25))
-	elif perfect_streak > 0:
-		text("PERFECT STREAK %d/%d" % [perfect_streak, Tuning.FEVER_STREAK], Vector2(size.x * 0.5, 30), 18, Color(1, 0.85, 0.4, 0.8))
+	if show_debug:
+		if fever_t > 0.0:
+			text("STREAK BONUS x2  %.1f" % fever_t, Vector2(size.x * 0.5, 30), 22, Color(1.0, 0.8, 0.25))
+		elif perfect_streak > 0:
+			text("perfect streak %d/%d" % [perfect_streak, Tuning.FEVER_STREAK], Vector2(size.x * 0.5, 30), 16, Color(1, 0.85, 0.4, 0.8))
+	# active power-ups: an icon with a draining ring, top right under the pause button
+	var ix := size.x - 40.0
+	var iy := 100.0
+	var icons: Array = power_t.keys()
+	if shield_on:
+		icons.append("shield")
+	for k in icons:
+		var col: Color = Tuning.POWERS[k]["color"]
+		var c2 := Vector2(ix, iy)
+		draw_circle(c2, 18, Color(col.r, col.g, col.b, 0.35))
+		var frac := 1.0
+		if power_t.has(k):
+			frac = clampf(power_t[k] / Tuning.POWERS[k]["time"], 0.0, 1.0)
+		draw_arc(c2, 20, -PI / 2, -PI / 2 + TAU * frac, 32, col, 4)
+		text(Tuning.POWER_LABELS[k], c2, 16, Color.WHITE)
+		iy += 48.0
 	if bot_on:
 		text_l("AUTOPILOT: %s%s" % [Tuning.SKILLS[bot_skill]["name"], "  (batch)" if batch_on else ""], Vector2(20, size.y - 44), 18, Color(0.6, 1.0, 0.8))
 	if combo > 1:
@@ -1592,17 +1639,19 @@ func draw_hud(v: Dictionary) -> void:
 			text("Throw a hole. Run through. Get out before it snaps.", Vector2(size.x * 0.5, size.y * 0.42), 22, Color(0.85, 0.85, 0.95))
 			text("TAP TO RUN", Vector2(size.x * 0.5, size.y * 0.6), 34, Color(0.5, 1.0, 0.6))
 			text("Left = jump (hold = higher)   Right = throw hole   Keys: Space / D / Esc", Vector2(size.x * 0.5, size.y * 0.72), 18, Color(0.7, 0.7, 0.8))
-			text("Test: B autopilot  N skill  M batch test (all skills)  1-7 start at stage", Vector2(size.x * 0.5, size.y * 0.78), 16, Color(0.6, 0.6, 0.7))
+			if show_debug:
+				text("Dev: B autopilot  N skill  M batch test  1-7 start at stage  F3 dev mode", Vector2(size.x * 0.5, size.y * 0.78), 16, Color(0.6, 0.6, 0.7))
 			for li in batch_report.size():
 				text(batch_report[li], Vector2(size.x * 0.5, size.y * 0.06 + li * 22), 18, Color(0.6, 1.0, 0.8))
 		"dead":
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
-			text(death_cause, Vector2(size.x * 0.5, size.y * 0.3), 52, Color(1, 0.45, 0.45))
+			if show_debug:
+				text(death_cause, Vector2(size.x * 0.5, size.y * 0.3), 52, Color(1, 0.45, 0.45))
 			text("%d   (best %d)" % [score(), best], Vector2(size.x * 0.5, size.y * 0.43), 32, white)
 			if best_m > 50.0 and run_m() < best_m:
 				var pct := int(100.0 * run_m() / best_m)
 				text("%d%% of your best distance%s" % [pct, " — SO CLOSE!" if pct >= 85 else ""], Vector2(size.x * 0.5, size.y * 0.5), 22, Color(1, 0.85, 0.4))
-			if last_fail != "":
+			if show_debug and last_fail != "":
 				text(last_fail, Vector2(size.x * 0.5, size.y * 0.7), 18, Color(0.8, 0.8, 0.9))
 			if dead_t > 0.3:
 				text("TAP TO RETRY", Vector2(size.x * 0.5, size.y * 0.6), 30, Color(0.5, 1.0, 0.6))

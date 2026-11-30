@@ -55,6 +55,9 @@ STAGES = load_literal(TUNING, "STAGES")
 PATTERNS = load_literal(TUNING, "PATTERNS")
 SKILLS = load_literal(TUNING, "SKILLS")
 AIR_GRADE_ROOM = load_literal(TUNING, "AIR_GRADE_ROOM")
+BRICK_LOW = load_literal(TUNING, "BRICK_LOW")
+BRICK_HIGH = load_literal(TUNING, "BRICK_HIGH")
+BRICK_ROW_LEN = load_literal(TUNING, "BRICK_ROW_LEN")
 
 
 def speed_at(m):
@@ -107,10 +110,73 @@ def coin_path(take, v):
     return coins
 
 
+def path_x(take, v, k):
+    return take + v * DT * (k + 1)
+
+
+def first_tick_below(y, after):
+    for k in range(after, len(PATH)):
+        if PATH[k] <= y:
+            return k
+    return len(PATH) - 1
+
+
+BLOCKS = []      # filled by build(): dicts x, w, y0, y1, solid
+TAKES = []       # filled by build(): list of (take_x, tap)
+
+
 def build(kind, x, v, open_m=9.6, margin=0.8):
-    """Returns (objects, coins, takeoff_x_hint, end_x)."""
+    """Returns (objects, coins, takeoff_x_hint, end_x). Blocks and all take-offs go to BLOCKS / TAKES."""
     walls, hurdles, pits, coins = [], [], [], []
+    BLOCKS.clear()
+    TAKES.clear()
     take = None
+    jl = jump_len(v)
+    if kind == "brick_row":
+        lo = BRICK_LOW
+        L = max(sum(BRICK_ROW_LEN) / 2, C["BRICK_ROW_LEN_S"] * v)
+        BLOCKS.append(dict(x=x, w=L, y0=lo[0], y1=lo[1], solid=False))
+        take = x - HB_W - v * C["BRICK_TAKE_S"]
+        TAKES.append((take, False))
+        coins = [[x + L / 2 + (i - 1) * C["COIN_LINE_GAP"], lo[1] + HB_H / 2, False] for i in range(3)]
+        return walls, hurdles, pits, coins, take, x + L
+    if kind == "brick_stairs":
+        lo, hi = BRICK_LOW, BRICK_HIGH
+        L1 = C["STAIRS_LOW_LEN_S"] * v + C["STAIRS_LOW_LEN_ADD"]
+        BLOCKS.append(dict(x=x, w=L1, y0=lo[0], y1=lo[1], solid=False))
+        hx = x + L1 - C["STAIRS_OVERLAP"]
+        L2 = BRICK_ROW_LEN[1]
+        BLOCKS.append(dict(x=hx, w=L2, y0=hi[0], y1=hi[1], solid=False))
+        take = x - HB_W - v * C["BRICK_TAKE_S"]
+        TAKES.extend([(take, False), (x + L1 - HB_W - v * C["BRICK_TAKE_S"], False)])
+        coins = [[hx + L2 / 2 + (i - 1) * C["COIN_LINE_GAP"], hi[1] + HB_H / 2, False] for i in range(3)]
+        return walls, hurdles, pits, coins, take, hx + L2
+    if kind in ("step", "step_up"):
+        sw = max(C["STEP_W"], C["STEP_W_S"] * v)
+        BLOCKS.append(dict(x=x, w=sw, y0=0.0, y1=C["STEP_H"], solid=True))
+        take = x - HB_W - v * C["STEP_TAKE_S"]
+        TAKES.append((take, True))
+        end = x + sw
+        if kind == "step_up":
+            x2 = x + sw
+            BLOCKS.append(dict(x=x2, w=sw, y0=0.0, y1=C["STEP_H2"], solid=True))
+            TAKES.append((x2 - HB_W - v * C["STEP_TAKE_S"], True))
+            end = x2 + sw
+        top = BLOCKS[-1]
+        coins = [[top["x"] + sw / 2 + (i - 1) * C["COIN_LINE_GAP"], top["y1"] + HB_H / 2, False] for i in range(3)]
+        return walls, hurdles, pits, coins, take, end
+    if kind == "brick_gap":
+        lo = BRICK_LOW
+        take = x - HB_W
+        row0 = path_x(take, v, PEAK) - C["BRICK_GAP_ROW_LEAD"]
+        kd = first_tick_below(lo[1], PEAK)
+        row1 = path_x(take, v, kd) + max(C["BRICK_GAP_RUN_S"] * v, C["BRICK_GAP_RUN_MIN"])
+        BLOCKS.append(dict(x=row0, w=row1 - row0, y0=lo[0], y1=lo[1], solid=False))
+        pit_end = row1 + C["BRICK_GAP_AFTER_FRAC"] * jl
+        pits.append(dict(x=x, w=pit_end - x))
+        TAKES.extend([(take, False), (row1 - HB_W - v * C["BRICK_GAP_JUMP_OFF_S"], False)])
+        coins = [[(row0 + row1) / 2 + (i - 1) * C["COIN_LINE_GAP"], lo[1] + HB_H / 2, False] for i in range(3)]
+        return walls, hurdles, pits, coins, take, pit_end
     if kind == "wall":
         walls.append(dict(x=x, w=BRICK_T, open_m=open_m, hole=None, air=False))
         end = x + BRICK_T
@@ -172,29 +238,36 @@ def grade_of(ttc, perfect, good):
 def lock_hole(h, ry, on_ground):
     """main.gd lock_hole (D44 rule B)"""
     h["locked"] = True
-    if on_ground or ry <= C["AIR_HOLE_MIN_Y"]:
+    if ry <= C["AIR_HOLE_MIN_Y"]:
         h.update(air=False, floor=True,
                  core_t=C["HOLE_H"] if on_ground else max(C["HOLE_H"], ry + HB_H + h["margin"]))
         return
-    h.update(air=True, core_b=ry, core_t=ry + HB_H, floor=ry <= h["floor_snap"])
+    h.update(air=True, core_b=ry, core_t=ry + HB_H, floor=(not on_ground) and ry <= h["floor_snap"])
 
 
 def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m=9.6,
-         perfect=0.30, good=0.55, info=None, floor_snap=1.2):
+         perfect=0.30, good=0.55, info=None, floor_snap=1.2, jumps=None):
     """Bot presses jump at jump_tick (held until landing if hold) and throw at throw_tick.
     Returns (passed, coins_taken, coins_total)."""
     start = 0.0
     piece_x = PIECE_X
     walls, hurdles, pits, coins, take, end = build(kind, piece_x, v, open_m, margin)
+    blocks = [dict(b) for b in BLOCKS]
+    jump_at = {}
+    if jumps is not None:                  # list of (tick, hold)
+        for jt, jh in jumps:
+            jump_at[jt] = jh
+    elif jump_tick is not None:
+        jump_at[jump_tick] = hold
     px, ry, vy, on_ground = start, 0.0, 0.0, True
     coyote, jbuf, rise_t, held, released = 0.0, 0.0, 0.0, False, False
     tick = 0
     stop = max([end] + [cn[0] for cn in coins]) + 1.5   # run past the piece AND its last coin
     while px < stop:
         # --- input (processed before physics, like step()) ---
-        if tick == jump_tick:
+        if tick in jump_at:
             jbuf = C["JUMP_BUFFER"]
-            held = hold
+            held = jump_at[tick]
         if tick == throw_tick:
             front = px + HB_W
             tgt = None
@@ -218,6 +291,7 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
         coyote = C["COYOTE"] if on_ground else coyote - DT
         if jbuf > 0 and coyote > 0:
             vy, on_ground, coyote, jbuf, rise_t, released = C["JUMP_V"], False, 0.0, 0.0, 0.0, False
+        prev_ry = ry
         if not on_ground:
             if vy > 0:
                 rise_t += DT
@@ -228,8 +302,15 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
                 vy -= C["G_FALL"] * DT
             vy = max(vy, -C["MAX_FALL"])
             ry += vy * DT
+        # blocks: walk off an edge / land on top (one-way)
+        if on_ground and ry > 0.001 and not any(px + HB_W > b["x"] and px < b["x"] + b["w"] and abs(ry - b["y1"]) < 0.01 for b in blocks):
+            on_ground = False
+        if not on_ground and vy <= 0:
+            tops = [b["y1"] for b in blocks if px + HB_W > b["x"] and px < b["x"] + b["w"] and prev_ry >= b["y1"] - 0.02 and ry <= b["y1"]]
+            if tops:
+                ry, vy, on_ground, held = max(tops), 0.0, True, False
         supported = not any(px >= p["x"] and px + HB_W <= p["x"] + p["w"] for p in pits)
-        if on_ground and not supported:
+        if on_ground and ry <= 0.001 and not supported:
             on_ground = False
         if not on_ground and vy <= 0 and -0.3 < ry <= 0 and supported:
             ry, vy, on_ground, held = 0.0, 0.0, True, False
@@ -254,6 +335,9 @@ def play(kind, v, jump_tick=None, throw_tick=None, hold=True, margin=0.8, open_m
                     return False, 0, len(coins)
         for hd in hurdles:
             if x1 > hd["x"] and x0 < hd["x"] + hd["w"] and y0 < C["HURDLE_H"]:
+                return False, 0, len(coins)
+        for b in blocks:
+            if b["solid"] and x1 > b["x"] and x0 < b["x"] + b["w"] and y0 < b["y1"] - 0.05 and y1 > b["y0"]:
                 return False, 0, len(coins)
         r = C["COIN_R"]
         for cn in coins:
@@ -316,6 +400,14 @@ def ideal_ticks(kind, v, aim):
 
 
 def human_pass_rate(kind, v, st, skill, n, rnd):
+    if kind in BLOCK_KINDS:
+        build(kind, PIECE_X, v)
+        base = [(tick_of_x(t, v), tap) for t, tap in TAKES]
+        ok = 0
+        for _ in range(n):
+            jl = [(t + int(round((skill["late"] + rnd.gauss(0, skill["sigma"])) / DT)), not tap) for t, tap in base]
+            ok += play(kind, v, jumps=jl, floor_snap=st["floor_snap"])[0]
+        return ok / n, None
     jt, tt = ideal_ticks(kind, v, skill["aim"])
     ok, perf, thrown = 0, 0, 0
     for _ in range(n):
@@ -331,8 +423,10 @@ def human_pass_rate(kind, v, st, skill, n, rnd):
     return ok / n, (perf / thrown if thrown else None)
 
 
-PIECE_OF = {"wall": "wall", "glass": None, "hurdle": "hurdle", "pit": "pit",
-            "hurdle_wall": "hurdle_wall", "bridge": "bridge"}
+PIECE_OF = {"wall": "wall", "glass": "wall", "hurdle": "hurdle", "pit": "pit",
+            "hurdle_wall": "hurdle_wall", "bridge": "bridge", "step": "step", "step_up": "step_up",
+            "brick_row": None, "brick_stairs": None, "brick_gap": "brick_gap"}
+BLOCK_KINDS = ("step", "step_up", "brick_gap", "brick_row", "brick_stairs")
 
 
 def stage_mix(st):
@@ -357,7 +451,7 @@ def stage_mix(st):
 def skills_report(n=300):
     import random
     rnd = random.Random(7)
-    kinds = ["wall", "hurdle", "pit", "hurdle_wall", "bridge"]
+    kinds = ["wall", "hurdle", "pit", "hurdle_wall", "bridge", "step", "step_up", "brick_gap"]
     ends = [s["from"] for s in STAGES[1:]] + [STAGES[-1]["from"] + 2000.0]
     print("\n== Skill tiers: pass rate per piece (Perfect rate on throws) ==")
     reach = {}
@@ -368,7 +462,7 @@ def skills_report(n=300):
             v = speed_at((st["from"] + ends[si]) / 2)
             rates, row = {}, []
             for k in kinds:
-                if k in ("hurdle_wall", "bridge") and not any(
+                if k in ("hurdle_wall", "bridge", "step", "step_up", "brick_gap") and not any(
                         k in [pc[0] for pc in PATTERNS[n_]["pieces"]] for n_ in st["p"]):
                     continue
                 r, pr = human_pass_rate(k, v, st, skill, n, rnd)
@@ -393,8 +487,28 @@ def skills_report(n=300):
         print(f"   {name:9} " + (f"{d:6.0f} m" if d is not None else f"> {ends[-1]:.0f} m"))
 
 
+def block_report():
+    """New pieces: shift every take-off by the same offset; how wide is the window that passes?"""
+    print("\n== block pieces (all take-offs shifted together; tap pieces tapped, others held) ==")
+    for kind in ("brick_row", "brick_stairs", "step", "step_up", "brick_gap"):
+        for v in (8.0, 10.0, 13.0):
+            build(kind, PIECE_X, v)
+            base = [(tick_of_x(t, v), tap) for t, tap in TAKES]
+            ok = []
+            for off in range(-40, 41):
+                jl = [(t + off, not tap) for t, tap in base]
+                if play(kind, v, jumps=jl)[0]:
+                    ok.append(off)
+            ideal = play(kind, v, jumps=[(t, not tap) for t, tap in base])
+            w = f"{len(ok) * DT * 1000:4.0f} ms" if ok else "IMPOSSIBLE"
+            print(f"  {kind:12} {v:4.1f} m/s  window {w}  | planned take-offs {'pass' if ideal[0] else 'FAIL'}, coins {ideal[1]}/{ideal[2]}")
+
+
 def main():
     import sys
+    if "--blocks" in sys.argv:
+        block_report()
+        return
     if "--skills" in sys.argv:
         skills_report()
         return

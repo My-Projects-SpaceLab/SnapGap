@@ -3,11 +3,10 @@
 the curve follows. No gravity numbers to think about.
 
 Each jump is an "n" shape: up in `rise` share of the time, down in the rest (down a bit faster,
-like Mario). Shape per phase: y = H * (1 - (1 - t/t_rise)^2) going up, y = H * (1 - (t'/t_fall)^2) going down.
+). Shape per phase: y = H * (1 - (1 - t/t_rise)^2) going up, y = H * (1 - (t'/t_fall)^2) going down.
 
 Tables printed (markdown):
   1. the jumps: air time, height, up / down time, distance covered at each speed
-  2. Mario (NES, measured by tools/mario_jump.py, 16 px = 1 m) for comparison
   3. piece spacing 20 / 22 / 25 m: seconds between pieces, seconds left after the jump lands
   4. what each jump can do: hurdle clearance, widest gap, air-hole take-off spots (rule B, Perfect)
 
@@ -28,12 +27,6 @@ JUMPS = {
     "HOLD (same n, +0.2 s)": dict(T=0.60, H=1.60, rise=0.55),
     "DOUBLE (tap again at the top)": dict(T=0.40 + 0.38, H=0.90 + 0.75, rise=None),
 }
-MARIO = [  # measured by tools/mario_jump.py (walk / full run tiers), 16 px = 1 m
-    ("Mario tap (walk)", 0.350, 1.45, 0.167),
-    ("Mario hold (walk)", 0.900, 4.12, 0.533),
-    ("Mario tap (run)", 0.350, 1.77, 0.167),
-    ("Mario hold (run)", 0.950, 5.16, 0.533),
-]
 
 
 def n_path(T, H, rise):
@@ -108,11 +101,6 @@ def main():
         k = path.index(top)
         dist = " / ".join(f"{T * v:.1f} m" for v in SPEEDS)
         print(f"| {name} | {T*1000:.0f} ms | {top:.2f} m | {(k+1)*DT*1000:.0f} / {(len(path)-k)*DT*1000:.0f} ms | {dist} |")
-    print("\n## 2. Mario for comparison (NES data, 16 px = 1 m)\n")
-    print("| Jump | Air time | Height | Up | Distance at 7.5 / 9 / 11 / 13 m/s |")
-    print("|---|---|---|---|---|")
-    for name, T, H, up in MARIO:
-        print(f"| {name} | {T*1000:.0f} ms | {H:.2f} m | {up*1000:.0f} ms | " + " / ".join(f"{T*v:.1f} m" for v in SPEEDS) + " |")
     print("\n## 3. Pieces 20 / 22 / 25 m apart: time between pieces, and time left after landing\n")
     T_tap = (len(P["TAP (quick n)"]) + 1) * DT
     T_hold = (len(P["HOLD (same n, +0.2 s)"]) + 1) * DT
