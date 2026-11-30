@@ -1548,7 +1548,7 @@ func _draw() -> void:
 			var pts := Piece.jump_points(maxf(speed, 1.0), not o["tap"], 0.0)
 			var line := PackedVector2Array()
 			for q in pts:
-				line.append(w2s(o["x"] + q.x / Tuning.SECTION_PX_PER_M, o["y"] - q.y / Tuning.SECTION_PX_PER_M))
+				line.append(w2s(v, o["x"] + q.x / Tuning.SECTION_PX_PER_M, o["y"] - q.y / Tuning.SECTION_PX_PER_M))
 			if line.size() > 1:
 				draw_polyline(line, Color(1, 1, 1, 0.25), 2.0)
 		elif o["t"] == "power" and not o["taken"]:
