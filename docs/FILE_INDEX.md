@@ -24,7 +24,7 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `game/scenes/coin_lab.tscn` | Coin lab scene: open it and press F6. |
 | `game/scripts/piece.gd` + `game/scenes/pieces/*.tscn` | Draggable track pieces for hand-made sections (wall, glass, hurdle, gap, brick, step, coin, power, takeoff). They draw themselves in the editor; take-off markers draw the jump path. |
 | `game/scripts/section.gd` | A hand-made section's root: grid, height guides, stage / weight / design speed, "Snap coins to jump paths" button. |
-| `game/sections/*.tscn` | The hand-made sections the game uses (14 starters incl. under-ground `s21`, `s22`; add your own here). |
+| `game/sections/*.tscn` | The hand-made sections the game uses (23: starters s01–s22 incl. under-ground s21/s22, and s30–s38 = medium / hard in the owner's style; add your own here). |
 | `game/scripts/play_section.gd` + `game/scenes/play_section.tscn` | Test bench: plays one section on a loop. Pick it in the Inspector, press F6. |
 
 ## Design and analysis
@@ -50,3 +50,5 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/jump_design.py` | Jump design by result (writes `docs/analysis/jump_design.md`). |
 | `tools/make_sections.py` | Writes the 11 starter sections from the real jump physics and bot-checks each at 8 / 10 / 13 m/s. |
 | `.gitignore` | Keeps Godot's cache, exports and Python caches out of git. |
+| `tools/character_preview.py` | Renders `docs/character_preview.png`: the character from `main.gd` draw_runner with the same shapes, in run / jump / fall poses and all 3 forms. Lets us check the look without Godot. |
+| `docs/character_preview.png` | That preview picture. |

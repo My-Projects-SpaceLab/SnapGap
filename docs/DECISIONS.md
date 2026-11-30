@@ -263,3 +263,15 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 ## D60 — Gaps look like holes in the ground (2026-11-30, owner)
 - **Decision:** a gap is drawn as dark earth with depth bands and a cliff face on both sides (ground ends "--|"), not as the background sky.
 
+## D61 — Speed by distance points (2026-11-30, owner)
+- **Decision:** `SPEED_KNOTS` (metres → m/s), straight lines between them: 0 → 8, 360 → 9, 500 → 10, 710 → 11, 1300 → 12, 2200 → 13. With the 3 m/s² ease that is about 9 m/s at 45 s, 10 at 60 s, 11 at 80 s. Breathers still dip it 5%.
+
+## D62 — Wide walls (2026-11-30, owner)
+- **Decision:** a wall's width is real (sections: `width_m`; generated: 3 m "wide" from Rhythm, 4.5 m "big" from Bridges). The hole is a tunnel: it stays open longer by the run through the extra width + `WIDE_OPEN_EXTRA_M` (1 m). Same margin in metres, so in seconds it gets shorter as speed grows. Inside when it closes: "STUCK INSIDE THE WALL". An air hole through a wide wall works only if the jump stays inside it.
+
+## D63 — Training rewind (2026-11-30, owner)
+- **Decision:** a fail in training goes back `TUT_REWIND_S` (7 s) before the failed piece, and the pieces already cleared are removed, so only the failed one comes again.
+
+## D64 — The character (2026-11-30, owner's art)
+- **Decision:** drawn in code (no image files yet): teal long-eared creature, two-colour eyes, galaxy belly (the holes come from it: it glows with the combo and flares on a throw), crystal on the forehead. Forms by best distance (`FORMS`): Gappi 0 m, Gapster 800 m (crystal crown), Gaplord 2,000 m (big crown, floating shards). Only the look comes from the art; no extra powers.
+

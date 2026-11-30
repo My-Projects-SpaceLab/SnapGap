@@ -81,4 +81,5 @@ def mk(form, run, grounded=True, vy=0.0, now=0.3, combo=1):
 row=[mk(0,0.4),mk(0,2.0),mk(0,0,False,8.0),mk(0,0,False,-8.0),mk(1,1.0),mk(2,1.0)]
 W=sum(i.width for i in row); out=Image.new("RGB",(W,row[0].height)); x=0
 for i in row: out.paste(i,(x,0)); x+=i.width
-out.save('__import__("os").path.join(__import__("os").path.dirname(__file__), "..", "docs", "character_preview.png")'); print(out.size)
+import os
+out.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "character_preview.png")); print(out.size)

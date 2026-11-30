@@ -2,6 +2,22 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 17 — 2026-11-30 (wide walls, speed curve, owner chunks, the character)
+
+**Owner:** sent 5 chunks (s12–s16); walls they made 3–4 m wide did not behave like a tunnel; the hole should stay open longer on wider walls and less with speed; training: only the failed piece comes back, ~7 s before it; speed ~9 at 45 s, 10 at 60 s, 11 at 80 s; introduce other walls slowly; use their character and its evolutions (no extra powers from the art).
+
+**Done** (D61–D64)
+- Speed by distance points (`SPEED_KNOTS`): 9 m/s ≈ 45 s, 10 ≈ 60 s, 11 ≈ 80 s, 12 ≈ 150 s, 13 cap.
+- Wide walls: `width_m` on a wall is real now (0.5 normal). The hole stays open longer by the run through the extra width + 1 m; inside when it closes = "STUCK INSIDE THE WALL". Generated: 3 m walls from Rhythm, 4.5 m from Bridges.
+- Training: a fail goes back 7 s before the failed piece; pieces already cleared are removed.
+- The owner's chunks checked: s12 passes; s13 / s15 / s16 miss a take-off before a gap or a raised hurdle; s14 has a take-off and a brick inside its 4 m wall.
+- 9 new sections in their style (s30–s38: medium + hard of s13–s16, hard s12). Take-offs placed by a new auto-fit (middle of the bot's passing range). All 23 sections pass at 8 / 10 / 13 m/s with every coin.
+- The character drawn in code: Gappi → Gapster (best 800 m) → Gaplord (best 2,000 m); galaxy belly glows with the combo and flares on each throw; "EVOLVED" banner. Preview: `docs/character_preview.png`.
+
+**Skill sim (typical run):** beginner 608 m, average 903 m, good 1,824 m, pro > 4,000 m.
+
+**Not tested in Godot yet.**
+
 ## Session 16 — 2026-11-30 (late grace, air assist, under the ground)
 
 **Owner:** at high speed / close calls the throw is sometimes a hair too late; make passing an air hole a little easier (gravity 10–15% lighter near the wall) but timing mistakes stay the player's; gaps should end with a cliff edge, not a black screen; bricks below the ground inside gaps with obstacles; make medium / hard chunks like mine.
