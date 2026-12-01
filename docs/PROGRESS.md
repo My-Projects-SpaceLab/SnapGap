@@ -2,6 +2,11 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 30 — 2026-12-01 (lands, lava walls, gold Gappi)
+
+**Done** (D88, D89): open-sky gaps, round holes, fewer shooting stars, sharper pictures; lands by distance (frost / purple crystal / stone + tiles), dark lava stone walls, gold Gappi unlocked at 5 crystals, test key Z for zones, clean-up notes. **Not tested in Godot yet:** owner tests.
+**Next:** owner's test; store, skins in the store, ads, more todo items (TODO.md).
+
 ## Session 29 — 2026-12-01 (HD world art)
 
 **Done** (D86, D87): smart zoom; the owner's HD art in the game: one seamless land strip with ends at gaps, walls and feet standing in the grass, sea strip, sky / hills / floating islands moving at different speeds, shooting stars, comets and meteors in the upper sky, sparkles, 6-frame coin spin, new hurdles, crumble, power-ups, bricks. Run animation a little slower. Preview `docs/scene_mock.png`. **Not tested in Godot yet** (no Godot in the build machine): the owner tests.

@@ -129,6 +129,9 @@ var edit_drag := {}              # index -> {which, mode, grab}
 
 var font: Font
 var spr := {}                    # D78: the character's pictures: name -> Texture2D
+var spr_gold := {}               # D89: the gold skin's pictures (art/gappi/gold/)
+var gold_unlocked := false       # D89: gold Gappi, unlocked at GOLD_SKIN_ITEMS crystals (saved)
+var skin := "normal"             # D89: "normal" or "gold" (saved)
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
 var view_h := Tuning.ZOOM_NEAR_H  # D86: metres visible top to bottom (smart zoom)
@@ -156,12 +159,22 @@ func load_world_art() -> void:
 			"hurdle_thorn", "hurdle_egg", "hurdle_log", "hurdle_crystal", "hurdle_jelly", "hurdle_black",
 			"power_magnet", "power_double", "power_shield", "power_auto", "spring_up", "spring_down",
 			"brick_float", "brick_stone", "brick_sea", "brick_bridge", "crumble_cracked", "crumble_breaking",
-			"ground_mid", "ground_end_right", "ground_end_left", "sea",
+			"ground_mid_frost", "ground_end_right_frost", "ground_end_left_frost",
+			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
+			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea",
 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
 			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles"]:
 		var tex = load("res://art/world/%s.png" % n)
 		if tex is Texture2D:
 			wtex[n] = smooth_tex(tex)
+	# D89: each land's own dark colour under it (tools/make_world.py)
+	var lf := FileAccess.open("res://art/world/lands.json", FileAccess.READ)
+	if lf != null:
+		var lj = JSON.parse_string(lf.get_as_text())
+		if typeof(lj) == TYPE_DICTIONARY and lj.has("soil"):
+			for k in lj["soil"]:
+				var c: Array = lj["soil"][k]
+				land_soil[k] = Color(c[0], c[1], c[2])
 	# D88: pictures drawn smaller than they are use their smaller copies (clean, not grainy)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 
@@ -189,6 +202,10 @@ func load_sprites() -> void:
 		var tex = load("res://art/gappi/%s.png" % n)
 		if tex is Texture2D:
 			spr[n] = smooth_tex(tex)
+		if ResourceLoader.exists("res://art/gappi/gold/%s.png" % n):
+			var gt = load("res://art/gappi/gold/%s.png" % n)
+			if gt is Texture2D:
+				spr_gold[n] = smooth_tex(gt)
 
 
 # ================= save =================
@@ -207,6 +224,8 @@ func load_save() -> void:
 	air_learned = cf.get_value("p", "air_learned", 0)
 	best_m = cf.get_value("p", "best_m", 0.0)
 	items = cf.get_value("p", "items", 0)
+	gold_unlocked = cf.get_value("p", "gold_unlocked", false)
+	skin = cf.get_value("p", "skin", "gold" if gold_unlocked else "normal")
 	runs_done = cf.get_value("p", "runs_done", 0)
 	section_deaths = cf.get_value("p", "section_deaths", {})
 	intros_seen = cf.get_value("p", "intros_seen", [])
@@ -225,6 +244,8 @@ func write_save() -> void:
 	cf.set_value("p", "air_learned", air_learned)
 	cf.set_value("p", "best_m", best_m)
 	cf.set_value("p", "items", items)
+	cf.set_value("p", "gold_unlocked", gold_unlocked)
+	cf.set_value("p", "skin", skin)
 	cf.set_value("p", "runs_done", runs_done)
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
@@ -303,6 +324,8 @@ func start_run() -> void:
 	tutorial = false
 	rng.seed = randi()             # D13: every normal run starts on a random seed
 	state = "play"
+	if test_tpl.is_empty():
+		check_unlocks()                # D89: players who already have 5+ crystals get gold Gappi now
 
 
 func continue_into_run() -> void:
@@ -712,13 +735,13 @@ func _input(event: InputEvent) -> void:
 			begin()
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
-			start_run()
 			var i := mini(int(code - KEY_1), Tuning.STAGES.size() - 1) if code != KEY_0 else Tuning.stage_index(Tuning.WATER_FROM_M)
-			intro_stage = i - 1
-			origin = -float(Tuning.STAGES[i]["from"])
-			speed = Tuning.speed_at(run_m())
-			next_spawn_x = px + 25.0
-			next_breather_m = maxf(Tuning.BREATHER_FIRST_M, run_m() + 200.0)
+			start_at_m(float(Tuning.STAGES[i]["from"]))
+		elif k.pressed and code == KEY_Z and state in ["ready", "dead"]:
+			# D89 test: Z = start at the next land zone (frost 0, purple 2000, tile 4000, sea 5000, master 7000)
+			zone_pick = (zone_pick + 1) % TEST_ZONES.size()
+			start_at_m(TEST_ZONES[zone_pick])
+			say("TEST ZONE: %d m  (%s)" % [int(TEST_ZONES[zone_pick]), Tuning.land_at(TEST_ZONES[zone_pick]).to_upper()], Color(0.6, 1.0, 0.8))
 		elif code == KEY_B and k.pressed:
 			bot_on = not bot_on
 			bot_hold = false
@@ -737,11 +760,34 @@ func _input(event: InputEvent) -> void:
 		elif k.pressed and show_debug and code in [KEY_G, KEY_T]:
 			# D79 dev mode: G = +10 crystals (30 = Gapster, 70 = Gaplord), T = back to 0
 			items = 0 if code == KEY_T else items + 10
+			if code == KEY_T:
+				gold_unlocked = false
+				skin = "normal"
+			check_unlocks()
 			write_save()
 			say("CRYSTALS %d  (%s)" % [items, Tuning.FORMS[gappi_form()]["name"]], Color(0.75, 0.65, 1.0))
+		elif k.pressed and code == KEY_Y and gold_unlocked:
+			# D89: switch skin (normal / gold) until the store has its own button
+			skin = "normal" if skin == "gold" else "gold"
+			write_save()
+			say("SKIN: " + skin.to_upper(), Color(1.0, 0.82, 0.4))
 		elif code == KEY_F3 and k.pressed:
 			show_debug = not show_debug
 			write_save()
+
+
+const TEST_ZONES := [0.0, 2000.0, 4000.0, 5000.0, 7000.0]
+var zone_pick := -1
+
+
+func start_at_m(m: float) -> void:
+	## test: start a run as if you had already run m metres (stage, speed, land, sea all as there)
+	start_run()
+	intro_stage = Tuning.stage_index(m) - 1
+	origin = -m
+	speed = Tuning.speed_at(run_m())
+	next_spawn_x = px + 25.0
+	next_breather_m = maxf(Tuning.BREATHER_FIRST_M, run_m() + 200.0)
 
 
 func press_jump_or_ui() -> void:
@@ -2068,12 +2114,12 @@ func _draw() -> void:
 	for p in pits:
 		draw_pit(v, p)
 		if p["x"] > cur:
-			draw_ground(v, cur, p["x"], after_pit, true)
+			draw_ground_split(v, cur, p["x"], after_pit, true)
 		if p["x"] + p["w"] > cur:
 			cur = p["x"] + p["w"]
 			after_pit = true
 	if cur < right:
-		draw_ground(v, cur, right, after_pit, false)
+		draw_ground_split(v, cur, right, after_pit, false)
 
 	# pieces
 	var target: Dictionary = find_target() if state == "play" else {}
@@ -2207,11 +2253,37 @@ const GROUND_TOP_M := 0.53        # ...its top this far above the running line: 
                                   # the line, so feet and wall bottoms stand IN the grass (2.5D)
 const WALL_SINK_M := 0.15         # a wall's front goes this far down into the grass
 const SOIL := Color(0.047, 0.047, 0.118)      # D87: deep soil colour (the bottom of the land picture)
+var land_soil := {}                           # D89: land name -> its dark colour (lands.json)
+
+
+func draw_ground_split(v: Dictionary, a: float, b: float, cap_l: bool, cap_r: bool) -> void:
+	## D89: a piece of land that crosses a land-style border is drawn in parts, each in its own style
+	var cuts: Array = []
+	var loop0 := floorf((a - origin) / Tuning.LAND_LOOP_M) * Tuning.LAND_LOOP_M
+	while origin + loop0 < b:
+		for l in Tuning.LANDS:
+			var bx: float = origin + loop0 + float(l[0])
+			if bx > a + 0.01 and bx < b - 0.01:
+				cuts.append(bx)
+		loop0 += Tuning.LAND_LOOP_M
+	cuts.sort()
+	var x := a
+	for i in cuts.size() + 1:
+		var nx: float = cuts[i] if i < cuts.size() else b
+		draw_ground(v, x, nx, cap_l and i == 0, cap_r and i == cuts.size())
+		x = nx
+
+
+func land_x(x: float) -> String:
+	## D89: which land style is at this world position ("" = no land pictures: the drawn look)
+	var l := Tuning.land_at(x - origin)
+	return l if wtex.has("ground_mid_" + l) else ""
 
 
 func draw_ground(v: Dictionary, x0: float, x1: float, cap_left := false, cap_right := false) -> void:
 	var size: Vector2 = v["size"]
-	if not wtex.has("ground_mid"):
+	var land := land_x(x0)
+	if land == "":
 		var a := w2s(v, x0, 0.0)
 		var b := w2s(v, x1, 0.0)
 		draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.42, 0.24, 0.2))
@@ -2220,8 +2292,8 @@ func draw_ground(v: Dictionary, x0: float, x1: float, cap_left := false, cap_rig
 	## D87: the owner's land: grass on top, starry soil below. Where the land stops at a gap it ends
 	## with the "land stops" piece, where it starts again with the "land starts" piece.
 	var top := GROUND_TOP_M
-	var ends_r: Texture2D = wtex["ground_end_right"]
-	var ends_l: Texture2D = wtex["ground_end_left"]
+	var ends_r: Texture2D = wtex["ground_end_right_" + land]
+	var ends_l: Texture2D = wtex["ground_end_left_" + land]
 	var cap_r_w := 0.0
 	var cap_l_w := 0.0
 	if cap_right:
@@ -2234,9 +2306,9 @@ func draw_ground(v: Dictionary, x0: float, x1: float, cap_left := false, cap_rig
 	if mx1 > mx0:
 		var sa := w2s(v, mx0, -GROUND_H_M + top + 0.05)
 		var sb := w2s(v, mx1, 0.0)
-		draw_rect(Rect2(sa.x, sa.y, sb.x - sa.x, size.y - sa.y), SOIL)
+		draw_rect(Rect2(sa.x, sa.y, sb.x - sa.x, size.y - sa.y), land_soil.get(land, SOIL))
 		# D87: one land strip (both middle pieces joined, no seam), fixed to the world so it scrolls with it
-		var tex: Texture2D = wtex["ground_mid"]
+		var tex: Texture2D = wtex["ground_mid_" + land]
 		var ts := tex.get_size()
 		var tw := GROUND_H_M * ts.x / ts.y
 		var xx := floorf(mx0 / tw) * tw
@@ -2263,12 +2335,15 @@ func grass_front(v: Dictionary, xa: float, xb: float) -> void:
 	## D87: the front of the grass drawn again over a wall's bottom, so the wall stands in the grass.
 	## Same picture rows and the same world position as the land below (it matches exactly); the top
 	## fades in over 4 thin slices so there is no hard line.
-	var tex: Texture2D = wtex["ground_mid"]
+	var land := land_x(xa)
+	if land == "":
+		return
+	var tex: Texture2D = wtex["ground_mid_" + land]
 	var ts := tex.get_size()
 	var tw := GROUND_H_M * ts.x / ts.y
 	var mpp := GROUND_H_M / ts.y                      # metres per picture row
-	var y_top := 0.1                                  # overlay from here down to the grass bottom
-	var y_bot := GROUND_TOP_M - 0.38 - 0.6
+	var y_top := 0.1                                  # overlay from here down to the front of the top
+	var y_bot := -0.35
 	var slices := [[y_top, 0.07, 0.3], [0.07, 0.04, 0.55], [0.04, 0.01, 0.8], [0.01, y_bot, 1.0]]
 	var xx := floorf(xa / tw) * tw
 	while xx < xb:
@@ -2415,12 +2490,12 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 			xx += 8.0
 		if pts.size() > 1:
 			draw_polyline(pts, Color(0.6, 0.85, 1.0, 0.8), 3.0)
-		if not wtex.has("ground_mid"):
+		if land_x(float(p["x"])) == "":
 			var edge2 := Color(0.3, 0.17, 0.15)
 			draw_rect(Rect2(a.x - 5, a.y, 5, size.y - a.y), edge2)
 			draw_rect(Rect2(b.x, b.y, 5, size.y - b.y), edge2)
 		return
-	if wtex.has("ground_mid"):
+	if land_x(float(p["x"])) != "":
 		return                          # D88 owner: a gap is just open sky (the land ends show the edge)
 	draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.09, 0.06, 0.1))
 	# depth bands so it reads as a hole, not as the sky
@@ -2556,7 +2631,7 @@ const WALL_TEX := {                # material -> [texture, tile width m, tile he
 	"glass": ["wall_glass", 0.3, 5.0],
 }
 const WALL_FACE := {               # top / side face colours (from the pictures)
-	"brick": Color(0.25, 0.43, 0.44), "wood": Color(0.62, 0.66, 0.74), "red": Color(0.3, 0.12, 0.1),
+	"brick": Color(0.2, 0.17, 0.24), "wood": Color(0.62, 0.66, 0.74), "red": Color(0.3, 0.12, 0.1),
 	"glass": Color(0.75, 0.92, 1.0, 0.5),
 }
 
@@ -2573,7 +2648,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var x0: float = o["x"]
 	var w: float = o["w"]
 	var y0 := base + dy
-	var on_grass := base == 0.0 and dy == 0.0 and wtex.has("ground_mid")
+	var on_grass := base == 0.0 and dy == 0.0 and land_x(x0) != ""
 	if on_grass:
 		y0 -= WALL_SINK_M                  # D87: stands in the grass
 	var top := Tuning.WALL_H + dy
@@ -2808,9 +2883,20 @@ func gain_items(n: int, why: String) -> void:
 	items += n
 	items_run += n
 	popup(px + 1.5, ry + 2.4, "+%d CRYSTAL%s  %s" % [n, "S" if n > 1 else "", why], Color(0.75, 0.65, 1.0))
+	check_unlocks()
 	sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.66, Color(0.7, 0.6, 1.0), 14, 3.0)
 	play("bullseye", 1.5)
+
+
+func check_unlocks() -> void:
+	## D89 owner: 5 crystals -> gold Gappi (shown once, worn right away)
+	if not gold_unlocked and items >= Tuning.GOLD_SKIN_ITEMS and not spr_gold.is_empty():
+		gold_unlocked = true
+		skin = "gold"
+		write_save()
+		say("YOU GOT GOLD GAPPI!", Color(1.0, 0.82, 0.4))
+		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
 
 
 func ell(c: Vector2, rx: float, ry2: float, col: Color, n := 22) -> void:
@@ -2900,7 +2986,7 @@ func draw_runner_art(v: Dictionary) -> void:
 	var fr := runner_frame()
 	if not spr.has(fr):
 		fr = "run_1"
-	var tex: Texture2D = spr[fr]
+	var tex: Texture2D = spr_gold[fr] if skin == "gold" and spr_gold.has(fr) else spr[fr]
 	var m: Dictionary = spr_meta["sprites"][fr]
 	var art_ppm: float = spr_meta["art_ppm"]
 	var k: float = float(v["ppm"]) / art_ppm
@@ -3175,7 +3261,7 @@ func draw_hud(v: Dictionary) -> void:
 	if show_debug:
 		var st: Dictionary = Tuning.stage_at(run_m())
 		var open_s: float = st["brick_open_m"] / maxf(speed, 0.1)
-		var dbg := "%.1f m/s  %dm  stage: %s  hole open %.2fs  air room +-%.2fm  perfect<=%dms good<=%dms  pattern: %s  section: %s" % [speed, int(run_m()), st["name"], open_s, st["air_margin"], int(st["perfect"] * 1000), int(st["good"] * 1000), last_pattern, section_here()]
+		var dbg := "%.1f m/s  %dm  land: %s  stage: %s  hole open %.2fs  air room +-%.2fm  perfect<=%dms good<=%dms  pattern: %s  section: %s" % [speed, int(run_m()), Tuning.land_at(run_m()), st["name"], open_s, st["air_margin"], int(st["perfect"] * 1000), int(st["good"] * 1000), last_pattern, section_here()]
 		if last_grade != "":
 			dbg += "  last: %s %dms" % [last_grade.to_upper(), int(round(last_ttc * 1000))]
 		if dip_mul < 0.999:

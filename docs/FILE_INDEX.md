@@ -75,3 +75,6 @@ Every file in the repo and what it covers. Add a row when you add a file.
 
 - `art_source/hd/` — the owner's HD pictures (hurdles, crumble, power-ups, bricks, coins, land strips and ends, sea, sky, hills and islands, meteors). Built by `tools/make_world.py`.
 - `tools/scene_mock.py` — draws a full game screen with the world art (same sizes as the game) → `docs/scene_mock.png`.
+- `tools/make_skins.py` — Gappi skins: gold copy of every Gappi picture → `game/art/gappi/gold/` (run after `make_sprites.py`).
+- `game/art/world/lands.json` — each land style's dark colour under the land (made by `make_world.py`).
+- `docs/CLEANUP_NOTES.md` — what can be archived / removed when the game is done (checked across files).

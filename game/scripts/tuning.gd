@@ -383,6 +383,22 @@ static func wide_open_m(base_open_m: float, w: float) -> float:
 	return base_open_m + (w - WALLS["brick"]["thick"]) + WIDE_OPEN_EXTRA_M
 
 
+# D89 owner: the land style by distance (looks only, same rules): frost, then purple crystal, then
+# stone with tiles (also around the sea); after 7 km it starts again with frost
+const LANDS := [[0.0, "frost"], [2000.0, "purple"], [4000.0, "tile"]]
+const LAND_LOOP_M := 7000.0
+const GOLD_SKIN_ITEMS := 5           # D89 owner: 5 crystals unlock gold Gappi
+
+
+static func land_at(m: float) -> String:
+	var mm := fposmod(maxf(m, 0.0), LAND_LOOP_M)
+	var land: String = LANDS[0][1]
+	for l in LANDS:
+		if mm >= float(l[0]):
+			land = l[1]
+	return land
+
+
 static func stage_index(m: float) -> int:
 	var idx := 0
 	for i in STAGES.size():

@@ -7,7 +7,8 @@ from PIL import Image, ImageOps
 W, H = 1280, 720; VIEW_H = 9.5; ppm = H / VIEW_H; gy = H - 3.0 * ppm
 D = 'game/art/world/'; G = 'game/art/gappi/'
 img = Image.new('RGBA', (W, H), (18, 15, 40, 255))
-def _T(n): return Image.open(D + n + '.png').convert('RGBA')
+LAND = os.environ.get('LAND', 'frost')
+def _T(n): return Image.open(D + n + ('_' + LAND if n.startswith('ground_') else '') + '.png').convert('RGBA')
 def warm(im):
     a = np.asarray(im.convert('RGBA')).astype(float); rgb = a[..., :3]
     lum = rgb.mean(2, keepdims=True)
@@ -54,11 +55,11 @@ ground(-2, 9, False, True); ground(12, 26, True, False)
 ws = T('wall_stone'); put(ws, 15.0, -0.15, 0.5, 3.03); put(ws, 15.0, 2.88, 0.5, 3.03)
 from PIL import ImageDraw
 d = ImageDraw.Draw(img)
-d.polygon([P(15.5, -0.15), P(15.72, 0.07), P(15.72, 6.13), P(15.5, 5.91)], fill=(120, 80, 45, 255) if SUGGEST else (40, 72, 72, 255))
+d.polygon([P(15.5, -0.15), P(15.72, 0.07), P(15.72, 6.13), P(15.5, 5.91)], fill=(32, 28, 40, 255))
 X0, Y0 = P(15.0, 1.4); X1, Y1 = P(15.72, 0)
 ImageDraw.Draw(img).ellipse((int(X0), int(Y0), int(X1), int(Y1)), fill=(8, 5, 18, 255)); put(T('hole_ring'), 14.94, -0.08, 0.84, 1.56)
 gm = T('ground_mid'); mpp = GH / gm.height; tw = GH * gm.width / gm.height
-for ya, yb, al in ((0.1, 0.07, .3), (0.07, 0.04, .55), (0.04, 0.01, .8), (0.01, TOP - 0.98, 1.0)):
+for ya, yb, al in ((0.1, 0.07, .3), (0.07, 0.04, .55), (0.04, 0.01, .8), (0.01, -0.35, 1.0)):
     xa, xb = 14.9, 15.82; xx = (xa // tw) * tw
     piece = gm.crop((int(gm.width * (xa - xx) / tw), int((TOP - ya) / mpp), int(gm.width * (xb - xx) / tw), int((TOP - yb) / mpp)))
     a = piece.getchannel('A').point(lambda v: int(v * al)); piece.putalpha(a); put(piece, xa, yb, xb - xa, ya - yb)
@@ -67,10 +68,10 @@ for i in range(4):
     put(T('coin_%d' % i), 18 + i * 0.7, 0.35, 0.36 * T('coin_%d' % i).width / T('coin_%d' % i).height, 0.36)
 put(T('brick_stone'), 9.6, 1.25 - 0.55 + 0.08, 2.2, 0.55)
 meta = json.load(open(G + 'sprites.json')); m = meta['sprites']['run_4']; k = ppm / meta['art_ppm']
-g = Image.open(G + 'run_4.png').convert('RGBA'); g = g.resize((int(g.width * k), int(g.height * k)))
+g = Image.open(G + os.environ.get('SKIN', '') + 'run_4.png').convert('RGBA'); g = g.resize((int(g.width * k), int(g.height * k)))
 ax, ay = P(2.22, meta['belly_y_m']); gx, gy2 = int(ax - m['anchor']['x'] * k), int(ay - m['anchor']['y'] * k)
 if SUGGEST:
     al = g.getchannel('A').point(lambda v: 255 if v > 128 else 0).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.5))
     glow = Image.new('RGBA', g.size, (255, 240, 190, 0)); glow.putalpha(al); img.alpha_composite(glow, (gx, gy2))
 img.alpha_composite(g, (gx, gy2))
-img.convert('RGB').save('docs/scene_suggest.png' if SUGGEST else 'docs/scene_mock.png'); print('ok')
+img.convert('RGB').save(os.environ.get('OUT', 'docs/scene_mock.png')); print('ok')

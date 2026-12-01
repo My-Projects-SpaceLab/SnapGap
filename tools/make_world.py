@@ -6,6 +6,7 @@ Each picture is cut from its light-grey background (tools/cut_objects.py); the r
 separated from the stone around them by colour (purple / black ring, teal stone).
 Run:  python3 tools/make_world.py
 """
+import json
 import os
 import sys
 
@@ -127,8 +128,8 @@ def ground(out, pics):
         w = np.linspace(0, 1, ov)[None, :, None]
         return l[:, -ov:] * (1 - w) + r[:, :ov] * w
     mid = np.concatenate([a_[:, ov:-ov], blend(a_, b_), b_[:, ov:-ov], blend(b_, a_)], 1)
-    Image.fromarray(np.clip(mid, 0, 255).astype(np.uint8)).save(os.path.join(out, "ground_mid.png"))
-    for old in ("ground_mid_a.png", "ground_mid_b.png"):
+    Image.fromarray(np.clip(mid, 0, 255).astype(np.uint8)).save(os.path.join(out, "ground_mid_grass.png"))
+    for old in ("ground_mid_a.png", "ground_mid_b.png", "ground_mid.png", "ground_end_right.png", "ground_end_left.png"):
         if os.path.exists(os.path.join(out, old)):
             os.remove(os.path.join(out, old))
     # end pieces: solid soil under the inner columns
@@ -150,7 +151,7 @@ def ground(out, pics):
                 a[y1 - 12:y1 + 1, x, :3] = a[y1 - 12:y1 + 1, x, :3] * f + sc[y1 - 12:y1 + 1] * (1 - f)
                 a[y1 + 1:, x, :3] = sc[y1 + 1:]
                 a[y1 - 12:, x, 3] = 255
-        Image.fromarray(a.astype(np.uint8)).save(os.path.join(out, n + ".png"))
+        Image.fromarray(a.astype(np.uint8)).save(os.path.join(out, n + "_grass.png"))
     print("land soil colour", (col / 255).round(3))
 
 
@@ -209,6 +210,75 @@ def hills_and_islands(out, H):
     print("hills", w, h - t0, "islands", len(isl))
 
 
+LAND_TOP_M = 0.53       # every land picture: its top is this far above the running line (= main.gd GROUND_TOP_M)
+
+
+def land_set(out, name, ppm, mids, end_r, end_l):
+    """D89: one land style from the owner's pictures. Every piece is put on a 4 m tall canvas with the
+    surface you run on (given per piece, in picture rows) at the same line; below the picture the
+    land goes on as its own dark colour (no sky under the land). Returns that dark colour."""
+    a = mids[0][0]                                              # the land's colour near its bottom
+    deep = a[int(a.shape[0] * 0.86):int(a.shape[0] * 0.92), int(a.shape[1] * 0.1):int(a.shape[1] * 0.9)]
+    dc = deep[deep[..., 3] > 200][:, :3].mean(0) * 0.75
+    Hc = round(GROUND_H_M * ppm)
+
+    def canvas(src, surf, fill_all):
+        h, w = src.shape[:2]
+        off = round(LAND_TOP_M * ppm) - surf
+        c = np.zeros((Hc, w, 4))
+        y0, sy = max(0, off), max(0, -off)
+        hh = min(h - sy, Hc - y0)
+        c[y0:y0 + hh] = src[sy:sy + hh]
+        for x in range(w):
+            col = c[:, x, 3] > 200
+            if not col.any():
+                continue
+            yb = np.nonzero(col)[0].max()
+            if fill_all or src[min(h - 1, int(h * 0.85)), x, 3] > 200:     # a cliff, not the broken end
+                f = np.linspace(1, 0, 16)[:, None]
+                c[yb - 15:yb + 1, x, :3] = c[yb - 15:yb + 1, x, :3] * f + dc * (1 - f)
+                c[yb + 1:, x, :3] = dc
+                c[yb - 15:, x, 3] = 255
+        return c
+
+    mid = np.concatenate([canvas(p, sf, True) for p, sf in mids], 1)
+    Image.fromarray(mid.astype(np.uint8)).save(os.path.join(out, f"ground_mid_{name}.png"))
+    Image.fromarray(canvas(end_r[0], end_r[1], False).astype(np.uint8)).save(os.path.join(out, f"ground_end_right_{name}.png"))
+    Image.fromarray(canvas(end_l[0], end_l[1], False).astype(np.uint8)).save(os.path.join(out, f"ground_end_left_{name}.png"))
+    return [round(float(v) / 255, 3) for v in dc]
+
+
+def lands(out, H):
+    """D89: the land styles: frost 0-2 km, purple crystal 2-4 km, stone with tiles 4-7 km (main.gd picks)"""
+    def cut(f, i=0):
+        return np.asarray(objects(os.path.join(H, f), min_size=20000)[i][1]).astype(float)
+    soil = {"grass": [0.047, 0.047, 0.118]}
+    soil["frost"] = land_set(out, "frost", 150, [(cut("land_frost_mid.webp"), 40)],
+                             (cut("land_frost_end_right.webp"), 25), (cut("land_frost_end_left.webp"), 25))
+    soil["purple"] = land_set(out, "purple", 130, [(cut("land_purple_mid.webp"), 30)],
+                              (cut("land_purple_ends.webp", 0), 30), (cut("land_purple_ends.webp", 1), 30))
+    t0, t1 = cut("land_tile_ends.webp", 0), cut("land_tile_ends.webp", 1)
+    soil["tile"] = land_set(out, "tile", 150, [(t0[:, :int(t0.shape[1] * 0.6)], 28), (t1[:, int(t1.shape[1] * 0.42):int(t1.shape[1] * 0.86)], 28)],
+                            (t0, 28), (t1, 28))
+    with open(os.path.join(out, "lands.json"), "w") as f:
+        json.dump({"soil": soil}, f, indent=1)
+    print("lands", soil)
+
+
+def lava_skin(img):
+    """D89: the stone wall as dark rock with glowing orange lines between the stones (owner's pick)"""
+    a = np.asarray(img.convert("RGBA")).astype(float)
+    rgb = a[..., :3]
+    lum = rgb @ [0.3, 0.59, 0.11]
+    solid = a[..., 3] > 200
+    n = np.clip(lum / np.percentile(lum[solid], 95), 0, 1.2)
+    p10 = np.percentile(n[solid], 10)
+    glow = np.clip((p10 + 0.04 - n) / 0.12, 0, 1)[..., None]
+    dark = np.clip(np.array([80.0, 72.0, 100.0])[None, None, :] * n[..., None] ** 1.1, 0, 255)
+    out = np.clip(dark * (1 - glow) + np.array([255.0, 125.0, 40.0]) * glow, 0, 255)
+    return Image.fromarray(np.dstack([out, a[..., 3]]).astype(np.uint8))
+
+
 def hd(out):
     from PIL import ImageEnhance, ImageOps
     H = os.path.join(SRC, "hd")
@@ -243,6 +313,7 @@ def hd(out):
     # background: sky (as is), hills (grey removed) and the floating islands as separate pieces
     Image.open(os.path.join(H, "sky.webp")).convert("RGBA").save(os.path.join(out, "bg_sky.png"))
     hills_and_islands(out, H)
+    lands(out, H)
     # sky effects: meteor, gold shooting star, blue comet, sparkles (left to right in the picture)
     met = sorted(objects(os.path.join(H, "meteors.webp"), min_size=2000, light=150, chroma=14), key=lambda o: o[0][0])
     for name, o in zip(("fx_meteor", "fx_star", "fx_comet", "fx_sparkles"), met):
@@ -271,7 +342,7 @@ def ring_only(img, keep_dark=True):
 def main():
     os.makedirs(OUT, exist_ok=True)
     col = objects(os.path.join(SRC, "wall_stone_column.webp"))[0][1]
-    col.save(os.path.join(OUT, "wall_stone.png"))
+    lava_skin(col).save(os.path.join(OUT, "wall_stone.png"))     # D89: dark + lava look
     ws = objects(os.path.join(SRC, "walls_sheet.webp"))
     for name, i in (("wall_glass", 2), ("wall_drop", 3)):
         ws[i][1].save(os.path.join(OUT, name + ".png"))
@@ -317,6 +388,8 @@ def main():
     # (120 px per metre) with a good filter: much sharper than the game shrinking it 5-10x on the fly.
     # Pictures that are stretched (platforms, crumbles, glass) keep their full size.
     for f in sorted(os.listdir(OUT)):
+        if not f.endswith(".png"):
+            continue
         n = f[:-4]
         h_m = DRAWN_H_M.get(n)
         if h_m is None:
@@ -332,7 +405,8 @@ def main():
         sharpen(im).save(os.path.join(OUT, f))
 
     for f in sorted(os.listdir(OUT)):
-        im = Image.open(os.path.join(OUT, f)); print(f, im.size)
+        if f.endswith(".png"):
+            im = Image.open(os.path.join(OUT, f)); print(f, im.size)
 
 
 if __name__ == "__main__":
