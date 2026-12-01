@@ -1297,6 +1297,23 @@ func find_target() -> Dictionary:
 	return {}
 
 
+func coin_hidden(c: Dictionary) -> bool:
+	## D71: coins inside a wall are hidden in it: you only see them through the hole you make
+	for w in objs:
+		if w["t"] != "wall" or w["broken"]:
+			continue
+		if c["x"] < w["x"] or c["x"] > w["x"] + w["w"]:
+			continue
+		var b0 := float(w.get("base", 0.0)) + float(w.get("drop_y", 0.0))
+		if c["y"] < b0 or c["y"] > Tuning.WALL_H:
+			continue
+		if w["hole"] == null or not w["hole"].get("locked", true):
+			return true
+		var band := hole_band(w["hole"])
+		return c["y"] < band.x or c["y"] > band.y
+	return false
+
+
 func power_keys(m: float) -> Array:
 	## D66: power-ups unlocked at this distance (auto-hole only from 1,000 m)
 	var out: Array = []
@@ -1851,13 +1868,12 @@ func _draw() -> void:
 					draw_line(a2, a2 + Vector2(0, -(o["y1"] - o["y0"]) * ppm), Color(0.5, 0.25, 0.12), 2)
 					bx += 0.5
 				draw_rect(Rect2(br.position, Vector2(br.size.x, 3)), Color(0.95, 0.65, 0.4))
-		elif o["t"] == "mark" and not tutorial and (Tuning.stage_index(run_m()) <= Tuning.JUMP_HINT_STAGES or show_debug or not test_tpl.is_empty()):
+		elif o["t"] == "mark" and not tutorial and show_debug:
+			# D71: jump-spot arrows and jump paths are for dev mode (F3) / the test bench only
 			# a small glowing arrow on the surface: "jump here"
 			var hp := w2s(v, o["x"] + Tuning.HITBOX_W * 0.5, o["y"])
 			var glow := Color(0.5, 1.0, 0.6, 0.55)
 			draw_colored_polygon(PackedVector2Array([hp + Vector2(-9, -2), hp + Vector2(9, -2), hp + Vector2(0, -16)]), glow)
-			if not (show_debug or not test_tpl.is_empty()):
-				continue
 			var pts := Piece.jump_points(maxf(speed, 1.0), not o["tap"], o["y"])
 			var line := PackedVector2Array()
 			for q in pts:
@@ -1871,6 +1887,8 @@ func _draw() -> void:
 			draw_circle(pp, Tuning.POWER_R * ppm, pcol)
 			text(Tuning.POWER_LABELS[o["k"]], pp, 18, Color(0.1, 0.05, 0.15))
 		elif o["t"] == "coin" and not o["taken"]:
+			if coin_hidden(o):
+				continue
 			var cp := w2s(v, o["x"], o["y"])
 			draw_circle(cp, Tuning.COIN_R * ppm, Color(1.0, 0.82, 0.2))
 			draw_circle(cp + Vector2(-3, -3), Tuning.COIN_R * ppm * 0.35, Color(1.0, 0.95, 0.7))

@@ -16,7 +16,7 @@ stage_from = 4
 difficulty = "hard"
 weight = 1.0
 design_speed = 8.0
-notes = "Combo (hard): under, wood, roof, glass."
+notes = "Combo (hard): under, wood, roof, glass. + leap, roof"
 
 [node name="gap1" parent="." instance=ExtResource("5")]
 position = Vector2(128.0, -0.0)
@@ -79,3 +79,35 @@ width_m = 6.0
 
 [node name="glass1" parent="." instance=ExtResource("6")]
 position = Vector2(2176.0, -0.0)
+
+[node name="takeoff3" parent="." instance=ExtResource("8")]
+position = Vector2(2301.4, -0.0)
+
+[node name="gap2" parent="." instance=ExtResource("5")]
+position = Vector2(2368.0, -0.0)
+width_m = 2.5
+
+[node name="coin11" parent="." instance=ExtResource("3")]
+position = Vector2(2443.5, -119.2)
+
+[node name="coin12" parent="." instance=ExtResource("3")]
+position = Vector2(2494.7, -127.6)
+
+[node name="coin13" parent="." instance=ExtResource("3")]
+position = Vector2(2545.9, -114.0)
+
+[node name="spring2" parent="." instance=ExtResource("7")]
+position = Vector2(2758.4, -0.0)
+
+[node name="coin14" parent="." instance=ExtResource("3")]
+position = Vector2(2878.7, -159.2)
+
+[node name="coin15" parent="." instance=ExtResource("3")]
+position = Vector2(2929.9, -183.6)
+
+[node name="coin16" parent="." instance=ExtResource("3")]
+position = Vector2(2981.1, -191.7)
+
+[node name="brick3" parent="." instance=ExtResource("2")]
+position = Vector2(3046.4, -160.0)
+width_m = 6.0

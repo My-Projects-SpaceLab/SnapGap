@@ -8,9 +8,9 @@ extends RefCounted
 #   0 m: 8.0  |  300 m: 8.6  |  600 m: 9.2  |  1,000 m: 9.8  |  2,000 m: 11.0  |  cap 13.0 m/s
 const SPEED_START := 8.0
 # D61: speed by distance, straight lines between these points (m, m/s). Edit freely.
-# Feels like: 9 m/s at ~45 s, 10 at ~60 s, 11 at ~80 s, then slower to 13.
-const SPEED_KNOTS := [[0.0, 8.0], [360.0, 9.0], [500.0, 10.0], [710.0, 11.0], [1300.0, 12.0], [2200.0, 13.0]]
-const SPEED_GAIN := 5.0               # top speed = start + gain (13); the curve itself is SPEED_KNOTS
+# D72 (owner): training at 8; then 10 m/s by ~30 s, 11 by ~45 s, then +1 every 200 m up to 14 (~95 s).
+const SPEED_KNOTS := [[0.0, 8.0], [30.0, 8.1], [255.0, 10.0], [405.0, 11.0], [605.0, 12.0], [805.0, 13.0], [1005.0, 14.0]]
+const SPEED_GAIN := 6.0               # top speed = start + gain (14); the curve itself is SPEED_KNOTS
 const SPEED_SCALE := 2200.0
 const TUTORIAL_SPEED := 1.0           # tutorial runs at start speed
 const ACCEL := 3.0                    # speed moves toward its target by at most this (m/s per s)

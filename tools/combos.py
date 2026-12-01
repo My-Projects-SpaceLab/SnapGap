@@ -214,53 +214,66 @@ def plat(s, x, L, coins=0):
     return x + L
 
 
+TIER = {"t": "medium"}     # the water combo being built (wider gaps when hard)
+
+
 def w_hop(s, x, r):
-    g = r.choice([1.4, 1.8, 2.2])
+    # a tap across a wide gap (near the longest a tap can reach)
+    g = r.choice([2.6, 2.8, 3.0] if TIER["t"] == "medium" else [3.0, 3.2, 3.4])
     s.take(x - 0.6, hold=False, y0=S_TOP, coins=3)
     return plat(s, x + g, r.choice([3.0, 4.0]))
 
 
 def w_leap(s, x, r):
-    g = r.choice([3.0, 3.5])
+    # a full hold across a really wide gap: the edge of what a jump can do
+    g = r.choice([4.2, 4.5, 4.7] if TIER["t"] == "medium" else [4.7, 5.0, 5.3])
     s.take(x - 0.6, y0=S_TOP, coins=3)
     return plat(s, x + g, 4.0, 2)
 
 
 def w_float(s, x, r):
-    # up onto a floating brick, run, drop back down to sea level
+    # up onto a floating brick (maybe a wall on it), run, drop back down to sea level far away
     s.take(x - 0.8, y0=S_TOP)
     f = x + 1.0
-    s.add("brick", f, S_TOP + 1.25, width_m=5.0); s.coins_line(f + 1.0, 3, S_TOP + 1.25)
-    return plat(s, f + 6.6, 4.0)
+    s.add("brick", f, S_TOP + 1.25, width_m=6.0)
+    if r.random() < 0.5:
+        s.add("wall", f + 2.6, S_TOP + 1.25); s.coins_line(f + 3.8, 2, S_TOP + 1.25)
+    else:
+        s.coins_line(f + 1.0, 3, S_TOP + 1.25)
+    return plat(s, f + 8.4, 4.0)
 
 
 def w_stairs(s, x, r):
     s.take(x - 0.8, y0=S_TOP)
-    a = x + 1.0
+    a = x + 1.2
     s.add("brick", a, S_TOP + 1.25, width_m=3.6)
     s.take(a + 2.2, y0=S_TOP + 1.25)
-    b = a + 4.4
+    b = a + 5.0
     s.add("brick", b, S_TOP + 2.5, width_m=4.5); s.coins_line(b + 1.0, 3, S_TOP + 2.5)
-    return plat(s, b + 6.2, 4.0)
+    return plat(s, b + 7.4, 4.0)
 
 
 def w_crumble(s, x, r):
     n = r.choice([2, 3])
     s.take(x - 0.6, hold=False, y0=S_TOP)
-    bx = x + 1.2
+    bx = x + 1.8
     for i in range(n):
-        s.add("crumble", bx, S_TOP, width_m=2.2); s.coins_line(bx + 0.6, 2, S_TOP)
-        s.take(bx + 1.4, y0=S_TOP, hold=False)
-        bx += 3.8
-    return plat(s, bx, 4.0)
+        s.add("crumble", bx, S_TOP, width_m=2.0); s.coins_line(bx + 0.6, 2, S_TOP)
+        s.take(bx + 1.2, y0=S_TOP, hold=False)
+        bx += 4.2
+    return plat(s, bx + 0.4, 4.0)
 
 
 def w_wall(s, x, r):
-    e = plat(s, x, 7.0)
-    w = r.choice([0.5, 0.5, 3.0])
-    s.add("wall", x + 2.5, S_TOP, width_m=w)
-    s.coins_line(x + 2.5 + (0.6 if w > 1 else 1.2), 3, S_TOP)
-    return e + (w - 0.5)
+    # a wall of any kind standing on a platform
+    kind, w = r.choice([("wall", 0.5), ("wall", 3.0), ("wall", 4.5), ("wood", 1.5), ("red", 0.5), ("dropwall", 0.5)])
+    e = plat(s, x, 4.0 + w + 2.0)
+    s.add(kind, x + 2.5, S_TOP, width_m=w)
+    if w > 1.0:
+        s.coins_line(x + 2.8, max(int(w / C["COIN_LINE_GAP"]) - 1, 2), S_TOP)
+    else:
+        s.coins_line(x + 3.8, 2, S_TOP)
+    return e
 
 
 def w_hurdle(s, x, r):
@@ -269,33 +282,61 @@ def w_hurdle(s, x, r):
     return e
 
 
-def w_spring(s, x, r):
-    e = plat(s, x, 2.6)
-    s.add("spring", x + 0.8, S_TOP)
-    M.spring_coins(s, x + 0.8, 3, S_TOP)
-    land = x + 0.8 + land_after(len(M.spring_path(S_TOP)))
-    return plat(s, land - 3.0, 6.0)
-
-
-def w_drop(s, x, r):
-    e = plat(s, x, 7.0)
-    s.add("dropwall", x + 3.0, S_TOP); s.coins_line(x + 4.2, 2, S_TOP)
+def w_wall_hop(s, x, r):
+    # throw, then jump right away: two thumbs, one after the other
+    e = plat(s, x, 9.0)
+    s.add(r.choice(["wall", "red", "dropwall"]), x + 2.0, S_TOP); s.coins_line(x + 3.0, 1, S_TOP)
+    s.take(x + 3.8, hold=False, y0=S_TOP, coins=3); s.add("hurdle", x + 5.4, S_TOP)
     return e
+
+
+def w_hop_wall(s, x, r):
+    # jump, and throw the moment you land
+    e = plat(s, x, 9.0)
+    s.take(x + 1.0, hold=False, y0=S_TOP, coins=3); s.add("hurdle", x + 2.6, S_TOP)
+    s.add(r.choice(["wall", "wood", "red"]), x + 6.0, S_TOP)
+    return e + 1.0
+
+
+def w_triple(s, x, r):
+    # wall, hurdle, wall on one long platform: what do I press?
+    e = plat(s, x, 13.0)
+    s.add("wall", x + 2.0, S_TOP); s.coins_line(x + 3.0, 1, S_TOP)
+    s.take(x + 4.2, hold=False, y0=S_TOP, coins=3); s.add("hurdle", x + 5.8, S_TOP)
+    s.add(r.choice(["wall", "red", "glass"]), x + 9.6, S_TOP); s.coins_line(x + 10.6, 2, S_TOP)
+    return e
+
+
+def w_spring(s, x, r):
+    # a spring pad on a platform throws you high; a wall waits at the top of the arc
+    sx = x + 0.8
+    s.add("spring", sx, S_TOP)
+    M.spring_coins(s, sx, 3, S_TOP)
+    p = M.spring_path(S_TOP)
+    k = max(range(len(p)), key=lambda i: p[i]) + int(round(C["AIR_CONTACT_AFTER_PEAK"] / DT))
+    wx = sx + 0.1 - HB_W + HB_W + V * DT * (k + 1)
+    land = sx + land_after(len(p))
+    plat(s, x, 2.6)
+    s.add("brick", wx - 0.6, S_TOP, width_m=land - wx + 4.6)     # the wall stands on the far platform
+    s.add("wall", wx, S_TOP, air=True)
+    return land + 4.0
 
 
 def w_short(s, x, r):
     for i in range(3):
         s.take(x - 0.5, hold=False, y0=S_TOP, coins=1 if i == 1 else 0)
-        x = plat(s, x + 1.6, 1.8)
+        x = plat(s, x + 2.2, 1.6)
     return x
 
 
 WATER = {"hop": w_hop, "leap": w_leap, "float": w_float, "stairs": w_stairs, "crumble": w_crumble,
-         "wall": w_wall, "hurdle": w_hurdle, "spring": w_spring, "drop": w_drop, "short": w_short}
-W_REST = {"medium": 1.2, "hard": 0.4}
+         "wall": w_wall, "hurdle": w_hurdle, "spring": w_spring, "short": w_short,
+         "wallhop": w_wall_hop, "hopwall": w_hop_wall, "triple": w_triple}
+W_REST = {"medium": 0.9, "hard": 0.3}
 
 
 def water_combo(name, tier, r, exit_=False):
+    TIER["t"] = tier
     for _ in range(12):
         n = r.randint(3, 4) if tier == "medium" else r.randint(4, 6)
         seq = []
@@ -327,7 +368,7 @@ def water_combo(name, tier, r, exit_=False):
 
 def ok(s):
     M.fit(s)
-    for v in (8.0, 10.0, 13.0):
+    for v in (8.0, 11.0, 14.0):
         passed, got, tot = M.check(s, v)
         if not passed or got < tot:
             return False
@@ -338,25 +379,27 @@ def ok(s):
 PLAN = {2: (2, 0), 3: (2, 1), 4: (2, 2), 5: (2, 2), 6: (2, 2), 7: (3, 3), 8: (2, 4)}
 
 
-def build_all(seed=2026):
+def build_all(seed=2026, land=True, sea=True):
     r = random.Random(seed)
     out, i = [], 100          # s50-s96 are an earlier build kept as files (owner): never overwrite them
-    for stage, (nm, nh) in PLAN.items():
+    for stage, (nm, nh) in (PLAN.items() if land else []):
         for tier, n in (("medium", nm), ("hard", nh)):
             for _ in range(n):
                 s = land_combo(f"s{i}", stage, tier, r)
                 if s is not None:
                     out.append(s)
                     i += 1
+    if not sea:
+        return out
     i = 130
-    for tier, n in (("medium", 6), ("hard", 6)):
+    for tier, n in (("medium", 8), ("hard", 10)):
         for _ in range(n):
             s = water_combo(f"s{i}_sea", tier, r)
             if s is not None:
                 out.append(s)
                 i += 1
     for j in range(2):
-        s = water_combo(f"s{145 + j}_sea_exit", "medium", r, exit_=True)
+        s = water_combo(f"s{150 + j}_sea_exit", "medium", r, exit_=True)
         if s is not None:
             out.append(s)
     return out

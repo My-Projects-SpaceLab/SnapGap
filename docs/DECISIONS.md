@@ -308,3 +308,17 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - `tools/combos.py`: a library of small moves designed from the physics (land: wall, wide wall, glass, wood, red, drop, hop, leap, triple hurdle, spring shot, spring roof, under-ground run, crumble chain, high road, drop + hop; sea: hop, leap, floating brick, stairs up, crumble line, wall / hurdle / drop wall on a platform, spring, short-platform rhythm).
 - A combo chains 2–6 moves (at least 3 different ones for medium / hard) using only pieces unlocked at its stage, with less rest for harder tiers. Every combo must pass the bot at 8, 10 and 13 m/s with every coin, or it is thrown away. Fixed seed: the same sections every time.
 
+## D71 — Hidden wall coins; hints only in dev mode (2026-12-01, owner)
+- Coins inside a wall are hidden: you see them only through the hole you make (they are still there to collect).
+- The jump-spot arrows and the white jump paths show only in dev mode (F3) and the test bench, never in real play.
+
+## D72 — Speed to 14 (2026-12-01, owner)
+- Training at 8 m/s. Then 10 m/s by ~30 s, 11 by ~45 s, then +1 m/s every 200 m: 12 at 605 m, 13 at 805 m, 14 (top) at 1,005 m (~95 s). `SPEED_KNOTS`.
+- Sections stretch with speed, so jumps and bricks keep their timing; every section is now checked at 8, 11 and 14 m/s.
+
+## D73 — Fewer copies, harder combos, a harder sea (2026-12-01, owner)
+- Land combos more than 70% the same as another section (same order of pieces) were removed: s53, s69, s101, s103, s105, s106, s109, s110, s112, s113, s117, s118, s121, s122. Hand-made sections were kept.
+- The 14 least dense combos got 1–2 more moves (jump + throw mixes, air walls, crumbles, springs) and are medium or harder now.
+- The sea was rebuilt: gaps at the edge of a jump (tap up to 3.4 m, full hold up to 5.3 m on hard), walls of every kind on platforms (normal, wide, big, wood, red, drop), hurdles on platforms, spring + air wall, and throw-then-jump / jump-then-throw / wall-hurdle-wall mixes. 18 sea sections (s130–s147) and 2 exits (s150, s151). The earlier sea sets were removed.
+- Land combos are now kept as files; `make_sections.py` rebuilds only the hand-made starters and the sea.
+

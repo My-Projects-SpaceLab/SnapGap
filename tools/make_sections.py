@@ -250,7 +250,7 @@ def check(sec, v, info=None):
     return True, sum(c[2] for c in coins), len(coins)
 
 
-def fit(sec, speeds=(13.0, 8.0, 10.0)):
+def fit(sec, speeds=(14.0, 8.0, 11.0)):
     """Move every take-off added with fit=True (in order) to the middle of the range where the bot
     gets furthest (passes at all speeds if it can). Then puts its coins on the real path.
     Coarse scan (0.12 m) then a fine one (0.04 m) around the best spots."""
@@ -696,7 +696,9 @@ def main():
     for f in CREATIVE:
         S.append(fit(f()))
     import combos                       # D69: combo sections (land medium / hard, the sea)
-    S.extend(combos.build_all())
+    # land combos (s50-s78, s100-s122) are kept as files: the owner tested / pruned them.
+    # Only the sea is rebuilt here.
+    S.extend(combos.build_all(land=False))
 
     # D69: stage, difficulty and intro for every section (intro = comes first when its stage starts)
     for sec in S:
@@ -708,7 +710,7 @@ def main():
     print("\nbot check (perfect timing, positions stretched by speed like the game):")
     for sec in S:
         row = []
-        for v in (8.0, 10.0, 13.0):
+        for v in (8.0, 11.0, 14.0):
             ok, got, tot = check(sec, v)
             row.append(f"{v:4.1f} m/s {'pass' if ok else 'FAIL'} coins {got}/{tot}")
         print(f"  {sec.name:22} " + " | ".join(row))

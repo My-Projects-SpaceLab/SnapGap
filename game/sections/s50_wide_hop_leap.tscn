@@ -13,7 +13,7 @@ stage_from = 2
 difficulty = "medium"
 weight = 1.0
 design_speed = 8.0
-notes = "Combo (medium): wide, hop, leap."
+notes = "Combo (medium): wide, hop, leap. + hop, triple"
 
 [node name="wall1" parent="." instance=ExtResource("6")]
 position = Vector2(128.0, -0.0)
@@ -62,3 +62,46 @@ position = Vector2(1248.0, -127.6)
 
 [node name="coin10" parent="." instance=ExtResource("2")]
 position = Vector2(1299.2, -114.0)
+
+[node name="takeoff3" parent="." instance=ExtResource("5")]
+position = Vector2(1437.4, -0.0)
+tap = true
+
+[node name="coin11" parent="." instance=ExtResource("2")]
+position = Vector2(1498.4, -67.1)
+
+[node name="hurdle2" parent="." instance=ExtResource("4")]
+position = Vector2(1542.4, -0.0)
+
+[node name="coin12" parent="." instance=ExtResource("2")]
+position = Vector2(1549.6, -82.7)
+
+[node name="coin13" parent="." instance=ExtResource("2")]
+position = Vector2(1600.8, -69.5)
+
+[node name="takeoff4" parent="." instance=ExtResource("5")]
+position = Vector2(1785.6, -0.0)
+
+[node name="coin14" parent="." instance=ExtResource("2")]
+position = Vector2(1876.5, -94.7)
+
+[node name="coin15" parent="." instance=ExtResource("2")]
+position = Vector2(1927.7, -119.2)
+
+[node name="hurdle3" parent="." instance=ExtResource("4")]
+position = Vector2(1932.8, -0.0)
+
+[node name="hurdle4" parent="." instance=ExtResource("4")]
+position = Vector2(1955.2, -0.0)
+
+[node name="hurdle5" parent="." instance=ExtResource("4")]
+position = Vector2(1977.6, -0.0)
+
+[node name="coin16" parent="." instance=ExtResource("2")]
+position = Vector2(1978.9, -127.6)
+
+[node name="coin17" parent="." instance=ExtResource("2")]
+position = Vector2(2030.1, -114.0)
+
+[node name="coin18" parent="." instance=ExtResource("2")]
+position = Vector2(2081.3, -71.6)
