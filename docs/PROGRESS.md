@@ -2,6 +2,14 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 21 — 2026-12-01 (shield)
+
+**Owner:** keep the hard sections (players retry to win); shield as a bubble, one life against anything, then a speed drop that eases back over 35 s; how are power-ups placed?
+
+**Done** (D74): shield bubble, saves from anything once (falls bounce you out), speed 75% easing back over 35 s.
+
+**Not tested in Godot yet.**
+
 ## Session 20 — 2026-12-01 (speed to 14, hidden coins, fewer copies, harder sea)
 
 **Owner:** remove sections more than 70% alike; sea harder (wider gaps, walls, hurdles, springs, jump / throw mixes); coins inside walls hidden; easy combos harder (keep ~10 easy); speed 10 by 30 s, 11 by 45 s, then up to 14; white jump lines and jump triangles only in dev mode.

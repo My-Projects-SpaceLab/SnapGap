@@ -166,6 +166,13 @@ const POWER_NAMES := {"magnet": "MAGNET", "shield": "SHIELD", "auto": "AUTO HOLE
 const MAGNET_R := 4.0
 const MAGNET_PULL := 14.0             # m/s
 const SHIELD_INVULN_S := 0.6
+# D74: the shield saves you once from anything: a wall, a hurdle, a step, a gap, the water, a cliff.
+# A fall is saved by bouncing you up (again and again for SHIELD_RESCUE_S) until you land on something.
+# Then speed drops to SHIELD_SLOW of what it was and eases back over SHIELD_RECOVER_S.
+const SHIELD_RESCUE_S := 2.0
+const SHIELD_BOUNCE_V := 10.5
+const SHIELD_SLOW := 0.75
+const SHIELD_RECOVER_S := 35.0
 
 # ============================ STREAK BONUS ============================
 const FEVER_STREAK := 5               # Perfects in a row

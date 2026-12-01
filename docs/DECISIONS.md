@@ -322,3 +322,9 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - The sea was rebuilt: gaps at the edge of a jump (tap up to 3.4 m, full hold up to 5.3 m on hard), walls of every kind on platforms (normal, wide, big, wood, red, drop), hurdles on platforms, spring + air wall, and throw-then-jump / jump-then-throw / wall-hurdle-wall mixes. Sea sections more than 70% alike (pieces other than the platforms) were replaced by new distinct ones: 16 sea sections (s130–s149) and 2 exits (s150, s151). The earlier sea sets were removed.
 - Combo and sea sections are now kept as files; `make_sections.py` rebuilds only the hand-made starters s01–s48. All 88 sections pass the bot at 8, 11 and 14 m/s with every coin.
 
+## D74 — Shield (2026-12-01, owner)
+- A bubble is drawn around the runner while the shield is on.
+- It saves you once from anything: walls, hurdles, steps, gaps, the water, cliff edges. No time limit.
+- A fall is saved by bouncing you up (and again, for up to 2 s) until you land on something; walls cannot hurt you meanwhile.
+- After it is used, speed drops to 75% of the curve and eases back over 35 s (smooth, like every speed change).
+

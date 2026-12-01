@@ -100,6 +100,8 @@ var next_power_m := Tuning.POWER_FIRST_M
 var power_t := {}                # kind -> seconds left (magnet / auto / double)
 var shield_on := false
 var invuln_t := 0.0
+var rescue_t := 0.0              # D74: shield saved a fall: keep bouncing up until you land
+var slow_t := 0.0                # D74: after the shield is used, speed eases back over this time
 # hand-made sections (res://sections/*.tscn) and the section test bench
 var sections: Array = []
 var last_section := ""
@@ -224,6 +226,8 @@ func reset_world() -> void:
 	power_t = {}
 	shield_on = false
 	invuln_t = 0.0
+	rescue_t = 0.0
+	slow_t = 0.0
 
 
 func run_m() -> float:
@@ -871,6 +875,12 @@ func step(dt: float) -> void:
 	# ---- speed: smooth curve x breather dip x tutorial ----
 	update_breather(dt)
 	var target := Tuning.speed_at(run_m()) * dip_mul
+	if slow_t > 0.0:
+		# D74: shield used: speed dropped, eases back to the curve over SHIELD_RECOVER_S
+		slow_t = maxf(0.0, slow_t - dt)
+		var kk := 1.0 - slow_t / Tuning.SHIELD_RECOVER_S
+		kk = kk * kk * (3.0 - 2.0 * kk)
+		target *= Tuning.SHIELD_SLOW + (1.0 - Tuning.SHIELD_SLOW) * kk
 	if test_speed > 0.0:
 		target = test_speed
 	if fever_t > 0.0:
@@ -896,6 +906,8 @@ func step(dt: float) -> void:
 	if fever_t > 0.0:
 		fever_t -= dt
 	# power-up timers and effects
+	if rescue_t > 0.0:
+		rescue_t = 0.0 if on_ground else rescue_t - dt   # landed on something: rescue over
 	if invuln_t > 0.0:
 		invuln_t -= dt
 	for k in power_t.keys():
@@ -1204,12 +1216,23 @@ func runner_physics(dt: float) -> void:
 		if ry >= -Tuning.LAND_SNAP_UP and vy <= Tuning.LAND_SNAP_VY:
 			land(0.0)                  # feet just under the edge: forgiving pop up onto it
 		else:
-			die("HIT THE EDGE", null)
+			if rescue_t > 0.0:
+				land(0.0)                  # shield rescue: pop up onto the edge
+			else:
+				die("HIT THE EDGE", null)
 			return
+	if rescue_t > 0.0 and not on_ground and vy < 0.0 and ry < -0.6 and over_pit() and not over_water():
+		shield_bounce()                    # D74: bounce out of a gap early enough to clear it
 	if not on_ground and ry < Tuning.SPLASH_Y and over_water():
+		if rescue_t > 0.0:
+			shield_bounce()
+			return
 		die("SPLASH!", null)
 		return
 	if ry < Tuning.FALL_DEATH_Y:
+		if rescue_t > 0.0:
+			shield_bounce()
+			return
 		die("FELL!", null)
 
 
@@ -1576,18 +1599,49 @@ func near_miss_check(o: Dictionary) -> void:
 		say("NICE!", Color(0.5, 1.0, 0.6))
 
 
+func draw_shield(v: Dictionary) -> void:
+	## D74: a bubble around the runner while the shield is on; it flickers while it is saving you
+	if state == "dead":
+		return
+	var on := shield_on or (invuln_t > 0.0 and fmod(Time.get_ticks_msec() / 80.0, 2.0) < 1.0)
+	if not on:
+		return
+	var col: Color = Tuning.POWERS["shield"]["color"]
+	var c := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + Tuning.HITBOX_H * 0.55)
+	var r := 0.72 * float(v["ppm"]) * (1.0 + 0.04 * sin(Time.get_ticks_msec() / 160.0))
+	draw_circle(c, r, Color(col.r, col.g, col.b, 0.12))
+	draw_arc(c, r, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.8), 3.0)
+	draw_arc(c, r * 0.8, -2.4, -1.6, 12, Color(1, 1, 1, 0.6), 3.0)    # shine
+
+
+func shield_bounce() -> void:
+	vy = Tuning.SHIELD_BOUNCE_V
+	on_ground = false
+	spring_air = true
+	ry = maxf(ry, Tuning.WATER_Y + 0.05) if over_water() else ry
+	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.3, Tuning.POWERS["shield"]["color"], 10, 3.0)
+
+
 func die(cause: String, o) -> void:
 	if invuln_t > 0.0 and o != null:
 		return
-	if shield_on and not tutorial and o != null:
-		# the shield takes the hit: the piece is cleared and you run on
+	if shield_on and not tutorial:
+		# D74: the shield takes the hit (any kind), once. Then speed drops and eases back.
 		shield_on = false
 		invuln_t = Tuning.SHIELD_INVULN_S
-		o["passed"] = true
-		if o["t"] == "block":
-			o["solid"] = false
+		slow_t = Tuning.SHIELD_RECOVER_S
+		if o != null:
+			o["passed"] = true
+			if o["t"] == "block":
+				o["solid"] = false
+		else:
+			# a fall, the water or a cliff: bounce up and keep bouncing until you land
+			rescue_t = Tuning.SHIELD_RESCUE_S
+			invuln_t = Tuning.SHIELD_RESCUE_S
+			shield_bounce()
 		burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Tuning.POWERS["shield"]["color"], 24, 5.0)
 		play("shatter")
+		show_banner("SHIELD SAVED YOU")
 		return
 	Input.vibrate_handheld(60)
 	shake = Tuning.DEATH_SHAKE
@@ -1907,6 +1961,7 @@ func _draw() -> void:
 		draw_rect(Rect2(fp + Vector2(0, -2.5 * ppm), Vector2(0.8, 0.5) * ppm), Color(0.3, 1, 0.5))
 
 	draw_runner(v)
+	draw_shield(v)
 	for q in particles:
 		var c: Color = q["col"]
 		c.a *= 1.0 - q["t"] / q["life"]
