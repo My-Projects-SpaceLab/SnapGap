@@ -140,7 +140,8 @@ def m_drop_hop(s, x, r):
 
 def m_air(s, x, r):
     # jump a hurdle and hole the wall right after the top of the jump, in the air
-    p = M.path(True); k = M.peak(p) + int(round(C["AIR_CONTACT_AFTER_PEAK"] / DT))
+    # D77: touch the wall just before the top, so you pass it while the jump is flattest
+    p = M.path(True); k = M.peak(p) - int(round(0.06 / DT))
     s.take(x, coins=3)
     s.add("hurdle", x + HB_W + V * C["AIR_HURDLE_AT_S"])
     s.add("wall", x + HB_W + V * DT * (k + 1), air=True)

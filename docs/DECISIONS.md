@@ -328,3 +328,19 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - A fall is saved by bouncing you up (and again, for up to 2 s) until you land on something; walls cannot hurt you meanwhile.
 - After it is used, speed drops to 75% of the curve and eases back over 35 s (smooth, like every speed change).
 
+## D75 — Power-up placement and mercy (2026-12-01, owner)
+- The next power-up comes 200, 350 or 400 m after the last (random), on a coin spot of whatever comes next (section or pattern; a designer's power spot in a section is preferred; never a coin hidden in a wall). Random type, not "smart": it must not always be an advantage.
+- Hard area (from 3,500 m): one every 500 m, 60% shields.
+- Mercy: every death is counted per section (saved). After 5–7 deaths in the same section, the next time it comes a shield waits in it, once; then the count starts again.
+- Sections now get power-ups too (before, combos and the sea had none).
+
+## D76 — Order of sections (2026-12-01, owner)
+- Sections come in difficulty runs picked at random: easy-easy-medium, medium-medium-hard, hard-hard-easy, medium-easy-hard-medium, easy-medium-medium, hard-medium-hard-easy, medium-medium-medium, easy-hard-medium. A difficulty the stage does not use becomes the nearest one it does.
+- Intro sections play once ever (saved), so every new game starts with random easy sections, not the same 1, 2, 3.
+
+## D77 — The Hard area from 3,500 m; fair hard sections (2026-12-01, owner)
+- Hard stage from 3,500 m. The six land sections even pros failed were moved there (s67, s70, s72, s73, s75, s115).
+- Found with players better than pro: those sections failed better players more, because a wall holed in the air was touched just after the top of the jump, and in the Hard stage the air hole is small. The checkers now use each stage's real hole room. Each failing wall was moved to its best spot (0.3–0.9 m). Now: beginner 1–4%, average 9–20%, good 40–75%, pro 91–100%.
+- The air-wall move in the combo builder now touches the wall just before the top of the jump.
+- Kept as they are (the few that need a shield or a second life): sea s134, s142, s147 (pro 32–48% at some speeds).
+

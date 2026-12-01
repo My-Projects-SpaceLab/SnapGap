@@ -106,6 +106,10 @@ var slow_t := 0.0                # D74: after the shield is used, speed eases ba
 var sections: Array = []
 var last_section := ""
 var in_water := false            # D69: building the sea right now
+var sec_spans: Array = []        # D75: [x0, x1, name] of placed sections (where did you die?)
+var section_deaths := {}         # D75: deaths per section name (saved)
+var intros_seen: Array = []      # D76: intro sections are played once ever (saved)
+var diff_plan: Array = []        # D76: the current difficulty run
 var intro_queue: Array = []      # D69: intro sections waiting to be placed (new stage reached)
 var intro_stage := -1            # highest stage whose intros were queued
 var test_tpl := {}                # set by play_section.gd: play only this section, on a loop
@@ -152,6 +156,8 @@ func load_save() -> void:
 	best_m = cf.get_value("p", "best_m", 0.0)
 	items = cf.get_value("p", "items", 0)
 	runs_done = cf.get_value("p", "runs_done", 0)
+	section_deaths = cf.get_value("p", "section_deaths", {})
+	intros_seen = cf.get_value("p", "intros_seen", [])
 
 
 func write_save() -> void:
@@ -168,6 +174,8 @@ func write_save() -> void:
 	cf.set_value("p", "best_m", best_m)
 	cf.set_value("p", "items", items)
 	cf.set_value("p", "runs_done", runs_done)
+	cf.set_value("p", "section_deaths", section_deaths)
+	cf.set_value("p", "intros_seen", intros_seen)
 	cf.save(Tuning.SAVE_PATH)
 
 
@@ -201,6 +209,8 @@ func reset_world() -> void:
 	rewind_t = -1.0
 	next_spawn_x = Tuning.FIRST_PIECE_M
 	in_water = false
+	sec_spans.clear()
+	diff_plan.clear()
 	intro_queue.clear()
 	intro_stage = -1
 	speed = 0.0                    # D26: every run starts from standing and speeds up smoothly
@@ -328,6 +338,7 @@ func spawn_ahead() -> void:
 			queue_intros(si)
 			if not intro_queue.is_empty():
 				tpl = intro_queue.pop_front()
+				intros_seen.append(tpl["name"])
 			elif rng.randf() < float(st.get("sections", Tuning.SECTION_SHARE)):
 				tpl = pick_section(si)
 		if not tpl.is_empty():
@@ -343,6 +354,7 @@ func spawn_ahead() -> void:
 		var pat: Dictionary = Tuning.PATTERNS[pname]
 		var pieces: Array = pat["pieces"]
 		var x := next_spawn_x
+		var pat_first := objs.size()
 		var last_need := 0.0
 		for piece in pieces:
 			var kind: String = piece[0]
@@ -350,17 +362,11 @@ func spawn_ahead() -> void:
 			var res: Dictionary = Placement.place(objs, kind, x, st, v, rng)
 			var end_x: float = res["end"]
 			last_need = Placement.need_after(kind, v)
-			# power-ups go on the harder path (top of a jump, on bricks), one every 140-220 m
-			if res["has_spot"] and x - origin >= next_power_m:
-				var keys: Array = power_keys(x - origin)
-				var spot: Vector2 = res["spot"]
-				objs.append({"t": "power", "k": keys[rng.randi() % keys.size()], "x": spot.x, "y": spot.y,
-					"w": 0.0, "taken": false})
-				next_power_m = x - origin + rng.randf_range(Tuning.POWER_EVERY_M[0], Tuning.POWER_EVERY_M[1])
 			x = end_x + last_need + extra * v
 			last_kinds.append(kind)
 			if last_kinds.size() > 2:
 				last_kinds.pop_front()
+		maybe_power(pat_first, next_spawn_x - origin, "")
 		# never less than physics needs, plus up to 50% random extra
 		x += last_need * rng.randf_range(0.0, Tuning.GAP_RANDOM)
 		# rest between patterns alternates short / long: tension, release, tension...
@@ -423,20 +429,33 @@ func pick_section(stage_i: int, zone := "land") -> Dictionary:
 	## D69: sections of this zone unlocked by this stage, weighted by weight x the stage's
 	## easy / medium / hard mix. Never the same section twice in a row.
 	var mix: Dictionary = Tuning.STAGES[stage_i].get("mix", {})
+	# D76: the next difficulty comes from a run (easy-easy-medium, hard-hard-easy, ...)
+	var want := ""
+	if zone == "land":
+		if diff_plan.is_empty():
+			var rr: Array = Tuning.DIFF_RHYTHMS[rng.randi() % Tuning.DIFF_RHYTHMS.size()]
+			for d in rr:
+				diff_plan.append(allowed_diff(d, mix))
+		want = diff_plan.pop_front()
 	var pool: Array = []
 	var ws: Array = []
 	var total := 0.0
-	for t in sections:
-		if t["zone"] != zone or t["stage_from"] > stage_i or t["name"] == last_section:
-			continue
-		var w: float = float(t["weight"]) * float(mix.get(t["difficulty"], 1.0))
-		if zone != "land":
-			w = float(t["weight"])
-		if w <= 0.0:
-			continue
-		pool.append(t)
-		ws.append(w)
-		total += w
+	for pass_i in 2:
+		for t in sections:
+			if t["zone"] != zone or t["stage_from"] > stage_i or t["name"] == last_section:
+				continue
+			if pass_i == 0 and want != "" and t["difficulty"] != want:
+				continue
+			var w: float = float(t["weight"])
+			if pass_i == 1 and zone == "land":
+				w *= float(mix.get(t["difficulty"], 1.0))
+			if w <= 0.0:
+				continue
+			pool.append(t)
+			ws.append(w)
+			total += w
+		if not pool.is_empty():
+			break
 	if pool.is_empty():
 		return {}
 	var r := rng.randf() * total
@@ -447,12 +466,25 @@ func pick_section(stage_i: int, zone := "land") -> Dictionary:
 	return pool[-1]
 
 
+func allowed_diff(d: String, mix: Dictionary) -> String:
+	## the nearest difficulty this stage uses
+	var order := ["easy", "medium", "hard"]
+	if float(mix.get(d, 1.0)) > 0.0:
+		return d
+	var i := order.find(d)
+	for step in [1, -1, 2, -2]:
+		var j: int = i + step
+		if j >= 0 and j < 3 and float(mix.get(order[j], 1.0)) > 0.0:
+			return order[j]
+	return d
+
+
 func queue_intros(stage_i: int) -> void:
 	## D69: when the track reaches a new stage, its intro sections come first (introduce -> hold -> tighten)
 	while intro_stage < stage_i:
 		intro_stage += 1
 		for t in sections:
-			if t["intro"] and t["zone"] == "land" and int(t["stage_from"]) == intro_stage:
+			if t["intro"] and t["zone"] == "land" and int(t["stage_from"]) == intro_stage and not intros_seen.has(t["name"]):
 				intro_queue.append(t)
 
 
@@ -469,6 +501,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 	## Builds a section at x0. Positions stretch with speed (v / design speed), so every jump,
 	## coin and gap keeps its timing at any speed. Heights never change.
 	var sc: float = v / float(t["design_speed"])
+	var sec_first := objs.size()
 	var last_take := -1.0
 	var brick_t: float = Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]
 	# D65: flat ground before every section (it may start with a gap or a take-off before x = 0)
@@ -542,13 +575,12 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 			"coin":
 				Placement.coin(objs, x, y)
 			"power":
-				if x - origin >= next_power_m:
-					var keys: Array = power_keys(x - origin)
-					objs.append({"t": "power", "k": keys[rng.randi() % keys.size()], "x": x, "y": y, "w": 0.0, "taken": false})
-					next_power_m = x - origin + rng.randf_range(Tuning.POWER_EVERY_M[0], Tuning.POWER_EVERY_M[1])
-				else:
-					Placement.coin(objs, x, y)
-	return x0 + float(t["length"]) * sc
+				Placement.coin(objs, x, y)
+				objs[-1]["pspot"] = true          # a designer's power-up spot: preferred
+	var x_end: float = x0 + float(t["length"]) * sc
+	sec_spans.append([x0, x_end, t["name"]])
+	maybe_power(sec_first, x0 - origin, t["name"])
+	return x_end
 
 
 func pick_pattern(st: Dictionary, v: float) -> String:
@@ -1337,6 +1369,50 @@ func coin_hidden(c: Dictionary) -> bool:
 	return false
 
 
+func maybe_power(from_i: int, m: float, sec_name: String) -> void:
+	## D75: turn one coin of the piece just placed into a power-up, when one is due (or out of mercy)
+	var need: int = Tuning.MERCY_DEATHS[0] + (absi(sec_name.hash()) % (Tuning.MERCY_DEATHS[1] - Tuning.MERCY_DEATHS[0] + 1))
+	var mercy: bool = sec_name != "" and test_tpl.is_empty() and int(section_deaths.get(sec_name, 0)) >= need
+	if not mercy and m < next_power_m:
+		return
+	var spots: Array = []
+	var best: Array = []
+	for i in range(from_i, objs.size()):
+		var c: Dictionary = objs[i]
+		if c["t"] == "coin" and not coin_hidden(c):
+			spots.append(c)
+			if c.get("pspot", false):
+				best.append(c)
+	if best.size() > 0:
+		spots = best
+	if spots.is_empty():
+		return                           # no spot here: the next piece gets it
+	var c2: Dictionary = spots[rng.randi() % spots.size()]
+	var kind := "shield"
+	if mercy:
+		section_deaths[sec_name] = 0
+	else:
+		var keys: Array = power_keys(m)
+		kind = keys[rng.randi() % keys.size()]
+		if m >= Tuning.HARD_FROM_M and rng.randf() < Tuning.HARD_SHIELD_P:
+			kind = "shield"
+	c2["t"] = "power"
+	c2["k"] = kind
+	c2["taken"] = false
+	if m >= Tuning.HARD_FROM_M:
+		next_power_m = m + Tuning.HARD_POWER_M
+	else:
+		next_power_m = m + float(Tuning.POWER_SPACING[rng.randi() % Tuning.POWER_SPACING.size()])
+
+
+func note_death() -> void:
+	## D75: count a death in the section you were in
+	for sp in sec_spans:
+		if px >= float(sp[0]) and px <= float(sp[1]):
+			section_deaths[sp[2]] = int(section_deaths.get(sp[2], 0)) + 1
+			return
+
+
 func power_keys(m: float) -> Array:
 	## D66: power-ups unlocked at this distance (auto-hole only from 1,000 m)
 	var out: Array = []
@@ -1685,6 +1761,7 @@ func die(cause: String, o) -> void:
 	coins_total += coins_run
 	if not tutorial and not batch_on and test_tpl.is_empty():
 		runs_done += 1
+		note_death()
 	write_save()
 	if batch_on:
 		batch_record()

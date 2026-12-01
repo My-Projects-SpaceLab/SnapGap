@@ -12,7 +12,7 @@
 [node name="s73_spring_glass_drop" type="Node2D"]
 script = ExtResource("1")
 stage_from = 8
-difficulty = "medium"
+difficulty = "hard"
 weight = 1.0
 design_speed = 8.0
 notes = "Combo (medium): spring, glass, drop. + drophop, air"
@@ -82,9 +82,9 @@ position = Vector2(2175.2, -119.2)
 [node name="coin12" parent="." instance=ExtResource("2")]
 position = Vector2(2226.4, -127.6)
 
+[node name="wall2" parent="." instance=ExtResource("8")]
+position = Vector2(2237.8, -0.0)
+air = true
+
 [node name="coin13" parent="." instance=ExtResource("2")]
 position = Vector2(2277.6, -114.0)
-
-[node name="wall2" parent="." instance=ExtResource("8")]
-position = Vector2(2278.8, -0.0)
-air = true

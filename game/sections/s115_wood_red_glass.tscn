@@ -13,7 +13,7 @@
 
 [node name="s115_wood_red_glass" type="Node2D"]
 script = ExtResource("1")
-stage_from = 6
+stage_from = 8
 difficulty = "hard"
 weight = 1.0
 design_speed = 8.0
@@ -67,12 +67,12 @@ position = Vector2(1417.0, -119.2)
 [node name="coin10" parent="." instance=ExtResource("2")]
 position = Vector2(1468.2, -127.6)
 
+[node name="wall1" parent="." instance=ExtResource("9")]
+position = Vector2(1484.8, -0.0)
+air = true
+
 [node name="coin11" parent="." instance=ExtResource("2")]
 position = Vector2(1519.4, -114.0)
-
-[node name="wall1" parent="." instance=ExtResource("9")]
-position = Vector2(1525.8, -0.0)
-air = true
 
 [node name="takeoff2" parent="." instance=ExtResource("8")]
 position = Vector2(1815.0, -0.0)

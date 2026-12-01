@@ -186,11 +186,9 @@ def check(sec, v, info=None, skill=None, rnd=None):
                     w["aim"] = skill["aim"] - skill["late"] - rnd.gauss(0.0, skill["sigma"])
                 if w["hole"] is None and (w["x"] - front) / v <= w.get("aim", 0.21):
                     ttc = max(w["x"] - front, 0.0) / v
-                    if skill is not None:
-                        g_ = sim.grade_of(ttc, st["perfect"], st["good"])
-                        rm, mg, fs = sim.ready_m_for(ttc, v), st["air_margin"] * sim.AIR_GRADE_ROOM[g_], st["floor_snap"]
-                    else:
-                        rm, mg, fs = C["HOLE_OPEN_S"] * v, 0.8, 1.0
+                    # the hole's room and floor protection are the stage's (D77: also for the perfect bot)
+                    g_ = sim.grade_of(ttc, st["perfect"], st["good"])
+                    rm, mg, fs = sim.ready_m_for(ttc, v), st["air_margin"] * sim.AIR_GRADE_ROOM[g_], st["floor_snap"]
                     w["hole"] = dict(ran=0.0, ready_m=rm, shrink_m=C["SNAP_SHRINK_S"] * v,
                                      open_m=w["open_m"], locked=False, margin=mg, floor_snap=fs,
                                      air=False, floor=True, core_b=0.0, core_t=C["HOLE_H"], base=w["base"])

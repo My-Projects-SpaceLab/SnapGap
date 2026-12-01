@@ -152,7 +152,23 @@ const COINS_ON_BLOCK := 3
 # One every POWER_EVERY_M metres (random in range), first after POWER_FIRST_M,
 # always on the harder path (top of a jump, on bricks). Never two close together.
 const POWER_FIRST_M := 250.0
-const POWER_EVERY_M := [140.0, 220.0]
+const POWER_EVERY_M := [140.0, 220.0]   # (old rule, kept for the coin lab)
+# D75 (owner): the next power-up comes 200, 350 or 400 m after the last one (random), on a coin spot of
+# whatever comes next (section or pattern); random type. In the Hard area (from HARD_FROM_M) one every
+# HARD_POWER_M, mostly shields. Mercy: die in the same section MERCY_DEATHS (5-7) times and the next
+# time it comes, a shield waits in it (once, then the count starts again).
+const POWER_SPACING := [200.0, 350.0, 400.0]
+const HARD_FROM_M := 3500.0
+const HARD_POWER_M := 500.0
+const HARD_SHIELD_P := 0.6
+const MERCY_DEATHS := [5, 7]
+# D76: sections come in difficulty runs, not one by one (each run picked at random; a difficulty the
+# stage does not use becomes the nearest one it does)
+const DIFF_RHYTHMS := [
+	["easy", "easy", "medium"], ["medium", "medium", "hard"], ["hard", "hard", "easy"],
+	["medium", "easy", "hard", "medium"], ["easy", "medium", "medium"], ["hard", "medium", "hard", "easy"],
+	["medium", "medium", "medium"], ["easy", "hard", "medium"],
+]
 const POWER_ABOVE_COINS := 0.25
 const POWER_R := 0.35
 const POWERS := {
@@ -319,7 +335,7 @@ const STAGES := [
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
 		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
-	{"from": 3800.0, "name": "Hard", "mix": {"easy": 0.0, "medium": 0.6, "hard": 1.0}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
+	{"from": 3500.0, "name": "Hard", "mix": {"easy": 0.0, "medium": 0.6, "hard": 1.0}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},

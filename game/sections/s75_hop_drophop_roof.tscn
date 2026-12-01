@@ -86,7 +86,7 @@ position = Vector2(1664.0, -187.5)
 position = Vector2(1708.8, -187.5)
 
 [node name="glass1" parent="." instance=ExtResource("5")]
-position = Vector2(2022.4, -0.0)
+position = Vector2(2053.1, -0.0)
 
 [node name="wood1" parent="." instance=ExtResource("10")]
 position = Vector2(2252.8, -0.0)

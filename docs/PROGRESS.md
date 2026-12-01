@@ -2,6 +2,14 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 22 — 2026-12-01 (power-up placement, section order, fair Hard area)
+
+**Done** (D75–D77): power-ups every 200 / 350 / 400 m in sections and patterns, random type, mercy shield after 5–7 deaths in a section, Hard area 500 m; sections in difficulty runs; intros once ever; Hard from 3,500 m with the hardest sections moved there and made fair. All 88 sections pass the perfect bot at 8 / 11 / 14 m/s with the real hole sizes.
+
+**Human-like test now:** beginner 38%, average 64%, good 88%, pro 97% average pass per section.
+
+**Not tested in Godot yet.** See `docs/TODO.md`.
+
 ## Session 21 — 2026-12-01 (shield)
 
 **Owner:** keep the hard sections (players retry to win); shield as a bubble, one life against anything, then a speed drop that eases back over 35 s; how are power-ups placed?

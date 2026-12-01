@@ -57,4 +57,4 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/human_test.py` | Beginner / average / good / pro players (timing errors from tuning.gd SKILLS) play every section 40 times at each speed 8–14 m/s. Writes `docs/analysis/section_pass_rates.md`. Takes about 1 minute. |
 | `tools/section_file.py` | Reads a section .tscn file back into a `make_sections.Section` for the checkers; run it to bot-check every section file. |
 | `docs/analysis/section_pass_rates.md` | The latest human-like pass rates per section, skill level and speed. |
-
+| `docs/TODO.md` | Things to remember and remind the owner about (difficulty review, more air walls, second life with an ad, art / sound / store / ads). |
