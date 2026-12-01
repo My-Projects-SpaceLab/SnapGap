@@ -39,6 +39,13 @@ Nothing here has been moved or deleted yet (owner, 2026-12-01). Each line says w
 | `docs/character_preview.png` | `tools/character_preview.py` | no |
 | `docs/ingame_mock.png` | nothing (old) | no: **remove** |
 
+## Sound test (owner, 2026-12-01): REMOVE when the sounds are in the game
+
+| File | Note |
+|---|---|
+| `game/sound_lab/` (test scene, `all_sounds_in_order.mp3`) | test only. Keep `tools/make_sfx.py` (it makes the sounds); the sounds themselves move to `game/sound/` when we add them |
+| `docs/clarity_*.png`, `docs/clarity_demo.mp4`, `docs/water_*.{png,gif}`, `docs/issues_preview.png` | previews |
+
 ## Pictures nothing uses: REMOVE (after a last look)
 
 | File | Note |

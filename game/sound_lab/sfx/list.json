@@ -1,0 +1,138 @@
+[
+ {
+  "name": "jump",
+  "what": "short tap jump"
+ },
+ {
+  "name": "jump_high",
+  "what": "held jump (higher)"
+ },
+ {
+  "name": "land",
+  "what": "landing on the ground"
+ },
+ {
+  "name": "throw",
+  "what": "throwing the hole (right thumb)"
+ },
+ {
+  "name": "hole_open",
+  "what": "the hole opening"
+ },
+ {
+  "name": "hole_warn",
+  "what": "the hole is about to close"
+ },
+ {
+  "name": "snap",
+  "what": "the hole snaps shut"
+ },
+ {
+  "name": "pass",
+  "what": "going through a hole"
+ },
+ {
+  "name": "crush",
+  "what": "crushed by a closing hole"
+ },
+ {
+  "name": "bonk",
+  "what": "head / body hits a wall"
+ },
+ {
+  "name": "fall",
+  "what": "falling into a gap"
+ },
+ {
+  "name": "splash",
+  "what": "falling into the sea"
+ },
+ {
+  "name": "perfect_1",
+  "what": "Perfect (1st in a row)"
+ },
+ {
+  "name": "perfect_2",
+  "what": "Perfect (2nd in a row)"
+ },
+ {
+  "name": "perfect_3",
+  "what": "Perfect (3rd in a row)"
+ },
+ {
+  "name": "perfect_4",
+  "what": "Perfect (4th in a row)"
+ },
+ {
+  "name": "perfect_5",
+  "what": "Perfect (5th in a row)"
+ },
+ {
+  "name": "good",
+  "what": "Good timing"
+ },
+ {
+  "name": "streak_bonus",
+  "what": "streak bonus / combo up"
+ },
+ {
+  "name": "coin",
+  "what": "coin"
+ },
+ {
+  "name": "crystal",
+  "what": "crystal gained"
+ },
+ {
+  "name": "power_up",
+  "what": "power-up picked up"
+ },
+ {
+  "name": "shield_on",
+  "what": "shield on"
+ },
+ {
+  "name": "shield_break",
+  "what": "shield used up"
+ },
+ {
+  "name": "spring",
+  "what": "spring"
+ },
+ {
+  "name": "crumble",
+  "what": "crumbling brick breaks"
+ },
+ {
+  "name": "glass_break",
+  "what": "glass wall breaks"
+ },
+ {
+  "name": "drop_wall",
+  "what": "falling wall lands"
+ },
+ {
+  "name": "speed_up",
+  "what": "speed goes up"
+ },
+ {
+  "name": "new_best",
+  "what": "new best distance"
+ },
+ {
+  "name": "unlock",
+  "what": "gold Gappi / evolving"
+ },
+ {
+  "name": "ui_tap",
+  "what": "menu button"
+ },
+ {
+  "name": "ui_back",
+  "what": "menu back"
+ },
+ {
+  "name": "game_over",
+  "what": "game over"
+ }
+]

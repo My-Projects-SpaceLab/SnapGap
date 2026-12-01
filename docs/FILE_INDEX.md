@@ -78,3 +78,6 @@ Every file in the repo and what it covers. Add a row when you add a file.
 - `tools/make_skins.py` — Gappi skins: gold copy of every Gappi picture → `game/art/gappi/gold/` (run after `make_sprites.py`).
 - `game/art/world/lands.json` — each land style's dark colour under the land (made by `make_world.py`).
 - `docs/CLEANUP_NOTES.md` — what can be archived / removed when the game is done (checked across files).
+- `tools/make_sfx.py` — makes all sound effects in code → `game/sound_lab/sfx/*.wav` (+ `list.json`). Change a sound there and run it again.
+- `game/sound_lab/` — TEST ONLY: `sound_lab.tscn` (F6: click to hear each sound), `all_sounds_in_order.mp3`. Not used by the game; delete later.
+- `docs/MUSIC_PROMPTS.md` — what to type into an AI music tool for the game's music.
