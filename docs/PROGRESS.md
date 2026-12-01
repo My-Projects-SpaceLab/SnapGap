@@ -8,6 +8,8 @@ Update at the end of every work session. Newest session on top.
 
 **Done** (D71–D73): all of the above. 88 sections, all pass at 8 / 11 / 14 m/s.
 
+**Human-like test (40 runs per speed, 8–14 m/s, `tools/human_test.py`):** average pass per section: beginner 39%, average 65%, good 86%, pro 94%. Hand-made 61 / 82 / 95 / 100, combos 30 / 58 / 80 / 91, sea 15 / 48 / 81 / 90. Nine sections even pros often fail (s67, s70, s72, s73, s75, s115, s134, s142, s147): to fix.
+
 **Not tested in Godot yet.**
 
 ## Session 19 — 2026-11-30 (distance plan, the sea, combo sections)

@@ -54,3 +54,7 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `docs/character_preview.png` | That preview picture. |
 | `game/scenes/pieces/wood.tscn`, `red.tscn`, `dropwall.tscn`, `spring.tscn`, `crumble.tscn` | The new editor pieces (D68). Drag them into a section like the others: walls snap to the surface under them, the spring shows its launch arc, the crumbling brick shows green / red reachability. |
 | `tools/combos.py` | Builds combo sections from small hand-designed moves (land and sea), only with pieces unlocked at each stage; keeps only combos the bot passes at 8 / 10 / 13 m/s with every coin. Called by `make_sections.py`. |
+| `tools/human_test.py` | Beginner / average / good / pro players (timing errors from tuning.gd SKILLS) play every section 40 times at each speed 8–14 m/s. Writes `docs/analysis/section_pass_rates.md`. Takes about 1 minute. |
+| `tools/section_file.py` | Reads a section .tscn file back into a `make_sections.Section` for the checkers; run it to bot-check every section file. |
+| `docs/analysis/section_pass_rates.md` | The latest human-like pass rates per section, skill level and speed. |
+

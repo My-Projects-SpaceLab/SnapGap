@@ -117,10 +117,14 @@ def wall_width(it):
     return max(it.get("width_m", 0.0), 0.3 if k == "glass" else 0.5)
 
 
-def check(sec, v, info=None):
+def check(sec, v, info=None, skill=None, rnd=None):
+    # skill (tuning.gd SKILLS entry) + rnd: a human-like player instead of the perfect bot:
+    # every jump is late by skill.late +- skill.sigma; every throw aims at skill.aim - late +- sigma
+    # before contact; the hole's grade (room, late grace) follows the stage's timing windows.
     """MACHINE bot plays the section at speed v: jumps at each take-off marker (hold or tap),
     throws at each wall 0.21 s before contact. Same rules as the game (hole rule B, blocks one-way,
     steps solid, gaps, glass holes never close). Returns (passed, coins_taken, coins_total)."""
+    st = sim.STAGES[min(getattr(sec, "stage", 0), len(sim.STAGES) - 1)]
     sc = v / V
     brick_t = sim.BRICK_LOW[1] - sim.BRICK_LOW[0]
     walls, hurdles, pits, blocks, coins, takes, springs = [], [], [], [], [], [], []
@@ -134,6 +138,8 @@ def check(sec, v, info=None):
                 if a <= it["x"] <= b:
                     x = x0 + a * sc + (it["x"] - a)
         if k == "takeoff":
+            if skill is not None:
+                x += v * (skill["late"] + rnd.gauss(0.0, skill["sigma"]))
             takes.append((x, not it.get("tap", False)))
         elif k in WALL_KINDS:
             ww = wall_width(it)
@@ -176,9 +182,17 @@ def check(sec, v, info=None):
         front = px + HB_W
         for w in walls:                     # one hole at a time: only the nearest wall not yet passed
             if w["x"] + w["w"] > px and w["base"] <= ry + HB_H:
-                if w["hole"] is None and (w["x"] - front) / v <= 0.21:
-                    w["hole"] = dict(ran=0.0, ready_m=C["HOLE_OPEN_S"] * v, shrink_m=C["SNAP_SHRINK_S"] * v,
-                                     open_m=w["open_m"], locked=False, margin=0.8, floor_snap=1.0,
+                if skill is not None and "aim" not in w:
+                    w["aim"] = skill["aim"] - skill["late"] - rnd.gauss(0.0, skill["sigma"])
+                if w["hole"] is None and (w["x"] - front) / v <= w.get("aim", 0.21):
+                    ttc = max(w["x"] - front, 0.0) / v
+                    if skill is not None:
+                        g_ = sim.grade_of(ttc, st["perfect"], st["good"])
+                        rm, mg, fs = sim.ready_m_for(ttc, v), st["air_margin"] * sim.AIR_GRADE_ROOM[g_], st["floor_snap"]
+                    else:
+                        rm, mg, fs = C["HOLE_OPEN_S"] * v, 0.8, 1.0
+                    w["hole"] = dict(ran=0.0, ready_m=rm, shrink_m=C["SNAP_SHRINK_S"] * v,
+                                     open_m=w["open_m"], locked=False, margin=mg, floor_snap=fs,
                                      air=False, floor=True, core_b=0.0, core_t=C["HOLE_H"], base=w["base"])
                 break
         # spring pads fire before a jump
