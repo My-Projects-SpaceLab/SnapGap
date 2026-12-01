@@ -70,4 +70,6 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/walls_mock.py` | Mock screen of walls and holes (`docs/walls_mock.png`). |
 | `game/art/world/` | Wall pictures (stone, wood, lava, glass, falling rock) and hole pictures (ring, swirl, tunnel). |
 | `tools/items_mock.py` | Mock screen of hurdles, spring, bricks, crumble and coins at game size (`docs/items_mock.png`). |
+| `tools/tune_difficulty.py` | Per-section pass rate each skill level meets in each stage (weighted like the game picks sections, at that stage's speed). Use it after changing sections or stage settings. |
+| `tools/fix_late_walls.py` | Finds and moves walls a perfect player cannot pass when a section comes in a later stage. |
 

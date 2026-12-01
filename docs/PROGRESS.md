@@ -2,6 +2,10 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 28 — 2026-12-01 (challenge curve)
+
+**Done** (D85): late-stage forgiveness down, 20 razor edge sections, 17 sections fixed for late stages, `stage_to`, holes fully dark. Curve per section (average / good / pro / ace): Rhythm 90/97/100/100, Faster 68/86/97/100, Expert 48/69/86/96, Mixer 37/61/78/95, Hard 31/56/79/95, Master 29/53/77/94. **Not tested in Godot yet.**
+
 ## Session 27 — 2026-12-01 (holes inside the wall, sharper pictures)
 
 **Done** (D83). **Not tested in Godot yet.**

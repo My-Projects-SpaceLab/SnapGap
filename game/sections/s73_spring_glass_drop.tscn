@@ -30,7 +30,7 @@ position = Vector2(299.5, -183.6)
 position = Vector2(350.7, -191.7)
 
 [node name="wall1" parent="." instance=ExtResource("8")]
-position = Vector2(390.4, -0.0)
+position = Vector2(354.6, -0.0)
 air = true
 
 [node name="glass1" parent="." instance=ExtResource("4")]

@@ -300,6 +300,8 @@ const PATTERNS := {
 # p = pattern weights; rest_s = extra rest between patterns (alternates short / long);
 # perfect / good = upper edge of the timing windows (s); air_margin = air-hole room (m);
 # floor_snap = feet at or below this when the hole locks -> the hole reaches the floor (m).
+# D85 (late stages, optional): late_grace (s), air_assist (gravity lighter near a holed wall), step_up (m)
+# override LATE_GRACE_S / AIR_ASSIST / LAND_SNAP_UP: less forgiving from 1,300 m.
 const STAGES := [
 	{"from": 0.0, "name": "Warm-up", "mix": {"easy": 1.0, "medium": 0.0, "hard": 0.0}, "sections": 0.5, "rest_s": [0.9, 1.8], "air_margin": 0.8, "floor_snap": 1.2,
 		"p": {"wall": 3.0, "hop": 3.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0, "step": 1.0},
@@ -323,36 +325,36 @@ const STAGES := [
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 2.0, "spring": 1.0, "wood": 2.0},
 		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "pit": [1.8, 2.8]},
-	{"from": 1300.0, "name": "Faster", "mix": {"easy": 0.4, "medium": 1.0, "hard": 0.6}, "sections": 0.65, "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
+	{"from": 1300.0, "name": "Faster", "late_grace": 0.03, "air_assist": 0.09, "step_up": 0.2, "mix": {"easy": 0.3, "medium": 1.0, "hard": 0.8}, "sections": 0.65, "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 2.0, "drop_hop": 1.0},
-		"brick_open_m": 9.6, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
-	{"from": 2000.0, "name": "Expert", "mix": {"easy": 0.3, "medium": 1.0, "hard": 1.0}, "sections": 0.7, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
+		"brick_open_m": 9.0, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
+	{"from": 2000.0, "name": "Expert", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.15, "medium": 1.0, "hard": 1.2}, "sections": 0.7, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
-	{"from": 2800.0, "name": "Mixer", "mix": {"easy": 0.1, "medium": 1.0, "hard": 1.0}, "sections": 0.8, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
+		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+	{"from": 2800.0, "name": "Mixer", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.8, "hard": 1.4}, "sections": 0.8, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
-	{"from": 3500.0, "name": "Hard", "mix": {"easy": 0.0, "medium": 0.6, "hard": 1.0}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
+		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+	{"from": 3500.0, "name": "Hard", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.6, "hard": 1.6}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
-	{"from": 5000.0, "name": "Sea", "mix": {"easy": 0.0, "medium": 1.0, "hard": 1.0}, "sections": 1.0, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
+		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+	{"from": 5000.0, "name": "Sea", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 1.0, "hard": 1.0}, "sections": 1.0, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
-	{"from": 7000.0, "name": "Master", "mix": {"easy": 0.0, "medium": 0.5, "hard": 1.0}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
+		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+	{"from": 7000.0, "name": "Master", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.5, "hard": 1.8}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.6, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]}
+		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]}
 ]
 
 

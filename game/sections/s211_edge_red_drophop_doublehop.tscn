@@ -1,0 +1,82 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/dropwall.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/red.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="7"]
+
+[node name="s211_edge_red_drophop_doublehop" type="Node2D"]
+script = ExtResource("1")
+stage_from = 6
+difficulty = "hard"
+weight = 4.0
+design_speed = 8.0
+notes = "Edge (hard): red, drophop, doublehop."
+
+[node name="red1" parent="." instance=ExtResource("6")]
+position = Vector2(128.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(204.8, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(249.6, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(294.4, -27.5)
+
+[node name="dropwall1" parent="." instance=ExtResource("3")]
+position = Vector2(422.4, -0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(499.2, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(544.0, -27.5)
+
+[node name="takeoff1" parent="." instance=ExtResource("7")]
+position = Vector2(714.2, -0.0)
+tap = true
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(775.2, -67.1)
+
+[node name="hurdle1" parent="." instance=ExtResource("5")]
+position = Vector2(819.2, -0.0)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(826.4, -82.7)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(877.6, -69.5)
+
+[node name="gap1" parent="." instance=ExtResource("4")]
+position = Vector2(1100.8, -0.0)
+width_m = 3.8
+
+[node name="takeoff2" parent="." instance=ExtResource("7")]
+position = Vector2(1134.1, -0.0)
+tap = true
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1195.1, -67.1)
+
+[node name="coin10" parent="." instance=ExtResource("2")]
+position = Vector2(1246.3, -82.7)
+
+[node name="gap2" parent="." instance=ExtResource("4")]
+position = Vector2(1529.6, -0.0)
+width_m = 3.8
+
+[node name="takeoff3" parent="." instance=ExtResource("7")]
+position = Vector2(1562.9, -0.0)
+tap = true
+
+[node name="coin11" parent="." instance=ExtResource("2")]
+position = Vector2(1623.9, -67.1)
+
+[node name="coin12" parent="." instance=ExtResource("2")]
+position = Vector2(1675.1, -82.7)

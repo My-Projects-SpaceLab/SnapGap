@@ -461,6 +461,7 @@ func section_template(ps: PackedScene) -> Dictionary:
 		"design_speed": root.get("design_speed") if "design_speed" in root else Tuning.SPEED_START,
 		"difficulty": root.get("difficulty") if "difficulty" in root else "medium",
 		"intro": root.get("intro") if "intro" in root else false,
+		"stage_to": root.get("stage_to") if "stage_to" in root else 10,
 		"zone": root.get("zone") if "zone" in root else "land",
 		"length": root.call("length_m") if root.has_method("length_m") else 20.0}
 	root.free()
@@ -484,7 +485,7 @@ func pick_section(stage_i: int, zone := "land") -> Dictionary:
 	var total := 0.0
 	for pass_i in 2:
 		for t in sections:
-			if t["zone"] != zone or t["stage_from"] > stage_i or t["name"] == last_section:
+			if t["zone"] != zone or t["stage_from"] > stage_i or int(t.get("stage_to", 10)) < stage_i or t["name"] == last_section:
 				continue
 			if pass_i == 0 and want != "" and t["difficulty"] != want:
 				continue
@@ -1270,7 +1271,7 @@ func runner_physics(dt: float) -> void:
 		play("jump")
 	var prev_ry := ry
 	if not on_ground:
-		var gk := 1.0 - Tuning.AIR_ASSIST if near_holed_wall() else 1.0
+		var gk := 1.0 - float(Tuning.stage_at(run_m()).get("air_assist", Tuning.AIR_ASSIST)) if near_holed_wall() else 1.0
 		if vy > 0.0:
 			rise_t += dt
 			# light gravity while held; letting go switches to the heavier one for the
@@ -1290,7 +1291,7 @@ func runner_physics(dt: float) -> void:
 	# D82: the bottom of a hole you are inside is ground (a hole made in the air too)
 	if not on_ground and vy <= Tuning.LAND_SNAP_VY:
 		var hf := hole_floor()
-		if hf > -INF and ((prev_ry >= hf - 0.02 and ry <= hf) or (ry < hf and ry >= hf - Tuning.LAND_SNAP_UP)):
+		if hf > -INF and ((prev_ry >= hf - 0.02 and ry <= hf) or (ry < hf and ry >= hf - float(Tuning.stage_at(run_m()).get("step_up", Tuning.LAND_SNAP_UP)))):
 			land(hf)
 	if not on_ground and vy <= Tuning.LAND_SNAP_VY:
 		var top := block_landing(prev_ry)
@@ -1528,7 +1529,7 @@ func do_throw() -> void:
 	var saved := false                 # D58: a hair too late still opens just in time
 	if ttc < Tuning.HOLE_OPEN_S:
 		grade = "late"
-		saved = ttc >= Tuning.HOLE_OPEN_S - Tuning.LATE_GRACE_S
+		saved = ttc >= Tuning.HOLE_OPEN_S - float(st.get("late_grace", Tuning.LATE_GRACE_S))
 	elif ttc <= st["perfect"]:
 		grade = "perfect"
 	elif ttc <= st["good"]:
@@ -1686,7 +1687,7 @@ func collide() -> void:
 					o["inside"] = true
 					continue
 				# D82: feet a little below the hole's floor while not rising: step up onto it
-				if y0 < band.x and y0 >= band.x - Tuning.LAND_SNAP_UP and vy <= Tuning.LAND_SNAP_VY and band.x + Tuning.HITBOX_H <= band.y + 0.001:
+				if y0 < band.x and y0 >= band.x - float(Tuning.stage_at(run_m()).get("step_up", Tuning.LAND_SNAP_UP)) and vy <= Tuning.LAND_SNAP_VY and band.x + Tuning.HITBOX_H <= band.y + 0.001:
 					land(band.x)
 					o["inside"] = true
 					continue
@@ -2457,6 +2458,9 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 	var mod := Color.WHITE.lerp(Color(1.0, 0.45, 0.2), maxf(heat, 0.25 if hole_is_shrinking(h) else 0.0))
 	# owner: the violet ring and the black inside stay INSIDE the wall (front face + its side face)
 	var d := WALL_DEPTH_M
+	# D85: the whole real hole is dark (no wall showing in its corners): what is dark is what you fit through
+	var dark := Color(0.03, 0.02, 0.07).lerp(Color(0.25, 0.06, 0.02), heat)
+	draw_rect(wrect(v, x0, band.x, w + d, hb), dark)
 	if w > 1.0 and wtex.has("hole_tunnel"):
 		# wide wall: a ring at each end, inside the wall; the black between them curves into them
 		var rw := minf(hb * 0.6, w * 0.3)
@@ -2482,8 +2486,8 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 			draw_texture_rect(wtex["hole_ring"], wrect(v, lc - rx, band.x, rw, hb), false, mod)
 			draw_texture_rect(wtex["hole_ring"], wrect(v, rc - rx, band.x, rw, hb), false, mod)
 	elif wtex.has("hole_ring"):
-		# thin wall: the ring fills the wall's width (front + side face)
-		draw_texture_rect(wtex["hole_ring"], wrect(v, x0, band.x, w + d, hb), false, mod)
+		# thin wall: the ring is the hole's rim (a little bigger, so its glow covers the dark box's edges)
+		draw_texture_rect(wtex["hole_ring"], wrect(v, x0 - 0.06, band.x - 0.08, w + d + 0.12, hb + 0.16), false, mod)
 	# timer ring (how long until it snaps shut): dev mode only (owner)
 	if h["open_m"] > 0.0 and show_debug:
 		var left := clampf((h["open_m"] - h["ran"]) / h["open_m"], 0.0, 1.0)

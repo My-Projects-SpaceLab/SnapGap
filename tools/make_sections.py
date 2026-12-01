@@ -86,6 +86,8 @@ class Section:
                   f'notes = "{notes}"']
         if self.intro:
             lines.append("intro = true")
+        if getattr(self, "stage_to", 10) < 10:
+            lines.append(f"stage_to = {self.stage_to}")
         if self.zone != "land":
             lines.append(f'zone = "{self.zone}"')
         count = {}
@@ -143,7 +145,7 @@ def check(sec, v, info=None, skill=None, rnd=None):
             takes.append((x, not it.get("tap", False)))
         elif k in WALL_KINDS:
             ww = wall_width(it)
-            om = -1.0 if k == "glass" else (C_WALLS[k]["open_m"] if k in ("wood", "red") else sim.wide_open_m(10.4, ww))
+            om = -1.0 if k == "glass" else (C_WALLS[k]["open_m"] if k in ("wood", "red") else sim.wide_open_m(st["brick_open_m"], ww))
             walls.append(dict(x=x, w=ww, hole=None, base=it["y"], open_m=om, mat=k))
         elif k == "spring":
             springs.append(dict(x=x, w=C["SPRING_W"], y=it["y"]))
@@ -188,7 +190,7 @@ def check(sec, v, info=None, skill=None, rnd=None):
                     ttc = max(w["x"] - front, 0.0) / v
                     # the hole's room and floor protection are the stage's (D77: also for the perfect bot)
                     g_ = sim.grade_of(ttc, st["perfect"], st["good"])
-                    rm, mg, fs = sim.ready_m_for(ttc, v), st["air_margin"] * sim.AIR_GRADE_ROOM[g_], st["floor_snap"]
+                    rm, mg, fs = sim.ready_m_for(ttc, v, st.get("late_grace")), st["air_margin"] * sim.AIR_GRADE_ROOM[g_], st["floor_snap"]
                     w["hole"] = dict(ran=0.0, ready_m=rm, shrink_m=C["SNAP_SHRINK_S"] * v,
                                      open_m=w["open_m"], locked=False, margin=mg, floor_snap=fs,
                                      air=False, floor=True, core_b=0.0, core_t=C["HOLE_H"], base=w["base"])
@@ -206,7 +208,7 @@ def check(sec, v, info=None, skill=None, rnd=None):
             vy, on_ground, jbuf, coyote, released, spring_air = C["JUMP_V"], False, 0.0, 0.0, False, False
         prev = ry
         if not on_ground:
-            gk = 1.0 - C["AIR_ASSIST"] if sim.near_holed(walls, px) else 1.0
+            gk = 1.0 - st.get("air_assist", C["AIR_ASSIST"]) if sim.near_holed(walls, px) else 1.0
             if vy > 0:
                 released = (released or not held) and not spring_air
                 vy -= (C["G_RELEASE"] if released else C["G_HOLD"]) * gk * DT
@@ -717,6 +719,11 @@ def main():
 
     for sec in S:
         sec.write()
+    import fix_late_walls                 # D85: walls that fail in later stages are moved (see that file)
+    for sec in S:
+        f = os.path.join(OUT, sec.name + ".tscn")
+        if fix_late_walls.first_fail(fix_late_walls.load(f)) is not None:
+            print("  late-stage fix:", sec.name, fix_late_walls.fix(f))
     print("\nbot check (perfect timing, positions stretched by speed like the game):")
     for sec in S:
         row = []

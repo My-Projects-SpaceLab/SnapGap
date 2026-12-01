@@ -103,9 +103,9 @@ position = Vector2(2297.6, -119.2)
 [node name="coin20" parent="." instance=ExtResource("2")]
 position = Vector2(2348.8, -127.6)
 
+[node name="wall5" parent="." instance=ExtResource("6")]
+position = Vector2(2368.0, -0.0)
+air = true
+
 [node name="coin21" parent="." instance=ExtResource("2")]
 position = Vector2(2400.0, -114.0)
-
-[node name="wall5" parent="." instance=ExtResource("6")]
-position = Vector2(2409.0, -0.0)
-air = true

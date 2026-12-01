@@ -1,0 +1,55 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/red.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="5"]
+
+[node name="s201_edge_doublehop_red" type="Node2D"]
+script = ExtResource("1")
+stage_from = 6
+difficulty = "hard"
+weight = 4.0
+design_speed = 8.0
+notes = "Edge (hard): doublehop, red."
+
+[node name="gap1" parent="." instance=ExtResource("3")]
+position = Vector2(166.4, -0.0)
+width_m = 3.8
+
+[node name="takeoff1" parent="." instance=ExtResource("5")]
+position = Vector2(199.7, -0.0)
+tap = true
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(260.7, -67.1)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(311.9, -82.7)
+
+[node name="gap2" parent="." instance=ExtResource("3")]
+position = Vector2(595.2, -0.0)
+width_m = 3.8
+
+[node name="takeoff2" parent="." instance=ExtResource("5")]
+position = Vector2(628.5, -0.0)
+tap = true
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(689.5, -67.1)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(740.7, -82.7)
+
+[node name="red1" parent="." instance=ExtResource("4")]
+position = Vector2(1011.2, -0.0)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(1088.0, -27.5)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1132.8, -27.5)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1177.6, -27.5)

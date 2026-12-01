@@ -57,7 +57,7 @@ position = Vector2(947.2, -160.0)
 width_m = 6.0
 
 [node name="glass1" parent="." instance=ExtResource("5")]
-position = Vector2(1568.0, -0.0)
+position = Vector2(1583.4, -0.0)
 
 [node name="wall2" parent="." instance=ExtResource("9")]
 position = Vector2(1798.4, -0.0)

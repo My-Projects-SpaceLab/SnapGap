@@ -388,3 +388,24 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Hurdle pictures drawn taller (jelly 0.75, crystal 0.95, thorn 0.95, egg 0.92, black 0.8, log 0.8 m). The hitbox is unchanged (0.5 m).
 - All pictures are sharpened after shrinking (unsharp mask on colour, alpha edge kept soft).
 
+## D85 — Challenge curve for average to better-than-pro players (2026-12-01, owner: "ace 90, pro 75, good 60, avg 50")
+- Holes are fully dark inside (no wall in their corners) with the ring as their rim (owner: "I can see space").
+- Stages can override the forgiveness (`late_grace`, `air_assist`, `step_up`): Faster 30 ms / 9% / 0.2 m, Expert and later 20 ms / 6% / 0.15 m. Late stages pick hard sections more (mix) and holes close a bit sooner there (brick_open_m 9.0).
+- 20 edge sections (s200-s219, stages 5-10, weight 4): one razor jump each (a gap at the edge of a jump, take-off window ~0.36 m = ~45 ms at 8 m/s) plus a throw / crumble / air move. Built by `tools/combos.py` build_edge (gaps widened until the window is that small; hold window ~ 5.9 m - gap, tap ~ 4.2 m - gap).
+- A section may now end at a stage (`stage_to`): s58 and s104 only up to stage 4 (they cannot be fixed for smaller late air holes).
+- Walls that a perfect player could not pass when a section comes in a later stage (smaller air holes) were moved to their best spot for every stage it can appear in: `tools/fix_late_walls.py` (also run by make_sections.py after a rebuild). 17 sections fixed.
+- Measured with `tools/tune_difficulty.py` (per-section pass rate a player meets in each stage, weighted like the game picks, at that stage's speed):
+
+```
+per-section pass: average / good / pro / ace
+Rhythm    from   350 m  [90, 97, 100, 100]
+Bridges   from   900 m  [79, 94, 100, 100]
+Faster    from  1300 m  [68, 86, 97, 100]
+Expert    from  2000 m  [48, 69, 86, 96]
+Mixer     from  2800 m  [37, 61, 78, 95]
+Hard      from  3500 m  [31, 56, 79, 95]
+Sea       from  5000 m  [40, 73, 90, 93]
+Master    from  7000 m  [29, 53, 77, 94]
+```
+- The model cannot hit 50 / 60 / 75 / 90 at once: the razor jumps that slow pros hit average players about twice as hard. This curve is the closest fair one: gentle to ~1,300 m, then average ~30-40%, good ~55-60%, pro ~77-79%, ace ~95% per section. To be confirmed with real players.
+

@@ -10,6 +10,8 @@ def load(path):
     stage = int((re.search(r'stage_from = (\d+)', txt) or [0, 0])[1])
     diff = (re.search(r'difficulty = "(\w+)"', txt) or [None, "medium"])[1]
     sec = M.Section(os.path.basename(path)[:-5], stage, 1.0, "", diff, False, zone)
+    sec.weight = float((re.search(r'\nweight = ([\d.]+)', txt) or [0, 1.0])[1])
+    sec.stage_to = int((re.search(r'stage_to = (\d+)', txt) or [0, 10])[1])
     for blk in txt.split('\n\n'):
         m = re.search(r'instance=ExtResource\("([^"]+)"\)', blk)
         if not m: continue

@@ -1,0 +1,54 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="6"]
+
+[node name="s202_edge_air_landwall" type="Node2D"]
+script = ExtResource("1")
+stage_from = 6
+difficulty = "hard"
+weight = 4.0
+design_speed = 8.0
+notes = "Edge (hard): air, landwall."
+
+[node name="takeoff1" parent="." instance=ExtResource("5")]
+position = Vector2(112.6, -0.0)
+
+[node name="hurdle1" parent="." instance=ExtResource("4")]
+position = Vector2(233.0, -0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(254.7, -119.2)
+
+[node name="wall1" parent="." instance=ExtResource("6")]
+position = Vector2(305.5, -0.0)
+air = true
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(305.9, -127.6)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(357.1, -114.0)
+
+[node name="gap1" parent="." instance=ExtResource("3")]
+position = Vector2(742.4, -0.0)
+width_m = 5.45
+
+[node name="takeoff2" parent="." instance=ExtResource("5")]
+position = Vector2(770.6, -0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(912.6, -119.2)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(963.8, -127.6)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1015.0, -114.0)
+
+[node name="wall2" parent="." instance=ExtResource("6")]
+position = Vector2(1257.6, -0.0)

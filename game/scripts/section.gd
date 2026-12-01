@@ -15,6 +15,8 @@ const PX := Tuning.SECTION_PX_PER_M
 
 ## first stage this section may appear in (0 = Warm-up, 1 = Leaps, 2 = Rhythm, 3 = Air holes, ...)
 @export_range(0, 10) var stage_from := 0
+## last stage this section may appear in (10 = to the end)
+@export_range(0, 10) var stage_to := 10
 ## easy / medium / hard: each stage mixes them in its own amounts (tuning.gd STAGES "mix")
 @export_enum("easy", "medium", "hard") var difficulty: String = "medium"
 ## intro: played first, once, when the run reaches stage_from (introduces something new)

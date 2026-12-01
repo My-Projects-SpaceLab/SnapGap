@@ -106,7 +106,7 @@ position = Vector2(1728.0, -80.0)
 width_m = 9.0
 
 [node name="wall3" parent="." instance=ExtResource("7")]
-position = Vector2(1920.0, -80.0)
+position = Vector2(1873.9, -80.0)
 
 [node name="coin14" parent="." instance=ExtResource("3")]
 position = Vector2(1996.8, -107.5)

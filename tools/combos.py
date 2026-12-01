@@ -404,3 +404,116 @@ def build_all(seed=2026, land=True, sea=True):
         if s is not None:
             out.append(s)
     return out
+
+
+# ---------------- D85: edge sections for the late game ----------------
+# Jumps at the edge of what a jump can do: every take-off window is tightened (gaps widened step by step)
+# until it is about EDGE_WIN metres at 8 m/s (~70 ms): that is what separates good / pro / ace players.
+EDGE_WIN = 0.36   # ~45 ms at 8 m/s (hold: window ~ 5.9 m - gap; tap: ~ 4.2 m - gap)
+
+
+def e_leap(s, x, r):
+    g = r.choice([5.5, 5.55])
+    s.take(x, coins=3)
+    s.add("gap", x + 0.8, width_m=g, edge=True)
+    return x + 0.8 + g + 2.2
+
+
+def e_hop(s, x, r):
+    g = r.choice([3.8, 3.85])
+    s.take(x, hold=False, coins=2)
+    s.add("gap", x + 0.6, width_m=g, edge=True)
+    return x + 0.6 + g + 1.8
+
+
+def e_land_wall(s, x, r):
+    # leap, and the wall is right where you land: jump AND throw in one breath
+    g = r.choice([5.45, 5.5])
+    s.take(x, coins=3)
+    s.add("gap", x + 0.8, width_m=g, edge=True)
+    s.add(r.choice(["wall", "red", "wall"]), x + 0.8 + g + 2.6)
+    return x + 0.8 + g + 5.6
+
+
+def e_double_hop(s, x, r):
+    s.take(x, hold=False, coins=2); s.add("gap", x + 0.6, width_m=3.8, edge=True)
+    s.take(x + 6.7, hold=False, coins=2); s.add("gap", x + 7.3, width_m=3.8, edge=True)
+    return x + 12.6
+
+
+EDGE = {"leap": e_leap, "hop": e_hop, "landwall": e_land_wall, "doublehop": e_double_hop,
+        "crumble": m_crumble, "drophop": m_drop_hop, "air": m_air, "red": m_red}
+
+
+def windows(s):
+    return [(i, i["window"][1] - i["window"][0]) for i in s.items if "window" in i]
+
+
+def tighten(s, tries=6):
+    """widen the edge gaps until every take-off window is about EDGE_WIN (keep it passable)"""
+    pre = set(id(i) for i in s.items)                    # everything but the coins fit() will add
+    for it in s.items:
+        if it["kind"] == "takeoff":
+            it["coins0"] = it.get("coins", 0)
+    for _ in range(tries):
+        s.items = [i for i in s.items if id(i) in pre]   # drop the coins of the last fit
+        for it in s.items:
+            if it["kind"] == "takeoff":
+                it["fit"] = True
+                it["coins"] = it["coins0"]
+                it.pop("window", None)
+        M.fit(s)
+        if not ok_quiet(s):
+            return False
+        wide = [i for i, w in windows(s) if w > EDGE_WIN + 0.05 and
+                any(g["kind"] == "gap" and g.get("edge") and 0.0 < g["x"] - i["x"] < 2.0 for g in s.items)]
+        if not wide:
+            return True
+        for i in wide:                                    # widen the first edge gap after this take-off
+            gaps = [g for g in s.items if g["kind"] == "gap" and g.get("edge") and g["x"] > i["x"]]
+            if gaps:
+                g = min(gaps, key=lambda g: g["x"])
+                g["width_m"] = round(g["width_m"] + 0.06, 3)
+                for o in s.items:                         # push everything after the gap
+                    if o["x"] > g["x"] + 0.01 and o is not g:
+                        o["x"] = round(o["x"] + 0.06, 3)
+    return True
+
+
+def ok_quiet(s):
+    for v in (8.0, 11.0, 14.0):
+        if not M.check(s, v)[0]:
+            return False
+    return True
+
+
+def edge_section(name, stage, r):
+    for _ in range(14):
+        n = r.randint(2, 3)
+        seq = []
+        while len(seq) < n:
+            k = r.choice(list(EDGE))
+            if not seq or k != seq[-1]:
+                seq.append(k)
+        if sum(1 for k in seq if k in ("leap", "hop", "landwall", "doublehop")) != 1:
+            continue                              # exactly one razor jump per section
+        s = M.Section(name + "_" + "_".join(seq[:3]), stage, 4.0, "Edge (hard): " + ", ".join(seq) + ".", "hard", False, "land")
+        x = 2.0
+        rr = random.Random(r.random())
+        for k in seq:
+            x = EDGE[k](s, x, rr) + REST["hard"]
+        if tighten(s) and ok(s):
+            return s
+    return None
+
+
+def build_edge(count=20, seed=85):
+    r = random.Random(seed)
+    out, i = [], 200
+    stages = [5, 6, 6, 7, 7, 7, 8, 8, 8, 10]
+    while len(out) < count:
+        s = edge_section(f"s{i}_edge", stages[len(out) % len(stages)], r)
+        if s is not None:
+            out.append(s)
+            i += 1
+    return out

@@ -52,7 +52,7 @@ position = Vector2(646.4, 64.0)
 width_m = 6.166666666666666
 
 [node name="wall1" parent="." instance=ExtResource("9")]
-position = Vector2(684.8, 64.0)
+position = Vector2(649.0, 64.0)
 air = true
 
 [node name="brick5" parent="." instance=ExtResource("2")]

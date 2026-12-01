@@ -281,9 +281,10 @@ def near_holed(walls, px):
                for w in walls)
 
 
-def ready_m_for(ttc, v):
-    """main.gd do_throw (D58): a throw up to LATE_GRACE_S too late still opens just in time"""
-    if C["HOLE_OPEN_S"] - C["LATE_GRACE_S"] <= ttc < C["HOLE_OPEN_S"]:
+def ready_m_for(ttc, v, grace=None):
+    """main.gd do_throw (D58): a throw up to the late grace too late still opens just in time"""
+    g = C["LATE_GRACE_S"] if grace is None else grace
+    if C["HOLE_OPEN_S"] - g <= ttc < C["HOLE_OPEN_S"]:
         return max(ttc * v - 0.01, 0.0)
     return C["HOLE_OPEN_S"] * v
 
