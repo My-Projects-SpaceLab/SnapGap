@@ -443,3 +443,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 - The soft shadow of "pop" is drawn by the game: walls (a soft dark band down-right, not for glass or falling walls) and hurdles (`soft_shadow()`).
 - Land lines gone: the cut edge columns are dropped, the pieces and the repeat are blended, and the end pieces fade in on their inner side over 0.45 m with the middle strip drawn under them (`CAP_FADE_M`).
 - Sea: no old blue line, no flat blue; under the picture the water goes on in its own deep colour (`lands.json: sea_deep`). The "water at the far left" was only in the preview picture, not in the game.
+
+## D91 — Gappi clarity "B" (2026-12-01, owner's pick from docs/clarity_gappi.png)
+- Every Gappi picture is made sharp + clear (B) in `tools/make_sprites.py` (same colours, crisper, a little brighter); the gold copies are made from them (`tools/make_skins.py`). Sizes and anchors unchanged.
+- Sounds: `tools/make_sfx.py` + `game/sound_lab/` (test only, not in the game yet). Music: `docs/MUSIC_PROMPTS.md`.
