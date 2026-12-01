@@ -65,4 +65,8 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/sprite_lineup.py` | Draws all sprites side by side on one ground line with a 1 m mark (`docs/sprite_lineup.png`) to check sizes. |
 | `game/art/gappi/` | The character pictures used by the game + `sprites.json`. |
 | `docs/ingame_mock.png` | A mock game screen with the real sizes (run, blow at a hole, jump, flying jump, falling). |
+| `tools/cut_objects.py` | Cuts objects of any colour (walls, lava, rings) off a plain light-grey background (removes only the background connected to the edges). |
+| `tools/make_world.py` | Builds `game/art/world/` (wall and hole pictures) from `art_source/`. |
+| `tools/walls_mock.py` | Mock screen of walls and holes (`docs/walls_mock.png`). |
+| `game/art/world/` | Wall pictures (stone, wood, lava, glass, falling rock) and hole pictures (ring, swirl, tunnel). |
 

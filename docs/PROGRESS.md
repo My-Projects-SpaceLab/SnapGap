@@ -2,6 +2,10 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 25 — 2026-12-01 (walls and holes art)
+
+**Done** (D80): owner's walls (stone, wood, lava, glass, falling rock) 2.5D; holes as galaxy swirl / ring / tunnel, turning orange-red when closing. **Not tested in Godot yet.**
+
 ## Session 24 — 2026-12-01 (livelier character, owner's poses, test keys)
 
 **Done** (D79). **Not tested in Godot yet.**

@@ -130,6 +130,7 @@ var edit_drag := {}              # index -> {which, mode, grab}
 var font: Font
 var spr := {}                    # D78: the character's pictures: name -> Texture2D
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
+var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
 var victory_t := -1.0            # D78: the little celebration when you pass your best
 var daze_pick := "dazed"         # D79: which dazed ending this death shows (random)
 
@@ -144,7 +145,15 @@ func _ready() -> void:
 	reset_world()
 
 
+func load_world_art() -> void:
+	for n in ["wall_stone", "wall_wood", "wall_lava", "wall_glass", "wall_drop", "hole_ring", "hole_swirl", "hole_tunnel"]:
+		var tex = load("res://art/world/%s.png" % n)
+		if tex is Texture2D:
+			wtex[n] = tex
+
+
 func load_sprites() -> void:
+	load_world_art()
 	## D78: art/gappi/*.png + sprites.json (made by tools/make_sprites.py). Missing -> the drawn character.
 	var f := FileAccess.open("res://art/gappi/sprites.json", FileAccess.READ)
 	if f == null:
@@ -2144,7 +2153,121 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 	draw_rect(Rect2(b.x, b.y, 8, 6), lip)
 
 
+const WALL_DEPTH_M := 0.22         # D80: walls are drawn 2.5D: a top and a side face this deep
+const WALL_TEX := {                # material -> [texture, tile width m, tile height m]
+	"brick": ["wall_stone", 0.5, 3.03], "wood": ["wall_wood", 1.5, 0.74], "red": ["wall_lava", 0.5, 1.06],
+	"glass": ["wall_glass", 0.3, 5.0],
+}
+const WALL_FACE := {               # top / side face colours (from the pictures)
+	"brick": Color(0.25, 0.43, 0.44), "wood": Color(0.62, 0.66, 0.74), "red": Color(0.3, 0.12, 0.1),
+	"glass": Color(0.75, 0.92, 1.0, 0.5),
+}
+
+
 func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
+	if wtex.is_empty() or o["broken"]:
+		draw_wall_drawn(v, o, is_target)
+		return
+	## D80: the owner's walls, 2.5D, and holes drawn as the galaxy ring / tunnel
+	var ppm: float = v["ppm"]
+	var mat: String = o["mat"]
+	var base: float = -3.0 if o.get("deep", false) else float(o.get("base", 0.0))
+	var dy := float(o.get("drop_y", 0.0))
+	var x0: float = o["x"]
+	var w: float = o["w"]
+	var y0 := base + dy
+	var top := Tuning.WALL_H + dy
+	var dropping: bool = o.has("drop_y")
+	var tint := Color(0.85, 0.7, 0.95) if dropping else Color.WHITE
+	if dy > 0.0:
+		var sh_k := clampf(1.0 - dy / Tuning.DROP_FROM_Y, 0.2, 1.0)
+		draw_rect(wrect(v, x0 - 0.1, base - 0.02, w + 0.2, 0.06), Color(0, 0, 0, 0.5 * sh_k))
+	# depth: top face and right side face
+	var d := WALL_DEPTH_M
+	var face: Color = WALL_FACE.get(mat, WALL_FACE["brick"])
+	draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + d, top + d), w2s(v, x0 + d, top + d)]), face.lightened(0.25))
+	draw_colored_polygon(PackedVector2Array([w2s(v, x0 + w, y0), w2s(v, x0 + w + d, y0 + d), w2s(v, x0 + w + d, top + d), w2s(v, x0 + w, top)]), face.darkened(0.35))
+	# front face: the picture, tiled
+	var spec: Array = WALL_TEX.get(mat, WALL_TEX["brick"])
+	var tex: Texture2D = wtex.get(spec[0])
+	if tex != null:
+		if mat == "glass":
+			draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false, Color(1, 1, 1, 0.85))
+		else:
+			tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
+	if dropping and dy > 0.0 and wtex.has("wall_drop"):
+		# falling from the sky: the flaming rock on top
+		draw_texture_rect(wtex["wall_drop"], wrect(v, x0 - 0.25, top - 1.2, w + 0.5, 3.2), false)
+	if dy > 0.0:
+		return
+	draw_hole(v, o, w, base)
+	if is_target:
+		var tp := w2s(v, x0 + w * 0.5, Tuning.HOLE_H + 0.3)
+		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
+
+
+func tile_tex(v: Dictionary, tex: Texture2D, x0: float, y0: float, w: float, h: float, tw: float, th: float, mod: Color) -> void:
+	## cover a w x h metre rectangle with a picture tiled every tw x th metres (last tiles cut)
+	var ts := tex.get_size()
+	var x := 0.0
+	while x < w - 0.001:
+		var cw := minf(tw, w - x)
+		var y := 0.0
+		while y < h - 0.001:
+			var ch := minf(th, h - y)
+			var src := Rect2(0, ts.y * (1.0 - ch / th), ts.x * cw / tw, ts.y * ch / th)
+			draw_texture_rect_region(tex, wrect(v, x0 + x, y0 + y, cw, ch), src, mod)
+			y += th
+		x += tw
+
+
+func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
+	## D80: opening = the swirl growing; open = the galaxy ring (wide walls: a tunnel with a ring at
+	## each end); closing = the ring turns orange-red like heat while it shrinks. The picture is the
+	## exact size of the hole you can fit through.
+	var h = o["hole"]
+	if h == null or o["passed"]:
+		return
+	var x0: float = o["x"]
+	if not h.get("locked", true):
+		var pv: Dictionary = (h as Dictionary).duplicate()
+		lock_hole(pv)
+		var pb := hole_band(pv)
+		var grow := clampf(float(h["ran"]) / maxf(float(h["ready_m"]), 0.01), 0.0, 1.0)
+		if pb.y > pb.x and wtex.has("hole_swirl"):
+			var c := Vector2(x0 + w * 0.5, (pb.x + pb.y) * 0.5)
+			var hh: float = (pb.y - pb.x) * (0.35 + 0.65 * grow)
+			draw_texture_rect(wtex["hole_swirl"], wrect(v, c.x - hh * 0.4, c.y - hh * 0.5, hh * 0.8, hh), false)
+		return
+	var band := hole_band(h)
+	if band.y <= band.x:
+		return
+	var hb: float = band.y - band.x
+	var cy := (band.x + band.y) * 0.5
+	var heat := 0.0
+	if hole_is_shrinking(h) and h["open_m"] > 0.0:
+		heat = clampf(1.0 - (float(h["open_m"]) - float(h["ran"])) / maxf(float(h["shrink_m"]), 0.01), 0.0, 1.0)
+	var mod := Color.WHITE.lerp(Color(1.0, 0.45, 0.2), maxf(heat, 0.25 if hole_is_shrinking(h) else 0.0))
+	var rw := maxf(hb * 0.55, 0.35)
+	if w > 1.0 and wtex.has("hole_tunnel"):
+		# wide wall: a tunnel through it
+		draw_texture_rect(wtex["hole_tunnel"], wrect(v, x0, band.x, w, hb), false, mod)
+		var edge := Color(0.7, 0.45, 1.0).lerp(Color(1.0, 0.45, 0.2), heat)
+		draw_line(w2s(v, x0, band.y), w2s(v, x0 + w, band.y), edge, 3.0)
+		draw_line(w2s(v, x0, band.x), w2s(v, x0 + w, band.x), edge, 3.0)
+		if wtex.has("hole_ring"):
+			draw_texture_rect(wtex["hole_ring"], wrect(v, x0 - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
+			draw_texture_rect(wtex["hole_ring"], wrect(v, x0 + w - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
+	elif wtex.has("hole_ring"):
+		draw_texture_rect(wtex["hole_ring"], wrect(v, x0 + w * 0.5 - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
+	# timer ring (how long until it snaps shut)
+	if h["open_m"] > 0.0:
+		var left := clampf((h["open_m"] - h["ran"]) / h["open_m"], 0.0, 1.0)
+		var tc := w2s(v, x0 + w * 0.5, (Tuning.WALL_H + maxf(base, 0.0)) * 0.5 + 0.9)
+		draw_arc(tc, 0.3 * float(v["ppm"]), -PI / 2, -PI / 2 + TAU * left, 32, Color.WHITE if left > 0.2 else Color(1, 0.3, 0.3), 4)
+
+
+func draw_wall_drawn(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var ppm: float = v["ppm"]
 	if o["broken"]:
 		# glass shards on the floor

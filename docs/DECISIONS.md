@@ -357,3 +357,9 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Dev mode (F3) test keys while playing: H shield, J auto hole, K magnet, L double score; G = +10 crystals (30 Gapster, 70 Gaplord), T = crystals back to 0.
 - Editor: a hurdle less than 1.4 m after a wall (or a gap less than 1.0 m after it) is outlined red. Inside a wall's hole the ceiling is 1.4 m, so you cannot jump until you are out; the bot: a hurdle 0–0.3 m after a wall is impossible, at 1.4 m good players pass 96%.
 
+## D80 — Wall and hole pictures, 2.5D walls (2026-12-01, owner)
+- Walls from the owner's pictures (`tools/make_world.py` -> `game/art/world/`): stone with galaxy cracks (normal, wide), wood of pale trees with glowing mushrooms, lava (red wall), frosted glass, and the drop wall falls as a flaming rock, then stands as tinted stone. Tiled to any size (wood / lava use only their clean middle).
+- 2.5D: every wall gets a top face and a right side face (0.22 m deep), like the owner's 3/4 pictures.
+- Holes: opening = the galaxy swirl growing (while it opens you still hit the wall); open = the galaxy ring; wide walls = a tunnel with a ring at both ends; closing = the ring turns orange-red like heat while it shrinks. The picture is exactly the size of the hole the game uses, so what you see is what you can fit through.
+- `tools/walls_mock.py` draws a mock screen with the same rules (`docs/walls_mock.png`).
+
