@@ -21,7 +21,7 @@ SRC = os.path.join(HERE, "..", "art_source")
 OUT = os.path.join(HERE, "..", "game", "art", "world")
 
 
-PX_PER_M = 120.0
+PX_PER_M = 200.0     # D87: HD pictures keep more detail (big screens, close zoom)
 DRAWN_H_M = {        # how tall each picture is drawn in the game (metres)
     "wall_stone": 3.03, "wall_wood": 0.74, "wall_lava": 1.06, "wall_drop": 3.2,
     "hole_ring": 1.6, "hole_swirl": 1.2, "hole_tunnel": 1.4, "coin_*": 0.4, "power_*": 0.9,
@@ -35,6 +35,213 @@ def sharpen(im):
     out = rgb.convert("RGBA")
     out.putalpha(im.getchannel("A"))
     return out
+
+
+def soften(img, dark=110, lo=6.0, span=24.0):
+    """D87: grey fog / shadows left from the picture's grey background become see-through: colourless
+    light pixels fade out (the colourful land, glowing mushrooms and dark parts stay solid)"""
+    a = np.asarray(img).astype(float)
+    rgb = a[..., :3]
+    chroma = rgb.max(2) - rgb.min(2)
+    val = rgb.max(2)
+    soft = np.clip((chroma - lo) / span, 0.0, 1.0)
+    soft = np.where(val < dark, 1.0, soft)                 # dark parts are solid
+    soft = np.where(val > 235, 1.0, soft)                  # bright glows / stars stay
+    out = a.copy()
+    out[..., 3] = a[..., 3] * soft
+    return Image.fromarray(out.astype(np.uint8))
+
+
+GROUND_PPM = 100        # land strip pixels per metre
+GROUND_H_M = 4.0        # the land picture is this tall in the game (main.gd GROUND_H_M)
+END_PIC_M = 3.2         # the owner's end pieces show this many metres (deep soil is added below)
+GRASS_M = 0.6           # grass thickness in the game (the end pieces have this)
+GRASS_TOP_M = 0.38      # grass top below the picture top (the end pieces have this)
+
+
+def _rows(a, cols):
+    c = a[:, cols]
+    op = (c[..., 3] > 200).mean(1)
+    grass = ((c[..., 1] > c[..., 2] * 0.92) & (c[..., 1] > 80) & (c[..., 3] > 200)).mean(1)
+    top = int(np.argmax(op > 0.9))
+    solid = int(np.nonzero(op > 0.97)[0].max())
+    gend = next(i for i in range(top, a.shape[0]) if grass[i] < 0.3)
+    return top, gend, solid
+
+
+DEEP = np.array([12.0, 12.0, 30.0])     # deep down the soil gets this dark (no flat slab)
+
+
+def soil_col(col, rows_m, start=1.3):
+    """soil colour at each depth (metres below the picture top): the strip's soil, darker deeper"""
+    t = np.clip((rows_m - start) / 1.2, 0, 1)[:, None] ** 0.7
+    return col[None, :] * (1 - t) + DEEP[None, :] * t
+
+
+def ground(out, pics):
+    """D87: the land. Both middle strips get the same grass thickness and grass line as the end pieces,
+    their wavy bottoms become solid soil, and they are joined (soft blend) into ONE strip that repeats
+    without a seam. The end pieces get solid soil under their inner part (a cliff, no sky below)."""
+    soil = []
+    mids = []
+    for n in ("ground_mid_a", "ground_mid_b"):
+        a = np.asarray(pics[n]).astype(float)
+        W = a.shape[1]
+        top, gend, solid = _rows(a, slice(int(W * 0.05), int(W * 0.95)))
+        a = a[:solid, int(W * 0.03):int(W * 0.97)]                  # no wavy bottom, no rounded ends
+        k = GRASS_M * GROUND_PPM / (gend - top)
+        im = Image.fromarray(a.astype(np.uint8)).resize((round(a.shape[1] * k), round(a.shape[0] * k)), Image.LANCZOS)
+        b = np.asarray(im).astype(float)
+        soil.append(b[round(GRASS_M * GROUND_PPM) + round(top * k) + 10:-6][..., :3].reshape(-1, 3).mean(0))
+        mids.append((b, round(top * k)))
+    col = np.mean(soil, 0)
+    Hc = round(GROUND_H_M * GROUND_PPM)
+    gt = round(GRASS_TOP_M * GROUND_PPM)
+    pieces = []
+    for b, t in mids:
+        c = np.zeros((Hc, b.shape[1], 4))
+        y0 = gt - t                                                   # grass top on the same line
+        src = b[max(0, -y0):Hc - y0]
+        dst0 = max(0, y0)
+        h = src.shape[0]
+        c[..., :3] = soil_col(col, np.arange(Hc) / GROUND_PPM, (dst0 + h - 45) / GROUND_PPM)[:, None, :]
+        c[..., 3] = 255
+        fade = np.ones(h)
+        n_f = 45
+        fade[-n_f:] = np.linspace(1, 0, n_f)                         # soft into the soil
+        al = src[..., 3:] / 255.0 * fade[:, None, None]
+        c[dst0:dst0 + h, :, :3] = src[..., :3] * al + c[dst0:dst0 + h, :, :3] * (1 - al)
+        top_a = np.where(np.arange(Hc)[:, None] < dst0, 0, 255)       # above the picture: see-through
+        c[..., 3] = np.maximum(top_a, 0)
+        c[dst0:dst0 + h, :, 3] = np.where(np.arange(h)[:, None] < (h - n_f), src[..., 3], 255)
+        pieces.append(c)
+    # join a + b, blending each join over 80 px so it repeats without a seam
+    ov = 80
+    a_, b_ = pieces
+    def blend(l, r):
+        w = np.linspace(0, 1, ov)[None, :, None]
+        return l[:, -ov:] * (1 - w) + r[:, :ov] * w
+    mid = np.concatenate([a_[:, ov:-ov], blend(a_, b_), b_[:, ov:-ov], blend(b_, a_)], 1)
+    Image.fromarray(np.clip(mid, 0, 255).astype(np.uint8)).save(os.path.join(out, "ground_mid.png"))
+    for old in ("ground_mid_a.png", "ground_mid_b.png"):
+        if os.path.exists(os.path.join(out, old)):
+            os.remove(os.path.join(out, old))
+    # end pieces: solid soil under the inner columns
+    for n, inner in (("ground_end_right", slice(0, None)), ("ground_end_left", slice(0, None))):
+        a0 = np.asarray(pics[n]).astype(float)
+        W = a0.shape[1]
+        cols = slice(0, W // 2) if n.endswith("right") else slice(W // 2, W)
+        _, _, solid = _rows(a0, cols)
+        mpr = END_PIC_M / a0.shape[0]                                  # metres per picture row
+        Hh = round(GROUND_H_M / mpr)
+        a = np.zeros((Hh, W, 4))
+        a[:a0.shape[0]] = a0
+        sc = soil_col(col, np.arange(Hh) * mpr, solid * mpr)
+        for x in range(W):
+            if a[solid, x, 3] > 200:
+                ys = np.nonzero(a[:, x, 3] > 200)[0]
+                y1 = ys.max()
+                f = np.linspace(1, 0, 13)[:, None]
+                a[y1 - 12:y1 + 1, x, :3] = a[y1 - 12:y1 + 1, x, :3] * f + sc[y1 - 12:y1 + 1] * (1 - f)
+                a[y1 + 1:, x, :3] = sc[y1 + 1:]
+                a[y1 - 12:, x, 3] = 255
+        Image.fromarray(a.astype(np.uint8)).save(os.path.join(out, n + ".png"))
+    print("land soil colour", (col / 255).round(3))
+
+
+def hills_and_islands(out, H):
+    """D87: the hills layer and the floating islands, without the grey sky / fog of the picture.
+    Hills: everything below the hill line (per column the top of the dark land that reaches the bottom).
+    Islands: each dark island (not touching the picture's sides) with its glowing mushrooms."""
+    from cutout import components
+    src = np.asarray(Image.open(os.path.join(H, "hills_islands.webp")).convert("RGB")).astype(float)
+    h, w = src.shape[:2]
+    val = src.max(2)
+    chroma = val - src.min(2)
+    dark = val < 128
+    lab, sizes = components(dark)
+    hill = np.zeros_like(dark)
+    isl = []
+    for k, n in sizes.items():
+        ys, xs = np.nonzero(lab == k)
+        if ys.max() >= h - 3:
+            hill |= lab == k
+        elif n > 600 and xs.min() > 2 and xs.max() < w - 3:
+            isl.append((k, xs.min(), xs.max(), ys.min(), ys.max()))
+    top = np.array([np.nonzero(hill[:, x])[0].min() if hill[:, x].any() else h for x in range(w)], float)
+    # an island that touches a hill: carry the hill line straight under it
+    jump = np.nonzero(np.abs(np.diff(top)) > 40)[0]
+    for i in range(0, len(jump) - 1, 2):
+        a, b = jump[i], jump[i + 1] + 1
+        top[a:b + 1] = np.linspace(top[a], top[b], b - a + 1)
+    rows = np.arange(h)[:, None]
+    alpha = np.clip((rows - top[None, :] + 2) / 4.0, 0, 1)
+    # the little grey star painted on a hill: paint it over with hill colour
+    fill = np.asarray(Image.fromarray(src.astype(np.uint8)).filter(ImageFilter.MedianFilter(41))).astype(float)
+    star = (val - fill.max(2) > 25) & (chroma < 42) & (rows > top[None, :] + 15)
+    if star.any():
+        grow = np.asarray(Image.fromarray((star * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(7))) > 0
+        src = np.where(grow[..., None], fill, src)
+    t0 = int(max(0, top.min() - 4))
+    im = np.dstack([src, alpha * 255])[t0:]
+    Image.fromarray(im.astype(np.uint8)).save(os.path.join(out, "bg_hills.png"))
+    for f in os.listdir(out):
+        if f.startswith("bg_island_"):
+            os.remove(os.path.join(out, f))
+    isl.sort(key=lambda t: -(t[2] - t[1]))
+    for i, (k, x0, x1, y0, y1) in enumerate(isl):
+        y0 = max(0, y0 - 45)                                        # room for the mushrooms on top
+        box = (slice(y0, y1 + 3), slice(max(0, x0 - 4), x1 + 5))
+        m = (lab[box] == k) | ((chroma[box] > 28) & (val[box] > 90))
+        sub, n = components(m)
+        keep = np.zeros_like(m)
+        for kk in n:
+            if ((sub == kk) & (lab[box] == k)).any():
+                keep |= sub == kk
+        al = Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
+        rgba = np.dstack([src[box], np.asarray(al)])
+        Image.fromarray(rgba.astype(np.uint8)).save(os.path.join(out, f"bg_island_{i}.png"))
+    print("hills", w, h - t0, "islands", len(isl))
+
+
+def hd(out):
+    from PIL import ImageEnhance, ImageOps
+    H = os.path.join(SRC, "hd")
+    if not os.path.isdir(H):
+        return
+    one = lambda n, **k: objects(os.path.join(H, n), min_size=2000, **k)[0][1]
+    for name in ("crumble_cracked", "hurdle_crystal", "hurdle_black", "hurdle_egg", "hurdle_thorn",
+                 "power_magnet", "power_shield", "power_auto", "power_double", "brick_float", "brick_stone"):
+        one(name + ".webp").save(os.path.join(out, name + ".png"))
+    # coins: front, a quarter turn, more turned, edge, and the same mirrored back = a full spin.
+    # The side views are brightened to the front coin's brightness (owner: "side angle is dim").
+    front = one("coin_front.webp")
+    def lum(im):
+        a = np.asarray(im).astype(float); m = a[..., 3] > 200
+        return (a[..., :3][m] @ [0.299, 0.587, 0.114]).mean()
+    views = [front]
+    for n in ("coin_quarter.webp", "coin_turned.webp", "coin_edge.webp"):
+        im = one(n)
+        k = lum(front) / max(lum(im), 1.0)
+        rgb = ImageEnhance.Brightness(im.convert("RGB")).enhance(k)
+        rgb = ImageEnhance.Color(rgb).enhance(1.15)
+        im2 = rgb.convert("RGBA"); im2.putalpha(im.getchannel("A")); views.append(im2)
+    spin = views + [ImageOps.mirror(views[2]), ImageOps.mirror(views[1])]
+    for f in os.listdir(out):
+        if f.startswith("coin_"):
+            os.remove(os.path.join(out, f))
+    for i, im in enumerate(spin):
+        im.save(os.path.join(out, f"coin_{i}.png"))
+    # ground: two middle strips, the end where land stops (right) and where it starts again (left)
+    ground(out, {n: soften(one(n + ".webp")) for n in ("ground_mid_a", "ground_mid_b", "ground_end_right", "ground_end_left")})
+    one("sea.webp").save(os.path.join(out, "sea.png"))
+    # background: sky (as is), hills (grey removed) and the floating islands as separate pieces
+    Image.open(os.path.join(H, "sky.webp")).convert("RGBA").save(os.path.join(out, "bg_sky.png"))
+    hills_and_islands(out, H)
+    # sky effects: meteor, gold shooting star, blue comet, sparkles (left to right in the picture)
+    met = sorted(objects(os.path.join(H, "meteors.webp"), min_size=2000, light=150, chroma=14), key=lambda o: o[0][0])
+    for name, o in zip(("fx_meteor", "fx_star", "fx_comet", "fx_sparkles"), met):
+        soften(o[1], dark=60, lo=4.0, span=30.0).save(os.path.join(out, name + ".png"))
 
 
 def ring_only(img, keep_dark=True):
@@ -97,6 +304,9 @@ def main():
     br[0][1].save(os.path.join(OUT, "brick_bridge.png"))    # stone bridge with grass
     br[3][1].save(os.path.join(OUT, "crumble_cracked.png"))
     br[2][1].save(os.path.join(OUT, "crumble_breaking.png"))
+
+    # D87: the owner's HD pictures replace the small ones (art_source/hd/)
+    hd(OUT)
 
     # D83: shrink every picture that is drawn at a fixed size to ~2x its size on a 720p screen
     # (120 px per metre) with a good filter: much sharper than the game shrinking it 5-10x on the fly.

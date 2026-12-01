@@ -132,6 +132,8 @@ var spr := {}                    # D78: the character's pictures: name -> Textur
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
 var view_h := Tuning.ZOOM_NEAR_H  # D86: metres visible top to bottom (smart zoom)
+var sky_fx: Array = []           # D87: shooting stars / comets / meteors / sparkles on screen
+var sky_fx_t := 1.0
 var victory_t := -1.0            # D78: the little celebration when you pass your best
 var daze_pick := "dazed"         # D79: which dazed ending this death shows (random)
 var death_wall := {}             # D82: the wall you got stuck in (drawn over your legs)
@@ -153,7 +155,10 @@ func load_world_art() -> void:
 			"coin_0", "coin_1", "coin_2", "coin_3", "coin_4", "coin_5", "coin_6", "coin_7",
 			"hurdle_thorn", "hurdle_egg", "hurdle_log", "hurdle_crystal", "hurdle_jelly", "hurdle_black",
 			"power_magnet", "power_double", "power_shield", "power_auto", "spring_up", "spring_down",
-			"brick_float", "brick_stone", "brick_sea", "brick_bridge", "crumble_cracked", "crumble_breaking"]:
+			"brick_float", "brick_stone", "brick_sea", "brick_bridge", "crumble_cracked", "crumble_breaking",
+			"ground_mid", "ground_end_right", "ground_end_left", "sea",
+			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
+			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles"]:
 		var tex = load("res://art/world/%s.png" % n)
 		if tex is Texture2D:
 			wtex[n] = tex
@@ -1032,6 +1037,7 @@ func step(dt: float) -> void:
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
 		passed_best = true
 		victory_t = 0.0
+		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6))
 		play("bullseye", 1.2)
 	if batch_on and run_m() > Tuning.BATCH_CAP_M:
@@ -1955,6 +1961,7 @@ func play(id: String, pitch := 1.0) -> void:
 
 # ================= drawing =================
 func _process(delta: float) -> void:
+	update_sky_fx(delta)
 	# D86 smart zoom: closer when slow, further out at speed (smooth)
 	var zk := clampf((speed - 8.0) / 6.0, 0.0, 1.0)
 	view_h = move_toward(view_h, lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk), Tuning.ZOOM_RATE * delta)
@@ -2019,14 +2026,17 @@ func _draw() -> void:
 	if shake > 0.0:
 		shake_off = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake * 28.0
 		draw_set_transform(shake_off)
-	# sky + far skyline
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.13, 0.12, 0.24))
-	draw_rect(Rect2(0, size.y * 0.45, size.x, size.y * 0.55), Color(0.22, 0.16, 0.28))
-	var off := fmod(v["cam"] * 0.25 * ppm, 260.0)
-	for i in range(-1, int(size.x / 260.0) + 2):
-		var bx := i * 260.0 - off
-		draw_rect(Rect2(bx + 30, v["gy"] - 230, 140, 230), Color(0.18, 0.15, 0.3))
-		draw_rect(Rect2(bx + 80, v["gy"] - 300, 60, 80), Color(0.18, 0.15, 0.3))
+	if wtex.has("bg_sky"):
+		draw_background(v)                     # D87: sky, hills, floating islands, shooting stars
+	else:
+		# sky + far skyline
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.13, 0.12, 0.24))
+		draw_rect(Rect2(0, size.y * 0.45, size.x, size.y * 0.55), Color(0.22, 0.16, 0.28))
+		var off := fmod(v["cam"] * 0.25 * ppm, 260.0)
+		for i in range(-1, int(size.x / 260.0) + 2):
+			var bx := i * 260.0 - off
+			draw_rect(Rect2(bx + 30, v["gy"] - 230, 140, 230), Color(0.18, 0.15, 0.3))
+			draw_rect(Rect2(bx + 80, v["gy"] - 300, 60, 80), Color(0.18, 0.15, 0.3))
 	# speed lines: the faster you go, the more you see them
 	if speed > 8.0:
 		var a := clampf((speed - 8.0) / 5.0, 0.0, 1.0) * 0.18
@@ -2043,13 +2053,16 @@ func _draw() -> void:
 		if o["t"] == "pit":
 			pits.append(o)
 	var cur: float = gx
+	var after_pit := false
 	for p in pits:
 		draw_pit(v, p)
 		if p["x"] > cur:
-			draw_ground(v, cur, p["x"])
-		cur = maxf(cur, p["x"] + p["w"])
+			draw_ground(v, cur, p["x"], after_pit, true)
+		if p["x"] + p["w"] > cur:
+			cur = p["x"] + p["w"]
+			after_pit = true
 	if cur < right:
-		draw_ground(v, cur, right)
+		draw_ground(v, cur, right, after_pit, false)
 
 	# pieces
 	var target: Dictionary = find_target() if state == "play" else {}
@@ -2140,7 +2153,7 @@ func _draw() -> void:
 			var cp := w2s(v, o["x"], o["y"])
 			if wtex.has("coin_0"):
 				# D81: the coin turns all the way round (8 pictures)
-				var cf: Texture2D = wtex["coin_%d" % (int(run_time * 10.0 + float(o["x"]) * 0.7) % 8)]
+				var cf: Texture2D = wtex["coin_%d" % (int(run_time * 10.0 + float(o["x"]) * 0.7) % coin_frames())]
 				var chh := Tuning.COIN_R * ppm * 2.5
 				var cww := chh * cf.get_size().x / cf.get_size().y
 				draw_texture_rect(cf, Rect2(cp - Vector2(cww, chh) * 0.5, Vector2(cww, chh)), false)
@@ -2164,6 +2177,7 @@ func _draw() -> void:
 	draw_shield(v)                 # behind: Gappi runs inside the portal
 	draw_runner(v)
 	draw_stuck_over(v)
+	draw_fx(v["size"], true)       # sparkle bursts in front
 	for q in particles:
 		var c: Color = q["col"]
 		c.a *= 1.0 - q["t"] / q["life"]
@@ -2177,12 +2191,180 @@ func _draw() -> void:
 	draw_hud(v)
 
 
-func draw_ground(v: Dictionary, x0: float, x1: float) -> void:
-	var a := w2s(v, x0, 0.0)
-	var b := w2s(v, x1, 0.0)
+const GROUND_H_M := 4.0           # D87: the land picture is drawn this tall (deep soil at its bottom)
+const GROUND_TOP_M := 0.53        # ...its top this far above the running line: the grass top is 0.15 m above
+                                  # the line, so feet and wall bottoms stand IN the grass (2.5D)
+const WALL_SINK_M := 0.15         # a wall's front goes this far down into the grass
+const SOIL := Color(0.047, 0.047, 0.118)      # D87: deep soil colour (the bottom of the land picture)
+
+
+func draw_ground(v: Dictionary, x0: float, x1: float, cap_left := false, cap_right := false) -> void:
 	var size: Vector2 = v["size"]
-	draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.42, 0.24, 0.2))
-	draw_rect(Rect2(a.x, a.y, b.x - a.x, 6), Color(0.75, 0.45, 0.32))
+	if not wtex.has("ground_mid"):
+		var a := w2s(v, x0, 0.0)
+		var b := w2s(v, x1, 0.0)
+		draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.42, 0.24, 0.2))
+		draw_rect(Rect2(a.x, a.y, b.x - a.x, 6), Color(0.75, 0.45, 0.32))
+		return
+	## D87: the owner's land: grass on top, starry soil below. Where the land stops at a gap it ends
+	## with the "land stops" piece, where it starts again with the "land starts" piece.
+	var top := GROUND_TOP_M
+	var ends_r: Texture2D = wtex["ground_end_right"]
+	var ends_l: Texture2D = wtex["ground_end_left"]
+	var cap_r_w := 0.0
+	var cap_l_w := 0.0
+	if cap_right:
+		cap_r_w = minf(GROUND_H_M * ends_r.get_size().x / ends_r.get_size().y * 0.3, (x1 - x0) * (0.5 if cap_left else 1.0))
+	if cap_left:
+		cap_l_w = minf(GROUND_H_M * ends_l.get_size().x / ends_l.get_size().y * 0.4, (x1 - x0) * (0.5 if cap_right else 1.0))
+	var mx0 := x0 + cap_l_w
+	var mx1 := x1 - cap_r_w
+	# solid soil under the middle part (so nothing shows through below the strip)
+	if mx1 > mx0:
+		var sa := w2s(v, mx0, -GROUND_H_M + top + 0.05)
+		var sb := w2s(v, mx1, 0.0)
+		draw_rect(Rect2(sa.x, sa.y, sb.x - sa.x, size.y - sa.y), SOIL)
+		# D87: one land strip (both middle pieces joined, no seam), fixed to the world so it scrolls with it
+		var tex: Texture2D = wtex["ground_mid"]
+		var ts := tex.get_size()
+		var tw := GROUND_H_M * ts.x / ts.y
+		var xx := floorf(mx0 / tw) * tw
+		while xx < mx1:
+			var a0 := maxf(xx, mx0)
+			var a1 := minf(xx + tw, mx1)
+			var src := Rect2(ts.x * (a0 - xx) / tw, 0, ts.x * (a1 - a0) / tw, ts.y)
+			draw_texture_rect_region(tex, wrect(v, a0, top - GROUND_H_M, a1 - a0, GROUND_H_M), src)
+			xx += tw
+	# the ends: only the part with the edge
+	if cap_r_w > 0.0:
+		var ts2 := ends_r.get_size()
+		var full_w := GROUND_H_M * ts2.x / ts2.y
+		draw_texture_rect_region(ends_r, wrect(v, x1 - cap_r_w, top - GROUND_H_M, cap_r_w, GROUND_H_M),
+			Rect2(ts2.x * (1.0 - cap_r_w / full_w), 0, ts2.x * cap_r_w / full_w, ts2.y))
+	if cap_l_w > 0.0:
+		var ts3 := ends_l.get_size()
+		var full_w2 := GROUND_H_M * ts3.x / ts3.y
+		draw_texture_rect_region(ends_l, wrect(v, x0, top - GROUND_H_M, cap_l_w, GROUND_H_M),
+			Rect2(0, 0, ts3.x * cap_l_w / full_w2, ts3.y))
+
+
+func grass_front(v: Dictionary, xa: float, xb: float) -> void:
+	## D87: the front of the grass drawn again over a wall's bottom, so the wall stands in the grass.
+	## Same picture rows and the same world position as the land below (it matches exactly); the top
+	## fades in over 4 thin slices so there is no hard line.
+	var tex: Texture2D = wtex["ground_mid"]
+	var ts := tex.get_size()
+	var tw := GROUND_H_M * ts.x / ts.y
+	var mpp := GROUND_H_M / ts.y                      # metres per picture row
+	var y_top := 0.1                                  # overlay from here down to the grass bottom
+	var y_bot := GROUND_TOP_M - 0.38 - 0.6
+	var slices := [[y_top, 0.07, 0.3], [0.07, 0.04, 0.55], [0.04, 0.01, 0.8], [0.01, y_bot, 1.0]]
+	var xx := floorf(xa / tw) * tw
+	while xx < xb:
+		var a0 := maxf(xx, xa)
+		var a1 := minf(xx + tw, xb)
+		for sl in slices:
+			var ya: float = sl[0]
+			var yb: float = sl[1]
+			var al: float = sl[2]
+			var src := Rect2(ts.x * (a0 - xx) / tw, (GROUND_TOP_M - ya) / mpp, ts.x * (a1 - a0) / tw, (ya - yb) / mpp)
+			draw_texture_rect_region(tex, wrect(v, a0, yb, a1 - a0, ya - yb), src, Color(1, 1, 1, al))
+		xx += tw
+
+
+func coin_frames() -> int:
+	var n := 0
+	while wtex.has("coin_%d" % n):
+		n += 1
+	return maxi(n, 1)
+
+
+func draw_tiled_layer(v: Dictionary, tex: Texture2D, factor: float, y_top: float, h: float, mod := Color.WHITE) -> void:
+	## a background layer that moves at `factor` of your speed; tiles are mirrored in turn so the
+	## joins never show
+	var size: Vector2 = v["size"]
+	var w := h * tex.get_size().x / tex.get_size().y
+	var off := fposmod(float(v["cam"]) * float(v["ppm"]) * factor, w * 2.0)
+	var x := -off
+	var i := 0
+	while x < size.x:
+		if i % 2 == 0:
+			draw_texture_rect(tex, Rect2(x, y_top, w, h), false, mod)
+		else:
+			draw_set_transform(shake_off + Vector2(x + w, y_top), 0.0, Vector2(-1, 1))
+			draw_texture_rect(tex, Rect2(0, 0, w, h), false, mod)
+			draw_set_transform(shake_off)
+		x += w
+		i += 1
+
+
+func draw_background(v: Dictionary) -> void:
+	## D87: far sky (5% of your speed), shooting stars in the upper sky only, floating islands that
+	## bob (30%), hills (20%) just behind the ground line
+	var size: Vector2 = v["size"]
+	var gy: float = v["gy"]
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.06, 0.16))
+	draw_tiled_layer(v, wtex["bg_sky"], 0.03, 0.0, size.y)
+	draw_fx(size, false)
+	# floating islands
+	var now := Time.get_ticks_msec() / 1000.0
+	var spacing := size.x * 0.42
+	var off := fposmod(float(v["cam"]) * float(v["ppm"]) * 0.3, spacing)
+	var base_i := int(floorf(float(v["cam"]) * float(v["ppm"]) * 0.3 / spacing))
+	for k in range(-1, int(size.x / spacing) + 2):
+		var idx := base_i + k
+		var key := "bg_island_%d" % (absi(idx * 7 + 3) % 4)
+		if not wtex.has(key):
+			continue
+		var tex2: Texture2D = wtex[key]
+		var sc := size.y / 720.0 * (0.55 if key == "bg_island_0" else 0.75)
+		var wh := tex2.get_size() * sc
+		var ix := k * spacing - off + float(absi(idx * 37) % 100) / 100.0 * spacing * 0.5
+		var iy := size.y * (0.22 + 0.12 * float(absi(idx * 13) % 10) / 10.0) + sin(now * 0.6 + idx) * 6.0
+		draw_texture_rect(tex2, Rect2(ix, iy, wh.x, wh.y), false, Color(1, 1, 1, 0.9))
+	# hills, bottom tucked behind the ground
+	var hh := size.y * 0.42
+	draw_tiled_layer(v, wtex["bg_hills"], 0.2, gy - hh + size.y * 0.06, hh)
+
+
+func draw_fx(size: Vector2, sparkles: bool) -> void:
+	for f in sky_fx:
+		if (f["k"] == "fx_sparkles") != sparkles:
+			continue
+		var tex: Texture2D = wtex.get(f["k"])
+		if tex == null:
+			continue
+		var a := clampf(minf(f["t"] / 0.25, (f["life"] - f["t"]) / 0.5), 0.0, 1.0)
+		var s: float = float(f["s"]) * size.y / 720.0 * (1.0 + (0.5 * f["t"] if sparkles else 0.0))
+		var ws := tex.get_size() * s
+		draw_texture_rect(tex, Rect2(f["p"] - ws * 0.5, ws), false, Color(1, 1, 1, a))
+
+
+func update_sky_fx(delta: float) -> void:
+	## shooting stars come and go in the upper sky only; a comet now and then; a rare meteor far away
+	var size := get_viewport_rect().size
+	sky_fx_t -= delta
+	if sky_fx_t <= 0.0:
+		var r := randf()
+		var k := "fx_star" if r < 0.75 else ("fx_comet" if r < 0.94 else "fx_meteor")
+		var spd: float = {"fx_star": 620.0, "fx_comet": 300.0, "fx_meteor": 200.0}[k]
+		var p := Vector2(randf_range(0.35, 1.1) * size.x, randf_range(0.02, 0.22) * size.y)
+		sky_fx.append({"k": k, "p": p, "vel": Vector2(-1.0, 0.5).normalized() * spd * size.y / 720.0,
+			"t": 0.0, "life": randf_range(1.0, 1.8), "s": {"fx_star": 0.45, "fx_comet": 0.4, "fx_meteor": 0.35}[k]})
+		sky_fx_t = randf_range(2.0, 4.5)
+	var keep: Array = []
+	for f in sky_fx:
+		f["t"] += delta
+		f["p"] += f["vel"] * delta
+		if f["t"] < f["life"] and (f["k"] == "fx_sparkles" or f["p"].y < size.y * 0.45):
+			keep.append(f)
+	sky_fx = keep
+
+
+func sparkle(x: float, y: float) -> void:
+	## D87: the sparkle burst (new best, crystals, evolving)
+	var v := view()
+	sky_fx.append({"k": "fx_sparkles", "p": w2s(v, x, y), "vel": Vector2(0, -20), "t": 0.0, "life": 0.9, "s": 0.6})
 
 
 func draw_pit(v: Dictionary, p: Dictionary) -> void:
@@ -2199,6 +2381,21 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 		var x1 := minf(b.x, size.x)
 		draw_rect(Rect2(x0, ws.y, x1 - x0, size.y - ws.y), Color(0.1, 0.28, 0.5))
 		draw_rect(Rect2(x0, ws.y + 18, x1 - x0, size.y - ws.y), Color(0.07, 0.2, 0.4))
+		if wtex.has("sea"):
+			# D87: the owner's sea: waves with floating stars at the surface, tiled with the world
+			var sea: Texture2D = wtex["sea"]
+			var sh := 1.9
+			var sw := sh * sea.get_size().x / sea.get_size().y
+			var sx := floorf(float(p["x"]) / sw) * sw
+			while sx < float(p["x"]) + float(p["w"]):
+				var c0 := maxf(sx, float(p["x"]))
+				var c1 := minf(sx + sw, float(p["x"]) + float(p["w"]))
+				if c1 > c0:
+					draw_texture_rect_region(sea, wrect(v, c0, Tuning.WATER_Y + 0.55 - sh, c1 - c0, sh),
+						Rect2(sea.get_size().x * (c0 - sx) / sw, 0, sea.get_size().x * (c1 - c0) / sw, sea.get_size().y))
+				sx += sw
+			var deep := w2s(v, 0.0, Tuning.WATER_Y + 0.55 - sh)
+			draw_rect(Rect2(x0, deep.y, x1 - x0, size.y - deep.y), Color(0.12, 0.16, 0.36))
 		var t := Time.get_ticks_msec() / 1000.0
 		var pts := PackedVector2Array()
 		var xx := x0
@@ -2362,6 +2559,9 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var x0: float = o["x"]
 	var w: float = o["w"]
 	var y0 := base + dy
+	var on_grass := base == 0.0 and dy == 0.0 and wtex.has("ground_mid")
+	if on_grass:
+		y0 -= WALL_SINK_M                  # D87: stands in the grass
 	var top := Tuning.WALL_H + dy
 	var dropping: bool = o.has("drop_y")
 	var tint := Color(0.85, 0.7, 0.95) if dropping else Color.WHITE
@@ -2387,6 +2587,8 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	if dy > 0.0:
 		return
 	draw_hole(v, o, w, base)
+	if on_grass:
+		grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1)
 	if is_target:
 		var tp := w2s(v, x0 + w * 0.5, Tuning.HOLE_H + 0.3)
 		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
@@ -2587,6 +2789,7 @@ func gain_items(n: int, why: String) -> void:
 	items += n
 	items_run += n
 	popup(px + 1.5, ry + 2.4, "+%d CRYSTAL%s  %s" % [n, "S" if n > 1 else "", why], Color(0.75, 0.65, 1.0))
+	sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.66, Color(0.7, 0.6, 1.0), 14, 3.0)
 	play("bullseye", 1.5)
 
@@ -2629,7 +2832,7 @@ func crystal(c: Vector2, w: float, h: float, tilt: float, col: Color) -> void:
 
 
 const RUN_ORDER := ["run_1", "run_2", "run_4", "run_6", "run_5", "run_7", "run_8", "run_2"]
-const RUN_STEP_M := 0.4           # metres of running per run picture (owner: livelier run)
+const RUN_STEP_M := 0.5           # metres of running per run picture (owner: a little calmer)
 
 
 func runner_frame() -> String:

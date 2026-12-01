@@ -73,3 +73,5 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/tune_difficulty.py` | Per-section pass rate each skill level meets in each stage (weighted like the game picks sections, at that stage's speed). Use it after changing sections or stage settings. |
 | `tools/fix_late_walls.py` | Finds and moves walls a perfect player cannot pass when a section comes in a later stage. |
 
+- `art_source/hd/` — the owner's HD pictures (hurdles, crumble, power-ups, bricks, coins, land strips and ends, sea, sky, hills and islands, meteors). Built by `tools/make_world.py`.
+- `tools/scene_mock.py` — draws a full game screen with the world art (same sizes as the game) → `docs/scene_mock.png`.

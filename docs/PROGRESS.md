@@ -2,6 +2,11 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 29 — 2026-12-01 (HD world art)
+
+**Done** (D86, D87): smart zoom; the owner's HD art in the game: one seamless land strip with ends at gaps, walls and feet standing in the grass, sea strip, sky / hills / floating islands moving at different speeds, shooting stars, comets and meteors in the upper sky, sparkles, 6-frame coin spin, new hurdles, crumble, power-ups, bricks. Run animation a little slower. Preview `docs/scene_mock.png`. **Not tested in Godot yet** (no Godot in the build machine): the owner tests.
+**Open:** violet glow behind holes if the dark sky hides them (owner decides after testing); keep or undo the zoom (owner testing); menu background picture not used yet.
+
 ## Session 28 — 2026-12-01 (challenge curve)
 
 **Done** (D85): late-stage forgiveness down, 20 razor edge sections, 17 sections fixed for late stages, `stage_to`, holes fully dark. Curve per section (average / good / pro / ace): Rhythm 90/97/100/100, Faster 68/86/97/100, Expert 48/69/86/96, Mixer 37/61/78/95, Hard 31/56/79/95, Master 29/53/77/94. **Not tested in Godot yet.**

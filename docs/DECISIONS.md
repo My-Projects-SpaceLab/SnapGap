@@ -412,3 +412,13 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D86 — Smart zoom (2026-12-01, owner: "everything looks small")
 - The view is 9.5 m tall at 8 m/s (everything ~30% bigger, 1.65 s of look-ahead) and zooms out smoothly to 12.5 m at 14 m/s (1.24 s, as before). 3 m under the ground always stays visible. The game is measured in metres, so jumps, sections and all tests are unchanged; only what you see changes.
 
+
+## D87 — The owner's HD world art: land, sea, sky, hills, floating islands, shooting stars (2026-12-01)
+- All HD pictures in `art_source/hd/` are built by `tools/make_world.py` (hurdles, crumble, power-ups, platform bricks, stepping stone, 6-frame coin spin with the side views brightened to the front coin's colour).
+- **Land:** the two middle grass strips get the same grass thickness (0.6 m) and grass line as the end pieces and are joined (soft blend) into ONE strip `ground_mid.png` that repeats without a seam. Grey fog and the wavy bottoms are removed; the soil gets darker deeper down (no flat slab). Where land stops at a gap the "land stops" end is drawn, where it starts again the "land starts" end. The land picture is 4 m deep so no sky shows under it.
+- **Walls stand in the grass:** the grass top is 0.15 m above the running line, a wall's front goes 0.15 m into the grass and the front of the grass is drawn again over the wall's bottom (same picture, same place, soft top). Feet also stand in the fur. Only the look changes: the physics line is the same.
+- **Sea:** the owner's wave strip at the water line in sea gaps.
+- **Background:** sky (moves at 3% of your speed), floating islands (30%, slowly bobbing up and down), hills (20%). The hills and islands are cut from the picture's grey sky and fog; an island that touches a hill is cut off; the small grey star painted on a hill is painted over.
+- **Sky effects:** a gold shooting star, a blue comet or a meteor crosses the upper sky every 2–4.5 s and fades out (only in the top 45% of the screen). Sparkles burst on new best, crystals and evolving.
+- **Gappi's run animation** is a little slower (one step every 0.5 m instead of 0.4 m); the game speed is unchanged.
+- Preview: `docs/scene_mock.png` (`tools/scene_mock.py`).
