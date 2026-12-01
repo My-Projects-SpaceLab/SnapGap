@@ -24,7 +24,7 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `game/scenes/coin_lab.tscn` | Coin lab scene: open it and press F6. |
 | `game/scripts/piece.gd` + `game/scenes/pieces/*.tscn` | Draggable track pieces for hand-made sections (wall, glass, hurdle, gap, brick, step, coin, power, takeoff). They draw themselves in the editor; take-off markers draw the jump path. |
 | `game/scripts/section.gd` | A hand-made section's root: grid, height guides, stage / weight / design speed, "Snap coins to jump paths" button. |
-| `game/sections/*.tscn` | The hand-made sections the game uses (112: starters s01–s22, s30–s38 owner's style, s40–s48 new pieces; first combo build s50–s78 land, s80–s91 sea, s95–s96 exits (kept as files); second build s100–s122 land, s130–s141 sea, s145–s146 exits; add your own here, with a new name). |
+| `game/sections/*.tscn` | The hand-made sections the game uses (90: hand-made s01–s48; land combos s50–s78 and s100–s120 (copies removed, easy ones hardened); sea s130–s149; exits s150–s151; add your own here, with a new name). |
 | `game/scripts/play_section.gd` + `game/scenes/play_section.tscn` | Test bench: plays one section on a loop. Pick it in the Inspector, press F6. |
 
 ## Design and analysis

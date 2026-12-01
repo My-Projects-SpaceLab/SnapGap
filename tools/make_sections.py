@@ -695,10 +695,8 @@ def main():
         S.append(fit(f()))
     for f in CREATIVE:
         S.append(fit(f()))
-    import combos                       # D69: combo sections (land medium / hard, the sea)
-    # land combos (s50-s78, s100-s122) are kept as files: the owner tested / pruned them.
-    # Only the sea is rebuilt here.
-    S.extend(combos.build_all(land=False))
+    # D73: combo and sea sections (s50+) are kept as files: they were pruned for copies and hardened.
+    # To make new ones: combos.build_all() with a new seed, then check them and add the good ones.
 
     # D69: stage, difficulty and intro for every section (intro = comes first when its stage starts)
     for sec in S:

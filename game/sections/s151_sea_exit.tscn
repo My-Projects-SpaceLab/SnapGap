@@ -1,0 +1,126 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/brick.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/red.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/spring.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="9"]
+
+[node name="s151_sea_exit" type="Node2D"]
+script = ExtResource("1")
+stage_from = 9
+difficulty = "medium"
+weight = 1.0
+design_speed = 8.0
+notes = "Back to land: hurdle, triple, spring."
+zone = "water_exit"
+
+[node name="brick1" parent="." instance=ExtResource("2")]
+position = Vector2(0.0, 64.0)
+width_m = 3.0
+
+[node name="gap1" parent="." instance=ExtResource("4")]
+position = Vector2(0.0, -0.0)
+width_m = 45.86666666666667
+
+[node name="brick2" parent="." instance=ExtResource("2")]
+position = Vector2(192.0, 64.0)
+width_m = 2.8
+
+[node name="brick3" parent="." instance=ExtResource("2")]
+position = Vector2(371.2, 64.0)
+width_m = 6.0
+
+[node name="takeoff1" parent="." instance=ExtResource("8")]
+position = Vector2(455.7, 64.0)
+tap = true
+
+[node name="coin1" parent="." instance=ExtResource("3")]
+position = Vector2(516.7, -3.1)
+
+[node name="hurdle1" parent="." instance=ExtResource("5")]
+position = Vector2(563.2, 64.0)
+
+[node name="coin2" parent="." instance=ExtResource("3")]
+position = Vector2(567.9, -18.8)
+
+[node name="coin3" parent="." instance=ExtResource("3")]
+position = Vector2(619.1, -5.5)
+
+[node name="brick4" parent="." instance=ExtResource("2")]
+position = Vector2(755.2, 64.0)
+width_m = 2.8
+
+[node name="brick5" parent="." instance=ExtResource("2")]
+position = Vector2(934.4, 64.0)
+width_m = 13.0
+
+[node name="wall1" parent="." instance=ExtResource("9")]
+position = Vector2(1062.4, 64.0)
+
+[node name="coin4" parent="." instance=ExtResource("3")]
+position = Vector2(1126.4, 36.5)
+
+[node name="takeoff2" parent="." instance=ExtResource("8")]
+position = Vector2(1198.1, 64.0)
+tap = true
+
+[node name="coin5" parent="." instance=ExtResource("3")]
+position = Vector2(1259.1, -3.1)
+
+[node name="hurdle2" parent="." instance=ExtResource("5")]
+position = Vector2(1305.6, 64.0)
+
+[node name="coin6" parent="." instance=ExtResource("3")]
+position = Vector2(1310.3, -18.8)
+
+[node name="coin7" parent="." instance=ExtResource("3")]
+position = Vector2(1361.5, -5.5)
+
+[node name="red1" parent="." instance=ExtResource("6")]
+position = Vector2(1548.8, 64.0)
+
+[node name="coin8" parent="." instance=ExtResource("3")]
+position = Vector2(1612.8, 36.5)
+
+[node name="coin9" parent="." instance=ExtResource("3")]
+position = Vector2(1657.6, 36.5)
+
+[node name="brick6" parent="." instance=ExtResource("2")]
+position = Vector2(1766.4, 64.0)
+width_m = 2.8
+
+[node name="brick7" parent="." instance=ExtResource("2")]
+position = Vector2(1945.6, 64.0)
+width_m = 2.6
+
+[node name="spring1" parent="." instance=ExtResource("7")]
+position = Vector2(1996.8, 64.0)
+
+[node name="coin10" parent="." instance=ExtResource("3")]
+position = Vector2(2117.1, -95.2)
+
+[node name="coin11" parent="." instance=ExtResource("3")]
+position = Vector2(2168.3, -119.6)
+
+[node name="coin12" parent="." instance=ExtResource("3")]
+position = Vector2(2219.5, -127.7)
+
+[node name="brick8" parent="." instance=ExtResource("2")]
+position = Vector2(2220.8, 64.0)
+width_m = 6.1666666666666625
+
+[node name="wall2" parent="." instance=ExtResource("9")]
+position = Vector2(2259.2, 64.0)
+air = true
+
+[node name="brick9" parent="." instance=ExtResource("2")]
+position = Vector2(2615.5, 64.0)
+width_m = 5.0
+
+[node name="takeoff3" parent="." instance=ExtResource("8")]
+position = Vector2(2743.5, 64.0)

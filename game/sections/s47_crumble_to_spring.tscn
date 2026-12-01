@@ -35,7 +35,7 @@ position = Vector2(64.0, -91.5)
 position = Vector2(108.8, -91.5)
 
 [node name="takeoff2" parent="." instance=ExtResource("6")]
-position = Vector2(166.4, -64.0)
+position = Vector2(163.8, -64.0)
 tap = true
 
 [node name="crumble2" parent="." instance=ExtResource("3")]
@@ -49,7 +49,7 @@ position = Vector2(358.4, -91.5)
 position = Vector2(403.2, -91.5)
 
 [node name="takeoff3" parent="." instance=ExtResource("6")]
-position = Vector2(448.0, -64.0)
+position = Vector2(442.9, -64.0)
 
 [node name="spring1" parent="." instance=ExtResource("5")]
 position = Vector2(768.0, -0.0)

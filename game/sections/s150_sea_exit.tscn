@@ -1,0 +1,133 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/brick.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/glass.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/hurdle.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/spring.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="9"]
+
+[node name="s150_sea_exit" type="Node2D"]
+script = ExtResource("1")
+stage_from = 9
+difficulty = "medium"
+weight = 1.0
+design_speed = 8.0
+notes = "Back to land: spring, triple, short."
+zone = "water_exit"
+
+[node name="brick1" parent="." instance=ExtResource("2")]
+position = Vector2(0.0, 64.0)
+width_m = 3.0
+
+[node name="gap1" parent="." instance=ExtResource("4")]
+position = Vector2(0.0, -0.0)
+width_m = 51.26666666666667
+
+[node name="brick2" parent="." instance=ExtResource("2")]
+position = Vector2(192.0, 64.0)
+width_m = 2.8
+
+[node name="brick3" parent="." instance=ExtResource("2")]
+position = Vector2(371.2, 64.0)
+width_m = 2.6
+
+[node name="spring1" parent="." instance=ExtResource("7")]
+position = Vector2(422.4, 64.0)
+
+[node name="coin1" parent="." instance=ExtResource("3")]
+position = Vector2(542.7, -95.2)
+
+[node name="coin2" parent="." instance=ExtResource("3")]
+position = Vector2(593.9, -119.6)
+
+[node name="coin3" parent="." instance=ExtResource("3")]
+position = Vector2(645.1, -127.7)
+
+[node name="brick4" parent="." instance=ExtResource("2")]
+position = Vector2(646.4, 64.0)
+width_m = 6.166666666666666
+
+[node name="wall1" parent="." instance=ExtResource("9")]
+position = Vector2(684.8, 64.0)
+air = true
+
+[node name="brick5" parent="." instance=ExtResource("2")]
+position = Vector2(1041.1, 64.0)
+width_m = 2.8
+
+[node name="brick6" parent="." instance=ExtResource("2")]
+position = Vector2(1220.3, 64.0)
+width_m = 13.0
+
+[node name="wall2" parent="." instance=ExtResource("9")]
+position = Vector2(1348.3, 64.0)
+
+[node name="coin4" parent="." instance=ExtResource("3")]
+position = Vector2(1412.3, 36.5)
+
+[node name="takeoff1" parent="." instance=ExtResource("8")]
+position = Vector2(1484.0, 64.0)
+tap = true
+
+[node name="coin5" parent="." instance=ExtResource("3")]
+position = Vector2(1545.0, -3.1)
+
+[node name="hurdle1" parent="." instance=ExtResource("6")]
+position = Vector2(1591.5, 64.0)
+
+[node name="coin6" parent="." instance=ExtResource("3")]
+position = Vector2(1596.2, -18.8)
+
+[node name="coin7" parent="." instance=ExtResource("3")]
+position = Vector2(1647.4, -5.5)
+
+[node name="glass1" parent="." instance=ExtResource("5")]
+position = Vector2(1834.7, 64.0)
+
+[node name="coin8" parent="." instance=ExtResource("3")]
+position = Vector2(1898.7, 36.5)
+
+[node name="coin9" parent="." instance=ExtResource("3")]
+position = Vector2(1943.5, 36.5)
+
+[node name="brick7" parent="." instance=ExtResource("2")]
+position = Vector2(2052.3, 64.0)
+width_m = 2.8
+
+[node name="takeoff2" parent="." instance=ExtResource("8")]
+position = Vector2(2212.3, 64.0)
+tap = true
+
+[node name="brick8" parent="." instance=ExtResource("2")]
+position = Vector2(2372.3, 64.0)
+width_m = 1.6
+
+[node name="takeoff3" parent="." instance=ExtResource("8")]
+position = Vector2(2442.7, 64.0)
+tap = true
+
+[node name="coin10" parent="." instance=ExtResource("3")]
+position = Vector2(2554.9, -18.8)
+
+[node name="brick9" parent="." instance=ExtResource("2")]
+position = Vector2(2615.5, 64.0)
+width_m = 1.6
+
+[node name="takeoff4" parent="." instance=ExtResource("8")]
+position = Vector2(2678.2, 64.0)
+tap = true
+
+[node name="brick10" parent="." instance=ExtResource("2")]
+position = Vector2(2858.7, 64.0)
+width_m = 1.6
+
+[node name="brick11" parent="." instance=ExtResource("2")]
+position = Vector2(2961.1, 64.0)
+width_m = 5.0
+
+[node name="takeoff5" parent="." instance=ExtResource("8")]
+position = Vector2(3089.1, 64.0)

@@ -32,7 +32,7 @@ width_m = 5.0
 position = Vector2(224.0, -80.0)
 
 [node name="takeoff2" parent="." instance=ExtResource("7")]
-position = Vector2(291.8, -80.0)
+position = Vector2(294.4, -80.0)
 
 [node name="brick2" parent="." instance=ExtResource("2")]
 position = Vector2(473.6, -166.4)
@@ -47,20 +47,20 @@ position = Vector2(678.4, 80.0)
 width_m = 12.9
 
 [node name="takeoff4" parent="." instance=ExtResource("7")]
-position = Vector2(862.7, 80.0)
+position = Vector2(865.3, 80.0)
 tap = true
 
 [node name="coin1" parent="." instance=ExtResource("3")]
-position = Vector2(923.7, 12.9)
+position = Vector2(926.3, 12.9)
 
 [node name="coin2" parent="." instance=ExtResource("3")]
-position = Vector2(974.9, -2.8)
+position = Vector2(977.5, -2.8)
 
 [node name="hurdle1" parent="." instance=ExtResource("6")]
 position = Vector2(985.6, 80.0)
 
 [node name="coin3" parent="." instance=ExtResource("3")]
-position = Vector2(1026.1, 10.5)
+position = Vector2(1028.7, 10.5)
 
 [node name="takeoff5" parent="." instance=ExtResource("7")]
 position = Vector2(1336.3, 80.0)

@@ -44,7 +44,7 @@ position = Vector2(806.4, -0.0)
 air = true
 
 [node name="takeoff1" parent="." instance=ExtResource("7")]
-position = Vector2(1026.6, -0.0)
+position = Vector2(1029.1, -0.0)
 
 [node name="gap1" parent="." instance=ExtResource("5")]
 position = Vector2(1152.0, -0.0)

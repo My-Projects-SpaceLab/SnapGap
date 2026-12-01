@@ -2,6 +2,14 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 20 — 2026-12-01 (speed to 14, hidden coins, fewer copies, harder sea)
+
+**Owner:** remove sections more than 70% alike; sea harder (wider gaps, walls, hurdles, springs, jump / throw mixes); coins inside walls hidden; easy combos harder (keep ~10 easy); speed 10 by 30 s, 11 by 45 s, then up to 14; white jump lines and jump triangles only in dev mode.
+
+**Done** (D71–D73): all of the above. 90 sections, all pass at 8 / 11 / 14 m/s.
+
+**Not tested in Godot yet.**
+
 ## Session 19 — 2026-11-30 (distance plan, the sea, combo sections)
 
 **Owner:** how are chunks brought in by distance (glass, gap, lower gap, spring, wood, drop...) with many combinations, easy / medium / hard; crystals never came (7 Perfect too many; tested in the test bench); a sea zone at 5,000–7,000 m with platforms at sea level, crumbles, floating bricks, walls and hurdles on them, then back to land; legal question about challenge messages.
