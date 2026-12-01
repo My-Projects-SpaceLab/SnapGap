@@ -11,26 +11,41 @@
 
 ---
 
-## MUSIC (music tools)
+## MUSIC (music tools): version 2 (owner: version 1 came out too calm, "just instruments")
 
-### 1. Run music, version A: "Cosmic Kalimba Rush" (try this first)
-> Upbeat instrumental for a fast mobile runner game. 128 BPM. A catchy, happy kalimba and glass-bell melody on top of punchy future-bass drums, deep bouncy sub bass, shimmering synth arpeggios and airy cosmic pads. Night sky, stars, magic. Feels like a rush and an energy boost, but smooth and feel-good, never stressful. Builds up, has a big drop, seamless loop, no vocals, 2-3 minutes.
+**Why version 1 was calm:** words like *smooth, dreamy, vibing, airy, pads, kalimba* make the tool write relaxing music. Game music needs: **drums from the first second, a fast beat that never stops, a short catchy lead that repeats, and NO slow intro.**
 
-### 2. Run music, version B: "Night Arcade Sprint"
-> Instrumental synthwave-meets-electro track for a fast night-time runner game. 140 BPM. Warm analog synth leads, pulsing driving bass, tight snappy drums, sparkling arpeggios and soft star-like bell hits. Energetic, confident, smooth vibe, a feeling of speed and freedom under the stars. Loopable, no vocals, 2-3 minutes.
+**How to type it:** most tools have two boxes:
+- **Style box:** short tags (copy the tag line).
+- **Description / lyrics box:** the long text, or leave it empty and switch **Instrumental ON**.
+If the tool has only one box, paste both.
 
-### 3. Run music, version C: "Starlight Drum and Bass" (for the fastest part)
-> Liquid drum and bass instrumental, 172 BPM, fast rolling breakbeats, deep warm bass, dreamy airy pads, glass bells and a hopeful melodic hook. Pure speed and rush but smooth and beautiful, cosmic night sky. Loopable, no vocals, 2-3 minutes.
+**Never use these words for run music:** calm, chill, dreamy, ambient, smooth, relaxing, soft, lo-fi, cinematic, piano, orchestral.
 
-### 4. Calm start version (same song, soft)
-> The same song as before, same key and tempo, but light and calm: soft kick, warm pads, the main melody played gently on kalimba and bells. Dreamy, vibing, cosmic night. Loopable, no vocals.
-(The game starts calm and blends into the full run music as you get faster.)
+### 1. Run music: "Galaxy Sprint" (main)
+**Tags:** `video game soundtrack, endless runner, arcade, energetic, upbeat, 150 bpm, electro, chiptune lead, driving four-on-the-floor drums, punchy kick, fast hi-hats, bouncy bass, catchy hook, instrumental`
+**Text:** Fast action music for a mobile runner game. Drums and bass start immediately in the first second, no intro. A short, catchy, bright synth melody (8-bit / chip sound mixed with modern synths) that repeats and gets stuck in your head. Constant forward energy, like running and jumping at full speed. Short build-ups and drops every 16 bars, never slows down. Loopable, 90 seconds.
 
-### 5. Sea music: "Moon Lagoon"
-> Uplifting instrumental, 130 BPM, rolling bass like waves, bright plucked melodies that sound like steel drums made of glass, airy synth pads, glittering arpeggios, soft splashy percussion. Free, open, night ocean under a big moon. Smooth and energetic, loopable, no vocals.
+### 2. Run music: "Hyper Rush" (faster, for 12-14 m/s)
+**Tags:** `video game music, high speed, 170 bpm, drum and bass, breakbeat, energetic, intense but happy, synth lead, arpeggios, heavy bass, arcade racing, instrumental`
+**Text:** Very fast and exciting game music for the top speed of a runner game. Rolling breakbeat drums from the first second, fast arpeggios, a strong happy synth lead, heavy bass. Feels like adrenaline and speed, but positive and fun, not dark. Loopable, 90 seconds.
 
-### 6. Menu / title music
-> Chill lo-fi cosmic instrumental, 90 BPM, soft dusty beat, warm electric piano, gentle kalimba, glass bells and soft starry pads. Cozy, dreamy, inviting, night sky. Seamless loop, no vocals, 1-2 minutes.
+### 3. Run music: "Bounce Boost" (fun, groovy)
+**Tags:** `game soundtrack, funky electro, future funk, 128 bpm, upbeat, groovy bass, punchy drums, slap bass, bright synth stabs, catchy, happy, arcade, instrumental`
+**Text:** Groovy, bouncy, feel-good game music. Funky bass and punchy drums from the first second, bright synth chords on the off-beat, a catchy whistle-like synth melody. Makes you want to move. Loopable, 90 seconds.
+
+### 4. Sea music: "Wave Runner"
+**Tags:** `video game soundtrack, tropical electro, 140 bpm, energetic, steel drum synth, bouncy bass, punchy drums, catchy lead, summer, ocean, instrumental`
+**Text:** Fast happy game music for an ocean level at night. Drums start at once, bouncy bass like waves, bright steel-drum-style synth melody, constant energy. Loopable, 90 seconds.
+
+### 5. Menu music (this one may be calmer)
+**Tags:** `video game menu music, 110 bpm, upbeat, light electro, chiptune, catchy, friendly, short loop, instrumental`
+**Text:** Friendly title-screen music for a mobile game: a light beat, a catchy chip melody, happy and inviting, makes you want to press play. Loopable, 60 seconds.
+
+### Tips
+- Keep a track only if **drums start in the first 2 seconds** and it **never gets quiet**.
+- If it is still too soft: add the words **"punchy, loud, energetic, arcade"** and raise the BPM by 10-20.
+- Play it while you watch the game (or `docs/clarity_demo.mp4`): if your foot wants to tap, it fits.
 
 ### 7. Short music moments (3-6 seconds each)
 - **New best:** "Short triumphant celebration jingle, 4 seconds, bright glass bells, kalimba and synth brass, sparkles, happy and proud, cosmic, no vocals."
