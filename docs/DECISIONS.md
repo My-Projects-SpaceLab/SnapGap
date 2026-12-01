@@ -375,4 +375,5 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Generated patterns: a jump's take-off is at least 0.6 m after the end of the last wall (`JUMP_AFTER_WALL_M`): no more take-offs inside a wide wall's tunnel.
 - Stuck in a thin wall: the wall is drawn over Gappi's legs, upper body in the hole. Dazed endings: flat asleep on the ground is now the most common.
 - Holes: the ring is wider (0.8 of its height) so Gappi visibly fits; wide walls: a tube whose ends curve into the rings (no straight purple lines); the countdown ring shows only in dev mode.
+- (owner, same day) Hurdle looks are not tied to a meaning: normal hurdles are jelly, crystal or black crystal at random (stable per hurdle); thorn vine on raised bricks, lava egg with an air wall, log for hurdles in a row stay.
 

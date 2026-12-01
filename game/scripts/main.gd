@@ -2221,21 +2221,17 @@ const HURDLE_ART := {              # D81: look -> drawn height (m); the look tel
 
 
 func hurdle_look(o: Dictionary) -> String:
-	## D81: jelly = a tap is enough; crystal = hold; thorn = on a raised brick / platform;
-	## lava egg = jump AND hole a wall in the air right after; black crystal = Hard area and the sea
+	## D81: normal hurdles: jelly / crystal / black crystal at random; thorn = on a raised brick or
+	## platform; lava egg = jump AND hole a wall in the air right after; log = hurdles in a row
 	if o.has("look"):
 		return o["look"]
 	var base := float(o.get("base", 0.0))
-	var m: float = float(o["x"]) - origin
-	var look := "crystal"
+	# owner: normal hurdles are jelly, crystal or black crystal at random (same each time you see it)
+	var look: String = ["jelly", "crystal", "black"][absi(int(float(o["x"]) * 10.0)) % 3]
 	if o.get("wall_combo", false):
 		look = "egg"
 	elif absf(base) > 0.05:
 		look = "thorn"
-	elif m >= Tuning.HARD_FROM_M or (m >= Tuning.WATER_FROM_M and m < Tuning.WATER_TO_M):
-		look = "black"
-	elif o.get("tap", false):
-		look = "jelly"
 	# hurdles right next to each other become one long log
 	for q in objs:
 		if q["t"] == "hurdle" and not is_same(q, o) and absf(float(q.get("base", 0.0)) - base) < 0.05:
