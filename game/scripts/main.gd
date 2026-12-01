@@ -2222,8 +2222,8 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 	draw_rect(Rect2(b.x, b.y, 8, 6), lip)
 
 
-const HURDLE_ART := {              # D81: look -> drawn height (m); the look tells you the jump
-	"jelly": 0.55, "crystal": 0.72, "thorn": 0.75, "egg": 0.72, "black": 0.6,
+const HURDLE_ART := {              # D81 / D84: look -> drawn height (m) (owner: taller, clearer)
+	"jelly": 0.75, "crystal": 0.95, "thorn": 0.95, "egg": 0.92, "black": 0.8,
 }
 
 
@@ -2264,7 +2264,7 @@ func draw_hurdle_art(v: Dictionary, o: Dictionary) -> void:
 			if q["t"] == "hurdle" and not is_same(q, o) and hurdle_look(q) == "in_log" and absf(float(q.get("base", 0.0)) - base) < 0.05 and float(q["x"]) > x0 and float(q["x"]) - x1 < 0.6:
 				x1 = maxf(x1, float(q["x"]) + float(q["w"]))
 		var lw := x1 - x0 + 0.5
-		draw_texture_rect(wtex["hurdle_log"], wrect(v, x0 - 0.25, base - 0.05, lw, 0.62), false)
+		draw_texture_rect(wtex["hurdle_log"], wrect(v, x0 - 0.25, base - 0.05, lw, 0.8), false)
 		return
 	var tex: Texture2D = wtex["hurdle_" + look]
 	var hh: float = HURDLE_ART[look]
@@ -2676,6 +2676,14 @@ func draw_runner_art(v: Dictionary) -> void:
 	var k: float = float(v["ppm"]) / art_ppm
 	var a: Dictionary = m["anchor"]
 	var cx := px + Tuning.HITBOX_W * 0.5
+	# D84: a death at a wall is drawn where it happened: stuck = in the hole (legs in the wall),
+	# a hit = pressed against the wall's face (the hitbox touches it before the picture would)
+	if state == "dead" and not death_wall.is_empty():
+		var wx: float = death_wall["x"]
+		if death_cause.to_upper().contains("STUCK") and float(death_wall["w"]) <= 1.0:
+			cx = wx + (float(death_wall["w"]) + WALL_DEPTH_M) * 0.5
+		elif fr in ["hit", "headhit", "bodyhit"]:
+			cx = wx - 0.25
 	var at: Vector2
 	if a["on"] == "belly":
 		at = w2s(v, cx, ry + float(spr_meta["belly_y_m"]))

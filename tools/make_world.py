@@ -25,8 +25,16 @@ PX_PER_M = 120.0
 DRAWN_H_M = {        # how tall each picture is drawn in the game (metres)
     "wall_stone": 3.03, "wall_wood": 0.74, "wall_lava": 1.06, "wall_drop": 3.2,
     "hole_ring": 1.6, "hole_swirl": 1.2, "hole_tunnel": 1.4, "coin_*": 0.4, "power_*": 0.9,
-    "hurdle_*": 0.8, "spring_up": 1.7, "spring_down": 1.0,
+    "hurdle_*": 1.0, "spring_up": 1.7, "spring_down": 1.0,
 }
+
+
+def sharpen(im):
+    """D84: crisper edges and detail after shrinking (colour only; the alpha edge stays soft)"""
+    rgb = im.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.2, percent=90, threshold=2))
+    out = rgb.convert("RGBA")
+    out.putalpha(im.getchannel("A"))
+    return out
 
 
 def ring_only(img, keep_dark=True):
@@ -105,7 +113,8 @@ def main():
         im = Image.open(os.path.join(OUT, f))
         th = max(8, round(h_m * PX_PER_M))
         if im.height > th:
-            im.resize((max(1, round(im.width * th / im.height)), th), Image.LANCZOS).save(os.path.join(OUT, f))
+            im = im.resize((max(1, round(im.width * th / im.height)), th), Image.LANCZOS)
+        sharpen(im).save(os.path.join(OUT, f))
 
     for f in sorted(os.listdir(OUT)):
         im = Image.open(os.path.join(OUT, f)); print(f, im.size)

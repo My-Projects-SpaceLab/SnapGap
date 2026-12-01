@@ -383,3 +383,8 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Dev line shows the section you are in (to report a bad section).
 - Pictures drawn at a fixed size are shrunk in advance to ~120 px per metre (2x a 720p screen) with a good filter (`tools/make_world.py`): the game no longer shrinks them 5-10x on the fly, which looked grainy / soft. Some softness comes from the small source pictures themselves.
 
+## D84 — Deaths drawn at the wall, taller hurdles, sharpened pictures (2026-12-01, owner)
+- The hit is counted when the front of the hitbox touches the wall, but the picture was drawn centred on the body, so a STUCK Gappi looked outside the wall. Now: stuck in a thin wall = drawn in the hole (legs hidden in the wall); a hit / head hit / bonk = pressed against the wall's face.
+- Hurdle pictures drawn taller (jelly 0.75, crystal 0.95, thorn 0.95, egg 0.92, black 0.8, log 0.8 m). The hitbox is unchanged (0.5 m).
+- All pictures are sharpened after shrinking (unsharp mask on colour, alpha edge kept soft).
+

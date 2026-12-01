@@ -14,7 +14,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageOps
+from PIL import Image, ImageFilter, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -123,6 +123,8 @@ def main():
             anchor = {"x": round(b[0], 1), "y": round(b[1], 1), "on": "belly"}
         else:
             anchor = {"x": round(im.width / 2, 1), "y": float(im.height), "on": "feet"}
+        rgb = im.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.2, percent=80, threshold=2))   # D84: crisper
+        sharp = rgb.convert("RGBA"); sharp.putalpha(im.getchannel("A")); im = sharp
         im.save(os.path.join(OUT, name + ".png"))
         meta["sprites"][name] = {"w": im.width, "h": im.height, "anchor": anchor}
         print(f"{name:10} {im.width:4}x{im.height:<4} anchor {anchor}")
