@@ -131,6 +131,7 @@ var font: Font
 var spr := {}                    # D78: the character's pictures: name -> Texture2D
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
 var victory_t := -1.0            # D78: the little celebration when you pass your best
+var daze_pick := "dazed"         # D79: which dazed ending this death shows (random)
 
 
 func _ready() -> void:
@@ -683,6 +684,14 @@ func _input(event: InputEvent) -> void:
 		elif k.pressed and not test_tpl.is_empty() and code in [KEY_EQUAL, KEY_KP_ADD, KEY_MINUS, KEY_KP_SUBTRACT]:
 			test_speed = clampf(test_speed + (0.5 if code in [KEY_EQUAL, KEY_KP_ADD] else -0.5), 4.0, 16.0)
 			say("SPEED %.1f m/s" % test_speed, Color(0.6, 1.0, 0.8))
+		elif k.pressed and show_debug and code in [KEY_H, KEY_J, KEY_K, KEY_L] and state == "play":
+			# D79 dev mode test keys: H shield, J auto hole, K magnet, L double score
+			activate_power({KEY_H: "shield", KEY_J: "auto", KEY_K: "magnet", KEY_L: "double"}[code])
+		elif k.pressed and show_debug and code in [KEY_G, KEY_T]:
+			# D79 dev mode: G = +10 crystals (30 = Gapster, 70 = Gaplord), T = back to 0
+			items = 0 if code == KEY_T else items + 10
+			write_save()
+			say("CRYSTALS %d  (%s)" % [items, Tuning.FORMS[gappi_form()]["name"]], Color(0.75, 0.65, 1.0))
 		elif code == KEY_F3 and k.pressed:
 			show_debug = not show_debug
 			write_save()
@@ -1711,7 +1720,7 @@ func draw_shield(v: Dictionary) -> void:
 		var hh := r * 2.3
 		var ww := hh * float(sm["w"]) / float(sm["h"])
 		draw_texture_rect(spr["shield"], Rect2(c - Vector2(ww, hh) * 0.5, Vector2(ww, hh)), false, Color(1, 1, 1, 0.8))
-		draw_arc(c, r * 1.05, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.5), 2.0)
+		draw_arc(c, r * 1.05, 0.0, TAU, 48, Color(0.7, 0.55, 1.0, 0.6), 2.0)
 		return
 	draw_circle(c, r, Color(col.r, col.g, col.b, 0.12))
 	draw_arc(c, r, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.8), 3.0)
@@ -1775,6 +1784,7 @@ func die(cause: String, o) -> void:
 		jbuffer = 0.0
 		return
 	death_cause = cause
+	daze_pick = ["dazed", "dazed_head", "dazed_flat"][randi() % 3]
 	state = "dead"
 	dead_t = 0.0
 	var sc := score()
@@ -2264,7 +2274,7 @@ func crystal(c: Vector2, w: float, h: float, tilt: float, col: Color) -> void:
 
 
 const RUN_ORDER := ["run_1", "run_2", "run_4", "run_6", "run_5", "run_7", "run_8", "run_2"]
-const RUN_STEP_M := 0.55          # metres of running per run picture
+const RUN_STEP_M := 0.4           # metres of running per run picture (owner: livelier run)
 
 
 func runner_frame() -> String:
@@ -2279,7 +2289,9 @@ func runner_frame() -> String:
 			return "splash"
 		if c.contains("FELL") or c.contains("EDGE"):
 			return "falling"
-		return "hit" if dead_t < 0.45 else "dazed"
+		# D79: the owner's hit pictures, then a random dazed ending (stars spin over the head)
+		var first := "headhit" if c.contains("HEAD") else ("bodyhit" if (c.contains("BONK") or c.contains("LATE")) else "hit")
+		return first if dead_t < 0.4 else daze_pick
 	if belly_t > 0.1:
 		return "blow"                                    # blowing the galaxy stream at the wall
 	if not on_ground:
@@ -2324,6 +2336,21 @@ func draw_runner_art(v: Dictionary) -> void:
 		at = w2s(v, cx, ry)
 	var sq := 0.0 if state == "dead" else squash
 	var sc := Vector2(k * (1.0 + sq * 0.6), k * (1.0 - sq * 0.6))
+	# D79: a running bounce and a little lean, so the run never looks like one picture
+	var rot := 0.0
+	if fr.begins_with("run_"):
+		var ph := leg_t / (RUN_STEP_M * 2.0) * TAU
+		at.y -= absf(sin(ph)) * 0.06 * float(v["ppm"])
+		rot = sin(ph) * 0.05
+	# soft shadow on the ground under Gappi (when standing on something)
+	if on_ground or state == "dead":
+		var g := w2s(v, cx, ry)
+		var sw := 0.36 * float(v["ppm"])
+		var pts := PackedVector2Array()
+		for i in 20:
+			var t := TAU * i / 20.0
+			pts.append(g + Vector2(cos(t) * sw, sin(t) * sw * 0.18))
+		draw_colored_polygon(pts, Color(0, 0, 0, 0.28))
 	var mod := Color.WHITE
 	if fever_t > 0.0:
 		mod = Color(1.0, 0.92, 0.7)
@@ -2340,9 +2367,24 @@ func draw_runner_art(v: Dictionary) -> void:
 			var s := (0.07 + 0.03 * form) * float(v["ppm"])
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 1.6), p + Vector2(s * 0.6, 0), p + Vector2(0, s * 0.6), p + Vector2(-s * 0.6, 0)]),
 				Color(0.7, 0.6, 1.0, 0.9) if i % 2 == 0 else Color(0.55, 0.85, 1.0, 0.9))
-	draw_set_transform(shake_off + at, 0.0, sc)
+	draw_set_transform(shake_off + at, rot, sc)
 	draw_texture_rect(tex, Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"]))), false, mod)
 	draw_set_transform(shake_off)
+	# D79: dizzy stars spinning over the head after a hit
+	if state == "dead" and dead_t > 0.1 and (fr.begins_with("dazed") or fr.ends_with("hit")):
+		var hy := 0.35 if fr == "dazed_flat" else 1.0
+		var hc := w2s(v, cx, ry + hy)
+		var now2 := Time.get_ticks_msec() / 1000.0
+		for i in 3:
+			var ang2 := now2 * 4.0 + i * TAU / 3.0
+			var sp2 := hc + Vector2(cos(ang2) * 0.32, sin(ang2) * 0.09) * float(v["ppm"])
+			var r2 := 0.07 * float(v["ppm"])
+			var star := PackedVector2Array()
+			for j in 10:
+				var rr := r2 if j % 2 == 0 else r2 * 0.45
+				var aa := -PI / 2 + j * TAU / 10.0
+				star.append(sp2 + Vector2(cos(aa), sin(aa)) * rr)
+			draw_colored_polygon(star, Color(1.0, 0.85, 0.3))
 
 
 func draw_runner_drawn(v: Dictionary) -> void:

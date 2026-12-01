@@ -350,3 +350,10 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Gapster / Gaplord: crystals circle Gappi until they have their own pictures. If the pictures are missing, the old drawn character is used.
 - The pictures are wider than the hitbox (ears, arms): the hitbox is unchanged.
 
+## D79 — Livelier character, owner's hit poses, test keys, editor warning (2026-12-01, owner)
+- The owner's own pictures are in: head hit, body hit, dazed holding the head, dazed flat. A death shows the hit (head hit for HEAD HIT, body hit for BONK / TOO LATE), then one of three dazed endings at random, with stars spinning over the head.
+- Run: one picture every 0.4 m (was 0.55), plus a bounce and a small lean every step; a soft shadow under Gappi. Sprites are stored at 128 px per metre (close to their size on screen) so they shrink less and look smoother.
+- Shield: the portal is drawn behind Gappi with a purple ring (the green circle was the old drawn shield).
+- Dev mode (F3) test keys while playing: H shield, J auto hole, K magnet, L double score; G = +10 crystals (30 Gapster, 70 Gaplord), T = crystals back to 0.
+- Editor: a hurdle less than 1.4 m after a wall (or a gap less than 1.0 m after it) is outlined red. Inside a wall's hole the ceiling is 1.4 m, so you cannot jump until you are out; the bot: a hurdle 0–0.3 m after a wall is impossible, at 1.4 m good players pass 96%.
+

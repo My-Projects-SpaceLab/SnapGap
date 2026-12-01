@@ -51,6 +51,27 @@ func _process(_delta: float) -> void:
 		queue_redraw()
 
 
+func warn_after_wall(min_m: float, box: Rect2) -> void:
+	## D79: in the editor, a hurdle / gap inside a wall or too soon after one turns red:
+	## inside a wall's hole the ceiling is 1.4 m, so you cannot jump until you are out of it.
+	if not Engine.is_editor_hint():
+		return
+	var p := get_parent()
+	if p == null:
+		return
+	for c in p.get_children():
+		if c == self or not ("kind" in c) or not (c.kind in ["wall", "wood", "red", "dropwall"]):
+			continue
+		if absf(c.position.y - position.y) > 0.5 * PX:
+			continue                       # on another level (a brick above / below)
+		var end_px: float = c.position.x + c.wall_w() * PX
+		var d := (position.x - end_px) / PX
+		if position.x > c.position.x - 0.1 * PX and d < min_m:
+			draw_rect(box, Color(1, 0.2, 0.2), false, 3.0)
+			draw_string(ThemeDB.fallback_font, box.position + Vector2(0, -6), "too close to the wall (%.1f m, need %.1f)" % [maxf(d, 0.0), min_m], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.4, 0.4))
+			return
+
+
 func wall_w() -> float:
 	## wall / glass: width_m (0.5 / 0.3 = normal; wider = a wide wall, D62). wood / red: fixed thickness.
 	if kind in ["wood", "red"]:
@@ -184,7 +205,9 @@ func _draw() -> void:
 			draw_rect(Rect2(0, -gh, wall_w() * PX, gh), Color(0.6, 0.85, 1.0, 0.5))
 		"hurdle":
 			draw_rect(Rect2(0, -Tuning.HURDLE_H * PX, Tuning.HURDLE_W * PX, Tuning.HURDLE_H * PX), Color(0.95, 0.75, 0.2))
+			warn_after_wall(Tuning.HURDLE_MIN_AFTER_WALL_M, Rect2(-4, -Tuning.HURDLE_H * PX - 4, Tuning.HURDLE_W * PX + 8, Tuning.HURDLE_H * PX + 8))
 		"gap":
+			warn_after_wall(Tuning.GAP_MIN_AFTER_WALL_M, Rect2(-4, -8, width_m * PX + 8, 16))
 			# the hole goes down to the fall line; bricks can be placed inside it (under the ground)
 			var deep := -Tuning.FALL_DEATH_Y * PX
 			draw_rect(Rect2(0, 0, width_m * PX, deep), Color(0.09, 0.06, 0.1))

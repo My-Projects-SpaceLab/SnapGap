@@ -224,6 +224,8 @@ const WATER_TO_M := 7000.0
 const SEA_TOP := -1.0                 # top of the platforms at sea level
 const WATER_Y := -1.35                # water surface (drawn)
 const SPLASH_Y := -1.45               # feet below this over water = dead
+const HURDLE_MIN_AFTER_WALL_M := 1.4   # editor warning: a hurdle needs this much room after a wall (bot: 0-0.3 m impossible, 1.4 m good players 96%)
+const GAP_MIN_AFTER_WALL_M := 1.0      # ... and a gap this much (you take off from the ground, out of the hole)
 const SECTION_LEAD_S := 0.6          # flat ground (seconds of running) before a section's first piece
 const WALL_KINDS := ["wall", "glass", "wood", "red", "dropwall"]   # section piece kinds that are walls
 const SECTION_SHARE := 0.6            # chance the next block of track is a hand-made section (else a pattern)

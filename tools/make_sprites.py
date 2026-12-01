@@ -24,7 +24,7 @@ SRC = os.path.join(HERE, "..", "art_source")
 OUT = os.path.join(HERE, "..", "game", "art", "gappi")
 TMP = os.path.join(OUT, "_tmp.png")
 RUN_H_M = 1.05          # a run frame is this tall in the game (metres)
-ART_PPM = 200.0         # sprites are stored at this many pixels per metre
+ART_PPM = 128.0         # sprites are stored at this many pixels per metre (close to the size on screen: smoother)
 
 
 def blobs(name, crop=None, min_size=4000, min_h=150, by_x=False):
@@ -93,6 +93,13 @@ def main():
     groups.append((vic, {f"victory_{j + 1}": vic[i] for j, i in enumerate((0, 1, 3, 4))}))   # no air spin
     dz = blobs("dazed_sit.png", min_size=1500, min_h=60)
     groups.append((dz, {"dazed": dz[0]}))
+    # the owner's own hit / dazed pictures (one sheet each: same scale inside a pair)
+    hh = blobs("headhit.png", min_size=800, min_h=40)[0]
+    bh = blobs("bodyhit.png", min_size=800, min_h=40)[0]
+    groups.append(([hh, bh], {"headhit": hh, "bodyhit": bh}))
+    dh = blobs("dazed_head.png", min_size=800, min_h=40)[0]
+    df = blobs("dazed_flat.png", min_size=800, min_h=20)[0]
+    groups.append(([dh, df], {"dazed_head": dh, "dazed_flat": df}))
 
     def sheet_belly(frames):
         ds = [b[2] for b in (belly(f) for f in frames) if b]
@@ -102,7 +109,7 @@ def main():
     px_per_m = float(np.median([f.height for f in run])) / RUN_H_M
     meta = {"art_ppm": ART_PPM, "sprites": {}}
 
-    FIX = {"blow": 1.35, "jump_top": 1.25}       # checked by eye with tools/sprite_lineup.py
+    FIX = {"blow": 1.35, "jump_top": 1.25, "headhit": 0.7, "bodyhit": 0.7, "dazed_flat": 0.85, "dazed": 0.8}       # checked by eye with tools/sprite_lineup.py
 
     def save(name, img, k, use_belly, sheet_b):
         k *= FIX.get(name, 1.0)

@@ -2,6 +2,10 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 24 — 2026-12-01 (livelier character, owner's poses, test keys)
+
+**Done** (D79). **Not tested in Godot yet.**
+
 ## Session 23 — 2026-12-01 (the character art)
 
 **Done** (D78): the owner's pictures cut out, scaled, and drawn in the game for running, jumping, blowing holes, every death, passing the best, and the shield. **Not tested in Godot yet.**
