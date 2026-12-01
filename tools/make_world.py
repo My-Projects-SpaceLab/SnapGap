@@ -21,6 +21,14 @@ SRC = os.path.join(HERE, "..", "art_source")
 OUT = os.path.join(HERE, "..", "game", "art", "world")
 
 
+PX_PER_M = 120.0
+DRAWN_H_M = {        # how tall each picture is drawn in the game (metres)
+    "wall_stone": 3.03, "wall_wood": 0.74, "wall_lava": 1.06, "wall_drop": 3.2,
+    "hole_ring": 1.6, "hole_swirl": 1.2, "hole_tunnel": 1.4, "coin_*": 0.4, "power_*": 0.9,
+    "hurdle_*": 0.8, "spring_up": 1.7, "spring_down": 1.0,
+}
+
+
 def ring_only(img, keep_dark=True):
     """keep the purple / blue glow and the black inside, drop the teal stone around it"""
     a = np.array(img).astype(int)
@@ -81,6 +89,23 @@ def main():
     br[0][1].save(os.path.join(OUT, "brick_bridge.png"))    # stone bridge with grass
     br[3][1].save(os.path.join(OUT, "crumble_cracked.png"))
     br[2][1].save(os.path.join(OUT, "crumble_breaking.png"))
+
+    # D83: shrink every picture that is drawn at a fixed size to ~2x its size on a 720p screen
+    # (120 px per metre) with a good filter: much sharper than the game shrinking it 5-10x on the fly.
+    # Pictures that are stretched (platforms, crumbles, glass) keep their full size.
+    for f in sorted(os.listdir(OUT)):
+        n = f[:-4]
+        h_m = DRAWN_H_M.get(n)
+        if h_m is None:
+            for k, hv in DRAWN_H_M.items():
+                if k.endswith("*") and n.startswith(k[:-1]):
+                    h_m = hv
+        if h_m is None:
+            continue
+        im = Image.open(os.path.join(OUT, f))
+        th = max(8, round(h_m * PX_PER_M))
+        if im.height > th:
+            im.resize((max(1, round(im.width * th / im.height)), th), Image.LANCZOS).save(os.path.join(OUT, f))
 
     for f in sorted(os.listdir(OUT)):
         im = Image.open(os.path.join(OUT, f)); print(f, im.size)

@@ -377,3 +377,9 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Holes: the ring is wider (0.8 of its height) so Gappi visibly fits; wide walls: a tube whose ends curve into the rings (no straight purple lines); the countdown ring shows only in dev mode.
 - (owner, same day) Hurdle looks are not tied to a meaning: normal hurdles are jelly, crystal or black crystal at random (stable per hurdle); thorn vine on raised bricks, lava egg with an air wall, log for hurdles in a row stay.
 
+## D83 — Holes stay inside the wall, sharper pictures (2026-12-01, owner)
+- The violet ring and the black inside stay inside the wall (front face + side face): thin wall = the ring fills the wall's width; wide wall = a ring inside each end and the black between them curving into the rings. The opening swirl also stays inside. (D82's wider ring is undone: the owner meant the inner curve, not a bigger ring.)
+- Shield: only the portal oval (no extra round ring).
+- Dev line shows the section you are in (to report a bad section).
+- Pictures drawn at a fixed size are shrunk in advance to ~120 px per metre (2x a 720p screen) with a good filter (`tools/make_world.py`): the game no longer shrinks them 5-10x on the fly, which looked grainy / soft. Some softness comes from the small source pictures themselves.
+

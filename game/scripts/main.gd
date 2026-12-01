@@ -1481,6 +1481,14 @@ func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 		next_power_m = m + float(Tuning.POWER_SPACING[rng.randi() % Tuning.POWER_SPACING.size()])
 
 
+func section_here() -> String:
+	## the hand-made section the runner is in (dev line), or "-"
+	for sp in sec_spans:
+		if px >= float(sp[0]) and px <= float(sp[1]):
+			return str(sp[2])
+	return "-"
+
+
 func note_death() -> void:
 	## D75: count a death in the section you were in
 	for sp in sec_spans:
@@ -1772,7 +1780,6 @@ func draw_shield(v: Dictionary) -> void:
 		var hh := r * 2.3
 		var ww := hh * float(sm["w"]) / float(sm["h"])
 		draw_texture_rect(spr["shield"], Rect2(c - Vector2(ww, hh) * 0.5, Vector2(ww, hh)), false, Color(1, 1, 1, 0.8))
-		draw_arc(c, r * 1.05, 0.0, TAU, 48, Color(0.7, 0.55, 1.0, 0.6), 2.0)
 		return
 	draw_circle(c, r, Color(col.r, col.g, col.b, 0.12))
 	draw_arc(c, r, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.8), 3.0)
@@ -2415,8 +2422,8 @@ func draw_stuck_over(v: Dictionary) -> void:
 		tile_tex(v, tex, x0, base, w, band.x - base, minf(float(spec[1]), w), float(spec[2]), Color.WHITE)
 	if wtex.has("hole_ring") and band.y > band.x:
 		var hb := band.y - band.x
-		var rw := maxf(hb * 0.8, 0.5)
-		draw_texture_rect_region(wtex["hole_ring"], wrect(v, float(o["x"]) + float(o["w"]) * 0.5 - rw * 0.5, band.x - hb * 0.05, rw, hb * 0.35),
+		var rw := float(o["w"]) + WALL_DEPTH_M
+		draw_texture_rect_region(wtex["hole_ring"], wrect(v, float(o["x"]), band.x, rw, hb * 0.32),
 			Rect2(0, wtex["hole_ring"].get_size().y * 0.68, wtex["hole_ring"].get_size().x, wtex["hole_ring"].get_size().y * 0.32))
 
 
@@ -2434,9 +2441,10 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 		var pb := hole_band(pv)
 		var grow := clampf(float(h["ran"]) / maxf(float(h["ready_m"]), 0.01), 0.0, 1.0)
 		if pb.y > pb.x and wtex.has("hole_swirl"):
-			var c := Vector2(x0 + w * 0.5, (pb.x + pb.y) * 0.5)
+			var c := Vector2(x0 + (w + WALL_DEPTH_M) * 0.5, (pb.x + pb.y) * 0.5)
 			var hh: float = (pb.y - pb.x) * (0.35 + 0.65 * grow)
-			draw_texture_rect(wtex["hole_swirl"], wrect(v, c.x - hh * 0.4, c.y - hh * 0.5, hh * 0.8, hh), false)
+			var sw := minf(hh * 0.8, w + WALL_DEPTH_M)      # inside the wall
+			draw_texture_rect(wtex["hole_swirl"], wrect(v, c.x - sw * 0.5, c.y - hh * 0.5, sw, hh), false)
 		return
 	var band := hole_band(h)
 	if band.y <= band.x:
@@ -2447,31 +2455,35 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 	if hole_is_shrinking(h) and h["open_m"] > 0.0:
 		heat = clampf(1.0 - (float(h["open_m"]) - float(h["ran"])) / maxf(float(h["shrink_m"]), 0.01), 0.0, 1.0)
 	var mod := Color.WHITE.lerp(Color(1.0, 0.45, 0.2), maxf(heat, 0.25 if hole_is_shrinking(h) else 0.0))
-	var rw := maxf(hb * 0.8, 0.5)                  # D82: wider: Gappi fits in it freely
+	# owner: the violet ring and the black inside stay INSIDE the wall (front face + its side face)
+	var d := WALL_DEPTH_M
 	if w > 1.0 and wtex.has("hole_tunnel"):
-		# wide wall: a tube through it; its ends curve into the rings (no straight lines)
+		# wide wall: a ring at each end, inside the wall; the black between them curves into them
+		var rw := minf(hb * 0.6, w * 0.3)
 		var pts := PackedVector2Array()
 		var uvs := PackedVector2Array()
 		var rx := rw * 0.5
-		var ryy := hb * 0.55
-		var left := x0 - rx
-		var span := w + 2.0 * rx
+		var ryy := hb * 0.5
+		var lc := x0 + rx                               # left ring centre
+		var rc := x0 + w + d - rx                       # right ring centre
+		var span := rc - lc + 2.0 * rx
 		for i in 17:                                    # left end: half ellipse, top -> bottom
 			var a := PI * 0.5 + PI * i / 16.0
-			var p := Vector2(x0 + cos(a) * rx, cy + sin(a) * ryy)
+			var p := Vector2(lc + cos(a) * rx, cy + sin(a) * ryy)
 			pts.append(w2s(v, p.x, p.y))
-			uvs.append(Vector2((p.x - left) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
+			uvs.append(Vector2((p.x - (lc - rx)) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
 		for i in 17:                                    # right end: half ellipse, bottom -> top
 			var a := -PI * 0.5 + PI * i / 16.0
-			var p := Vector2(x0 + w + cos(a) * rx, cy + sin(a) * ryy)
+			var p := Vector2(rc + cos(a) * rx, cy + sin(a) * ryy)
 			pts.append(w2s(v, p.x, p.y))
-			uvs.append(Vector2((p.x - left) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
+			uvs.append(Vector2((p.x - (lc - rx)) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
 		draw_polygon(pts, PackedColorArray([mod]), uvs, wtex["hole_tunnel"])
 		if wtex.has("hole_ring"):
-			draw_texture_rect(wtex["hole_ring"], wrect(v, x0 - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
-			draw_texture_rect(wtex["hole_ring"], wrect(v, x0 + w - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
+			draw_texture_rect(wtex["hole_ring"], wrect(v, lc - rx, band.x, rw, hb), false, mod)
+			draw_texture_rect(wtex["hole_ring"], wrect(v, rc - rx, band.x, rw, hb), false, mod)
 	elif wtex.has("hole_ring"):
-		draw_texture_rect(wtex["hole_ring"], wrect(v, x0 + w * 0.5 - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
+		# thin wall: the ring fills the wall's width (front + side face)
+		draw_texture_rect(wtex["hole_ring"], wrect(v, x0, band.x, w + d, hb), false, mod)
 	# timer ring (how long until it snaps shut): dev mode only (owner)
 	if h["open_m"] > 0.0 and show_debug:
 		var left := clampf((h["open_m"] - h["ran"]) / h["open_m"], 0.0, 1.0)
@@ -2925,7 +2937,7 @@ func draw_hud(v: Dictionary) -> void:
 	if show_debug:
 		var st: Dictionary = Tuning.stage_at(run_m())
 		var open_s: float = st["brick_open_m"] / maxf(speed, 0.1)
-		var dbg := "%.1f m/s  %dm  stage: %s  hole open %.2fs  air room +-%.2fm  perfect<=%dms good<=%dms  pattern: %s" % [speed, int(run_m()), st["name"], open_s, st["air_margin"], int(st["perfect"] * 1000), int(st["good"] * 1000), last_pattern]
+		var dbg := "%.1f m/s  %dm  stage: %s  hole open %.2fs  air room +-%.2fm  perfect<=%dms good<=%dms  pattern: %s  section: %s" % [speed, int(run_m()), st["name"], open_s, st["air_margin"], int(st["perfect"] * 1000), int(st["good"] * 1000), last_pattern, section_here()]
 		if last_grade != "":
 			dbg += "  last: %s %dms" % [last_grade.to_upper(), int(round(last_ttc * 1000))]
 		if dip_mul < 0.999:
