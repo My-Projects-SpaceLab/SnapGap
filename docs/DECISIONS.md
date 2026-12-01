@@ -422,3 +422,11 @@ Master    from  7000 m  [29, 53, 77, 94]
 - **Sky effects:** a gold shooting star, a blue comet or a meteor crosses the upper sky every 2–4.5 s and fades out (only in the top 45% of the screen). Sparkles burst on new best, crystals and evolving.
 - **Gappi's run animation** is a little slower (one step every 0.5 m instead of 0.4 m); the game speed is unchanged.
 - Preview: `docs/scene_mock.png` (`tools/scene_mock.py`).
+
+## D88 — Owner's test of the HD world (2026-12-01)
+- **Gaps:** the old dark "earth with lines and brown edges" in gaps is gone when the art is loaded: a gap is open sky, the land ends show the edge (sea gaps keep the water).
+- **Holes:** no dark square any more. A thin wall shows a dark oval inside the ring; a wide wall shows only the round-ended tunnel with a ring at each end.
+- **Shooting stars:** one every 7–13 s (was 2–4.5 s).
+- **Sharper pictures:** every picture is loaded with mipmaps (smaller copies) and drawn with mipmap filtering, so pictures drawn smaller than their size stay clean. The land strip is now made from the inner parts of the two end pictures (about twice the detail of the middle strips) at 150 px per metre.
+- **Colours (proposal, not in the game):** `docs/scene_compare.png` shows the idea: background dimmer and greyer, walls a warm stone colour, a soft light outline round Gappi. Owner decides.
+- `s17_test` is not in the repository (the owner's own section on their computer): the floating brick in it must be moved by the owner.

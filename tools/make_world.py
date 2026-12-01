@@ -52,7 +52,7 @@ def soften(img, dark=110, lo=6.0, span=24.0):
     return Image.fromarray(out.astype(np.uint8))
 
 
-GROUND_PPM = 100        # land strip pixels per metre
+GROUND_PPM = 150        # land strip pixels per metre (D88: sharper)
 GROUND_H_M = 4.0        # the land picture is this tall in the game (main.gd GROUND_H_M)
 END_PIC_M = 3.2         # the owner's end pieces show this many metres (deep soil is added below)
 GRASS_M = 0.6           # grass thickness in the game (the end pieces have this)
@@ -84,8 +84,13 @@ def ground(out, pics):
     without a seam. The end pieces get solid soil under their inner part (a cliff, no sky below)."""
     soil = []
     mids = []
+    # D88: the middle strip is made from the inner parts of the two end pictures: they have about
+    # twice the detail of the owner's middle strips (sharper on screen)
+    er = np.asarray(pics["ground_end_right"]).astype(float)
+    el = np.asarray(pics["ground_end_left"]).astype(float)
+    inner = {"ground_mid_a": er[:, :int(er.shape[1] * 0.62)], "ground_mid_b": el[:, int(el.shape[1] * 0.42):]}
     for n in ("ground_mid_a", "ground_mid_b"):
-        a = np.asarray(pics[n]).astype(float)
+        a = inner[n]
         W = a.shape[1]
         top, gend, solid = _rows(a, slice(int(W * 0.05), int(W * 0.95)))
         a = a[:solid, int(W * 0.03):int(W * 0.97)]                  # no wavy bottom, no rounded ends

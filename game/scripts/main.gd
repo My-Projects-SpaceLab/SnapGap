@@ -161,7 +161,18 @@ func load_world_art() -> void:
 			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles"]:
 		var tex = load("res://art/world/%s.png" % n)
 		if tex is Texture2D:
-			wtex[n] = tex
+			wtex[n] = smooth_tex(tex)
+	# D88: pictures drawn smaller than they are use their smaller copies (clean, not grainy)
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func smooth_tex(tex: Texture2D) -> Texture2D:
+	## the same picture with mipmaps (smaller copies), so it stays sharp and clean at any zoom
+	var img := tex.get_image()
+	if img == null or img.is_compressed():
+		return tex
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
 
 
 func load_sprites() -> void:
@@ -177,7 +188,7 @@ func load_sprites() -> void:
 	for n in (spr_meta["sprites"] as Dictionary):
 		var tex = load("res://art/gappi/%s.png" % n)
 		if tex is Texture2D:
-			spr[n] = tex
+			spr[n] = smooth_tex(tex)
 
 
 # ================= save =================
@@ -2351,7 +2362,7 @@ func update_sky_fx(delta: float) -> void:
 		var p := Vector2(randf_range(0.35, 1.1) * size.x, randf_range(0.02, 0.22) * size.y)
 		sky_fx.append({"k": k, "p": p, "vel": Vector2(-1.0, 0.5).normalized() * spd * size.y / 720.0,
 			"t": 0.0, "life": randf_range(1.0, 1.8), "s": {"fx_star": 0.45, "fx_comet": 0.4, "fx_meteor": 0.35}[k]})
-		sky_fx_t = randf_range(2.0, 4.5)
+		sky_fx_t = randf_range(7.0, 13.0)        # D88 owner: more time between them
 	var keep: Array = []
 	for f in sky_fx:
 		f["t"] += delta
@@ -2404,10 +2415,13 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 			xx += 8.0
 		if pts.size() > 1:
 			draw_polyline(pts, Color(0.6, 0.85, 1.0, 0.8), 3.0)
-		var edge2 := Color(0.3, 0.17, 0.15)
-		draw_rect(Rect2(a.x - 5, a.y, 5, size.y - a.y), edge2)
-		draw_rect(Rect2(b.x, b.y, 5, size.y - b.y), edge2)
+		if not wtex.has("ground_mid"):
+			var edge2 := Color(0.3, 0.17, 0.15)
+			draw_rect(Rect2(a.x - 5, a.y, 5, size.y - a.y), edge2)
+			draw_rect(Rect2(b.x, b.y, 5, size.y - b.y), edge2)
 		return
+	if wtex.has("ground_mid"):
+		return                          # D88 owner: a gap is just open sky (the land ends show the edge)
 	draw_rect(Rect2(a.x, a.y, b.x - a.x, size.y - a.y), Color(0.09, 0.06, 0.1))
 	# depth bands so it reads as a hole, not as the sky
 	var y := -0.75
@@ -2664,9 +2678,14 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 	var mod := Color.WHITE.lerp(Color(1.0, 0.45, 0.2), maxf(heat, 0.25 if hole_is_shrinking(h) else 0.0))
 	# owner: the violet ring and the black inside stay INSIDE the wall (front face + its side face)
 	var d := WALL_DEPTH_M
-	# D85: the whole real hole is dark (no wall showing in its corners): what is dark is what you fit through
+	# D88 owner: no square: thin walls get a dark oval inside the ring, wide walls only the round tunnel
 	var dark := Color(0.03, 0.02, 0.07).lerp(Color(0.25, 0.06, 0.02), heat)
-	draw_rect(wrect(v, x0, band.x, w + d, hb), dark)
+	if w <= 1.0 or not wtex.has("hole_tunnel"):
+		var ov := PackedVector2Array()
+		for i in 32:
+			var an := TAU * i / 32.0
+			ov.append(w2s(v, x0 + (w + d) * 0.5 + cos(an) * (w + d) * 0.5, cy + sin(an) * hb * 0.5))
+		draw_colored_polygon(ov, dark)
 	if w > 1.0 and wtex.has("hole_tunnel"):
 		# wide wall: a ring at each end, inside the wall; the black between them curves into them
 		var rw := minf(hb * 0.6, w * 0.3)
