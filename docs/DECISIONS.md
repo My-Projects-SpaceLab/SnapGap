@@ -344,3 +344,9 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - The air-wall move in the combo builder now touches the wall just before the top of the jump.
 - Kept as they are (the few that need a shield or a second life): sea s134, s142, s147 (pro 32–48% at some speeds).
 
+## D78 — The character art in the game (2026-12-01, owner's pictures)
+- Source sheets in `art_source/` (the owner's generated pictures). `tools/make_sprites.py` cuts every pose out (paper, labels, arrows, stone, bricks removed: `tools/cutout.py`), puts all at one scale (one scale per sheet, from the size of the galaxy belly; run frames = 1.05 m tall), and writes `game/art/gappi/*.png` + `sprites.json` (size and anchor of each: belly centre, or feet). `tools/sprite_lineup.py` draws them all side by side to check sizes.
+- In the game (`main.gd` runner_frame / draw_runner_art): run cycle (8 pictures, one per 0.55 m, so faster when you run faster), jump: push-off, rising, top (long held jump = the flying picture), falling; landing = crouch; blowing the galaxy stream when you make a hole (0.15 s); deaths: hit then dazed (no hole / too late / head hit / tripped / glass), crushed (3 pictures), stuck, falling, splash; passing your best: crouch, leap, landed, yay (0.8 s) while running on; shield: the portal picture behind Gappi.
+- Gapster / Gaplord: crystals circle Gappi until they have their own pictures. If the pictures are missing, the old drawn character is used.
+- The pictures are wider than the hitbox (ears, arms): the hitbox is unchanged.
+

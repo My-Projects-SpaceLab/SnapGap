@@ -2,6 +2,12 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 23 — 2026-12-01 (the character art)
+
+**Done** (D78): the owner's pictures cut out, scaled, and drawn in the game for running, jumping, blowing holes, every death, passing the best, and the shield. **Not tested in Godot yet.**
+
+**Next:** world art (walls, ground, background, sea, coins, power-ups), pictures for Gapster / Gaplord.
+
 ## Session 22 — 2026-12-01 (power-up placement, section order, fair Hard area)
 
 **Done** (D75–D77): power-ups every 200 / 350 / 400 m in sections and patterns, random type, mercy shield after 5–7 deaths in a section, Hard area 500 m; sections in difficulty runs; intros once ever; Hard from 3,500 m with the hardest sections moved there and made fair. All 88 sections pass the perfect bot at 8 / 11 / 14 m/s with the real hole sizes.

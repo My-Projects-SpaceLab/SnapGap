@@ -128,6 +128,9 @@ var rewind_to := 0.0
 var edit_drag := {}              # index -> {which, mode, grab}
 
 var font: Font
+var spr := {}                    # D78: the character's pictures: name -> Texture2D
+var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
+var victory_t := -1.0            # D78: the little celebration when you pass your best
 
 
 func _ready() -> void:
@@ -136,7 +139,23 @@ func _ready() -> void:
 	load_save()
 	build_sounds()
 	load_sections()
+	load_sprites()
 	reset_world()
+
+
+func load_sprites() -> void:
+	## D78: art/gappi/*.png + sprites.json (made by tools/make_sprites.py). Missing -> the drawn character.
+	var f := FileAccess.open("res://art/gappi/sprites.json", FileAccess.READ)
+	if f == null:
+		return
+	var j = JSON.parse_string(f.get_as_text())
+	if typeof(j) != TYPE_DICTIONARY:
+		return
+	spr_meta = j
+	for n in (spr_meta["sprites"] as Dictionary):
+		var tex = load("res://art/gappi/%s.png" % n)
+		if tex is Texture2D:
+			spr[n] = tex
 
 
 # ================= save =================
@@ -972,6 +991,7 @@ func step(dt: float) -> void:
 	form_seen = fm
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
 		passed_best = true
+		victory_t = 0.0
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6))
 		play("bullseye", 1.2)
 	if batch_on and run_m() > Tuning.BATCH_CAP_M:
@@ -1685,6 +1705,14 @@ func draw_shield(v: Dictionary) -> void:
 	var col: Color = Tuning.POWERS["shield"]["color"]
 	var c := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + Tuning.HITBOX_H * 0.55)
 	var r := 0.72 * float(v["ppm"]) * (1.0 + 0.04 * sin(Time.get_ticks_msec() / 160.0))
+	if spr.has("shield"):
+		# D78: the owner's portal shield, Gappi runs inside it
+		var sm: Dictionary = spr_meta["sprites"]["shield"]
+		var hh := r * 2.3
+		var ww := hh * float(sm["w"]) / float(sm["h"])
+		draw_texture_rect(spr["shield"], Rect2(c - Vector2(ww, hh) * 0.5, Vector2(ww, hh)), false, Color(1, 1, 1, 0.8))
+		draw_arc(c, r * 1.05, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.5), 2.0)
+		return
 	draw_circle(c, r, Color(col.r, col.g, col.b, 0.12))
 	draw_arc(c, r, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.8), 3.0)
 	draw_arc(c, r * 0.8, -2.4, -1.6, 12, Color(1, 1, 1, 0.6), 3.0)    # shine
@@ -1874,6 +1902,10 @@ func _process(delta: float) -> void:
 	popups = keep2
 	squash = move_toward(squash, 0.0, delta * 1.6)
 	belly_t = move_toward(belly_t, 0.0, delta)
+	if victory_t >= 0.0:
+		victory_t += delta
+		if victory_t > 0.8:
+			victory_t = -1.0
 	shake = move_toward(shake, 0.0, delta * 1.2)
 	if state == "play" and on_ground:
 		leg_t += speed * delta
@@ -2037,8 +2069,8 @@ func _draw() -> void:
 		draw_line(fp, fp + Vector2(0, -2.5 * ppm), Color.WHITE, 3)
 		draw_rect(Rect2(fp + Vector2(0, -2.5 * ppm), Vector2(0.8, 0.5) * ppm), Color(0.3, 1, 0.5))
 
+	draw_shield(v)                 # behind: Gappi runs inside the portal
 	draw_runner(v)
-	draw_shield(v)
 	for q in particles:
 		var c: Color = q["col"]
 		c.a *= 1.0 - q["t"] / q["life"]
@@ -2231,7 +2263,89 @@ func crystal(c: Vector2, w: float, h: float, tilt: float, col: Color) -> void:
 		col.lightened(0.35))
 
 
+const RUN_ORDER := ["run_1", "run_2", "run_4", "run_6", "run_5", "run_7", "run_8", "run_2"]
+const RUN_STEP_M := 0.55          # metres of running per run picture
+
+
+func runner_frame() -> String:
+	## D78: which picture of the character to show now
+	if state == "dead":
+		var c := death_cause.to_upper()
+		if c.contains("CRUSH"):
+			return "crush_1" if dead_t < 0.08 else ("crush_2" if dead_t < 0.2 else "crush_3")
+		if c.contains("STUCK"):
+			return "stuck"
+		if c.contains("SPLASH"):
+			return "splash"
+		if c.contains("FELL") or c.contains("EDGE"):
+			return "falling"
+		return "hit" if dead_t < 0.45 else "dazed"
+	if belly_t > 0.1:
+		return "blow"                                    # blowing the galaxy stream at the wall
+	if not on_ground:
+		var long_jump := spring_air or (not jump_released and rise_t > 0.2)
+		if vy > 3.0:
+			return "jump_2" if rise_t < 0.08 else "jump_3"
+		if vy > -3.0:
+			return "jump_top" if long_jump else "jump_3"
+		return "jump_5"
+	if victory_t >= 0.0 and victory_t < 0.8:
+		return "victory_%d" % (int(victory_t / 0.2) + 1)
+	if squash > 0.12:
+		return "jump_1"                                  # landing: crouched
+	if state != "play":
+		return "run_1"
+	return RUN_ORDER[int(leg_t / RUN_STEP_M) % RUN_ORDER.size()]
+
+
 func draw_runner(v: Dictionary) -> void:
+	if spr.size() > 0:
+		draw_runner_art(v)
+	else:
+		draw_runner_drawn(v)
+
+
+func draw_runner_art(v: Dictionary) -> void:
+	## D78: the owner's pictures. Belly on the runner's body centre (or feet on the ground),
+	## same scale for all, a little squash and stretch, evolution shown as crystals around it.
+	var fr := runner_frame()
+	if not spr.has(fr):
+		fr = "run_1"
+	var tex: Texture2D = spr[fr]
+	var m: Dictionary = spr_meta["sprites"][fr]
+	var art_ppm: float = spr_meta["art_ppm"]
+	var k: float = float(v["ppm"]) / art_ppm
+	var a: Dictionary = m["anchor"]
+	var cx := px + Tuning.HITBOX_W * 0.5
+	var at: Vector2
+	if a["on"] == "belly":
+		at = w2s(v, cx, ry + float(spr_meta["belly_y_m"]))
+	else:
+		at = w2s(v, cx, ry)
+	var sq := 0.0 if state == "dead" else squash
+	var sc := Vector2(k * (1.0 + sq * 0.6), k * (1.0 - sq * 0.6))
+	var mod := Color.WHITE
+	if fever_t > 0.0:
+		mod = Color(1.0, 0.92, 0.7)
+	if flash_t > 0.0:
+		mod = Color(1.25, 1.25, 1.25)
+	# evolution: Gapster / Gaplord get crystals circling them (until they have their own pictures)
+	var form := gappi_form()
+	if form > 0:
+		var now := Time.get_ticks_msec() / 1000.0
+		var c0 := w2s(v, cx, ry + 0.75)
+		for i in 3 * form:
+			var ang := now * (1.2 + 0.3 * form) + i * TAU / (3 * form)
+			var p := c0 + Vector2(cos(ang) * 0.55, sin(ang) * 0.25) * float(v["ppm"])
+			var s := (0.07 + 0.03 * form) * float(v["ppm"])
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 1.6), p + Vector2(s * 0.6, 0), p + Vector2(0, s * 0.6), p + Vector2(-s * 0.6, 0)]),
+				Color(0.7, 0.6, 1.0, 0.9) if i % 2 == 0 else Color(0.55, 0.85, 1.0, 0.9))
+	draw_set_transform(shake_off + at, 0.0, sc)
+	draw_texture_rect(tex, Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"]))), false, mod)
+	draw_set_transform(shake_off)
+
+
+func draw_runner_drawn(v: Dictionary) -> void:
 	## D64: the hole-thrower. Drawn in metres with y up, origin at the feet (facing right).
 	var ppm: float = v["ppm"]
 	var dead := state == "dead"

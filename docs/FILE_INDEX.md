@@ -59,3 +59,10 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `docs/analysis/section_pass_rates.md` | The latest human-like pass rates per section, skill level and speed. |
 | `docs/TODO.md` | Things to remember and remind the owner about (difficulty review, more air walls, second life with an ad, art / sound / store / ads). |
 | `docs/analysis/persona_panel.md` | 32 imagined players / viewers / industry people reacting to the build of 2026-12-01 (not real data): patterns and what to test with real people first. |
+| `art_source/` | The owner's character picture sheets (run, jump, flying jump, blow, stuck / falling / splash / hit, victory, crush, dazed, shield portal). Not used by the game directly. |
+| `tools/cutout.py` | Cuts characters out of a picture sheet: keeps the cool-coloured character, removes warm paper, labels, arrows; fills holes; soft edge. |
+| `tools/make_sprites.py` | Builds `game/art/gappi/*.png` and `sprites.json` from `art_source/` at one scale with anchors. Run after adding or changing pictures. |
+| `tools/sprite_lineup.py` | Draws all sprites side by side on one ground line with a 1 m mark (`docs/sprite_lineup.png`) to check sizes. |
+| `game/art/gappi/` | The character pictures used by the game + `sprites.json`. |
+| `docs/ingame_mock.png` | A mock game screen with the real sizes (run, blow at a hole, jump, flying jump, falling). |
+
