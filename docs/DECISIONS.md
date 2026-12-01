@@ -446,4 +446,4 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D91 — Gappi clarity "B" (2026-12-01, owner's pick from docs/clarity_gappi.png)
 - Every Gappi picture is made sharp + clear (B) in `tools/make_sprites.py` (same colours, crisper, a little brighter); the gold copies are made from them (`tools/make_skins.py`). Sizes and anchors unchanged.
-- Sounds: `tools/make_sfx.py` + `game/sound_lab/` (test only, not in the game yet). Music: `docs/MUSIC_PROMPTS.md`.
+- Sounds: `tools/make_sfx.py` + `game/sound_lab/` (test only, not in the game yet). Music: `docs/AUDIO_PROMPTS.md`.
