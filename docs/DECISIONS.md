@@ -320,5 +320,5 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Land combos more than 70% the same as another section (same order of pieces) were removed: s53, s69, s101, s103, s105, s106, s109, s110, s112, s113, s117, s118, s121, s122. Hand-made sections were kept.
 - The 14 least dense combos got 1–2 more moves (jump + throw mixes, air walls, crumbles, springs) and are medium or harder now.
 - The sea was rebuilt: gaps at the edge of a jump (tap up to 3.4 m, full hold up to 5.3 m on hard), walls of every kind on platforms (normal, wide, big, wood, red, drop), hurdles on platforms, spring + air wall, and throw-then-jump / jump-then-throw / wall-hurdle-wall mixes. Sea sections more than 70% alike (pieces other than the platforms) were replaced by new distinct ones: 16 sea sections (s130–s149) and 2 exits (s150, s151). The earlier sea sets were removed.
-- Combo and sea sections are now kept as files; `make_sections.py` rebuilds only the hand-made starters s01–s48. All 90 sections pass the bot at 8, 11 and 14 m/s with every coin.
+- Combo and sea sections are now kept as files; `make_sections.py` rebuilds only the hand-made starters s01–s48. All 88 sections pass the bot at 8, 11 and 14 m/s with every coin.
 

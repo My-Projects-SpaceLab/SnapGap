@@ -6,7 +6,7 @@ Update at the end of every work session. Newest session on top.
 
 **Owner:** remove sections more than 70% alike; sea harder (wider gaps, walls, hurdles, springs, jump / throw mixes); coins inside walls hidden; easy combos harder (keep ~10 easy); speed 10 by 30 s, 11 by 45 s, then up to 14; white jump lines and jump triangles only in dev mode.
 
-**Done** (D71–D73): all of the above. 90 sections, all pass at 8 / 11 / 14 m/s.
+**Done** (D71–D73): all of the above. 88 sections, all pass at 8 / 11 / 14 m/s.
 
 **Not tested in Godot yet.**
 
