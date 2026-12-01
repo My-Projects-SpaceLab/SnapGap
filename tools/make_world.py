@@ -11,7 +11,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -36,6 +36,61 @@ def sharpen(im):
     out = rgb.convert("RGBA")
     out.putalpha(im.getchannel("A"))
     return out
+
+
+def clarity(im, mode):
+    """D90 (owner's picks from docs/clarity_*.png): B = sharp + clear, D = pop (local contrast,
+    sharp, brighter). Same colours, only clearer. The soft shadow of D is drawn by the game."""
+    rgb = im.convert("RGB")
+    if mode == "B":
+        r = rgb.filter(ImageFilter.UnsharpMask(radius=2, percent=160, threshold=1))
+        r = ImageEnhance.Brightness(ImageEnhance.Contrast(r).enhance(1.15)).enhance(1.1)
+    else:
+        r = rgb.filter(ImageFilter.UnsharpMask(radius=8, percent=70, threshold=0))
+        r = r.filter(ImageFilter.UnsharpMask(radius=1.5, percent=120, threshold=1))
+        r = ImageEnhance.Brightness(ImageEnhance.Contrast(r).enhance(1.2)).enhance(1.2)
+    out = r.convert("RGBA")
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
+CLARITY = {          # D90: picture name (or prefix*) -> B / D
+    "wall_*": "D", "hurdle_*": "D",
+    "brick_*": "B", "crumble_*": "B",
+    "power_*": "B", "coin_*": "B", "spring_*": "B",
+    "ground_*_frost": "B", "ground_*_purple": "B", "ground_*_tile": "D",
+    "sea": "D",
+}
+
+
+def clarity_mode(n):
+    import fnmatch
+    for k, m in CLARITY.items():
+        if fnmatch.fnmatch(n, k):
+            return m
+    return None
+
+
+def night_glow(img):
+    """D90: the owner's sea in 'night glow': dark blue water, glowing light-blue wave tops, soft
+    moonlight streaks (same picture, new colours); the small grey star mark painted over"""
+    a = np.array(img.convert("RGBA")).astype(float)
+    w = a.shape[1]
+    a[:, int(w * 0.935):int(w * 0.98)] = a[:, int(w * 0.89):int(w * 0.935)]
+    rgb = a[..., :3]
+    h = rgb.shape[0]
+    lum = rgb @ [0.3, 0.59, 0.11]
+    n = np.clip(lum / np.percentile(lum, 98), 0, 1)
+    d = (np.arange(h) / h)[:, None, None] ** 0.8
+    col = (np.array([30.0, 70, 150]) * (1 - d) + np.array([4.0, 10, 40]) * d) * (0.55 + 0.7 * n[..., None])
+    loc = np.asarray(Image.fromarray(lum.astype(np.uint8)).filter(ImageFilter.BoxBlur(12))).astype(float)
+    f = np.clip((lum - loc - 8) / 25, 0, 1) * (np.arange(h) < h * 0.6)[:, None]
+    foam = np.array([140.0, 245, 255])
+    col = col * (1 - f[..., None]) + foam * f[..., None] * 1.3
+    xs = np.arange(w)[None, :]
+    st = (0.5 + 0.5 * np.sin(xs * 0.045) * np.sin(xs * 0.013 + 1)) ** 6
+    col = col + np.array([90.0, 120, 160]) * (st * np.clip(1 - np.arange(h)[:, None] / h * 1.3, 0, 1))[..., None] * 0.5
+    return Image.fromarray(np.dstack([np.clip(col, 0, 255), a[..., 3]]).astype(np.uint8))
 
 
 def soften(img, dark=110, lo=6.0, span=24.0):
@@ -241,10 +296,32 @@ def land_set(out, name, ppm, mids, end_r, end_l):
                 c[yb - 15:, x, 3] = 255
         return c
 
-    mid = np.concatenate([canvas(p, sf, True) for p, sf in mids], 1)
+    # D90: no lines: the cut edge columns are dropped, the pieces and the repeat are blended
+    ov = 60
+    parts = [canvas(p[:, 6:-6], sf, True) for p, sf in mids]
+    mid = parts[0]
+    for q in parts[1:]:
+        wgt = np.linspace(0, 1, ov)[None, :, None]
+        mid = np.concatenate([mid[:, :-ov], mid[:, -ov:] * (1 - wgt) + q[:, :ov] * wgt, q[:, ov:]], 1)
+    wgt = np.linspace(0, 1, ov)[None, :, None]
+    mid = np.concatenate([mid[:, -ov:] * (1 - wgt) + mid[:, :ov] * wgt, mid[:, ov:-ov]], 1)   # seamless repeat
     Image.fromarray(mid.astype(np.uint8)).save(os.path.join(out, f"ground_mid_{name}.png"))
-    Image.fromarray(canvas(end_r[0], end_r[1], False).astype(np.uint8)).save(os.path.join(out, f"ground_end_right_{name}.png"))
-    Image.fromarray(canvas(end_l[0], end_l[1], False).astype(np.uint8)).save(os.path.join(out, f"ground_end_left_{name}.png"))
+    # the end pieces fade in on their inner side (the game draws the middle strip under it there)
+    for key, (src, sf), keep in (("right", end_r, 0.3), ("left", end_l, 0.4)):
+        c = canvas(src, sf, False)
+        wd = c.shape[1]
+        fpx = int(0.45 * ppm)
+        al = np.ones(wd)
+        if key == "right":
+            e0 = int(wd * (1 - keep))
+            al[:e0] = 0
+            al[e0:e0 + fpx] = np.linspace(0, 1, fpx)
+        else:
+            e1 = int(wd * keep)
+            al[e1:] = 0
+            al[e1 - fpx:e1] = np.linspace(1, 0, fpx)
+        c[..., 3] *= al[None, :]
+        Image.fromarray(c.astype(np.uint8)).save(os.path.join(out, f"ground_end_{key}_{name}.png"))
     return [round(float(v) / 255, 3) for v in dc]
 
 
@@ -309,7 +386,7 @@ def hd(out):
         im.save(os.path.join(out, f"coin_{i}.png"))
     # ground: two middle strips, the end where land stops (right) and where it starts again (left)
     ground(out, {n: soften(one(n + ".webp")) for n in ("ground_mid_a", "ground_mid_b", "ground_end_right", "ground_end_left")})
-    one("sea.webp").save(os.path.join(out, "sea.png"))
+    night_glow(one("sea.webp")).save(os.path.join(out, "sea.png"))
     # background: sky (as is), hills (grey removed) and the floating islands as separate pieces
     Image.open(os.path.join(H, "sky.webp")).convert("RGBA").save(os.path.join(out, "bg_sky.png"))
     hills_and_islands(out, H)
@@ -403,6 +480,18 @@ def main():
         if im.height > th:
             im = im.resize((max(1, round(im.width * th / im.height)), th), Image.LANCZOS)
         sharpen(im).save(os.path.join(OUT, f))
+
+    # D90: the owner's clarity picks
+    for f in sorted(os.listdir(OUT)):
+        if f.endswith(".png") and clarity_mode(f[:-4]):
+            p = os.path.join(OUT, f)
+            clarity(Image.open(p).convert("RGBA"), clarity_mode(f[:-4])).save(p)
+    with open(os.path.join(OUT, "lands.json")) as fh:
+        lj = json.load(fh)
+    sea = np.asarray(Image.open(os.path.join(OUT, "sea.png")).convert("RGBA")).astype(float)
+    lj["sea_deep"] = [round(float(v) / 255, 3) for v in sea[-4:, :, :3].reshape(-1, 3).mean(0)]
+    with open(os.path.join(OUT, "lands.json"), "w") as fh:
+        json.dump(lj, fh, indent=1)
 
     for f in sorted(os.listdir(OUT)):
         if f.endswith(".png"):

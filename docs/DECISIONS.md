@@ -437,3 +437,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 - **Gold Gappi:** `tools/make_skins.py` makes a gold copy of every Gappi picture (fur only; belly, eyes, gem kept) in `game/art/gappi/gold/`. At 5 crystals (saved total, `Tuning.GOLD_SKIN_ITEMS`) the game says "YOU GOT GOLD GAPPI!" once and Gappi wears it. Players who already have 5+ get it at the start of their next run. Saved: `gold_unlocked`, `skin`. Dev: Y switches skin, T (dev mode) resets crystals AND gold.
 - **Test key Z** (on the start / game-over screen): start at the next zone: 0 m frost → 2000 purple → 4000 tile → 5000 sea → 7000 master. The dev line shows `land:`. Keys 1–9 / 0 (stages / sea) still work.
 - Repository tidy-up: listed in `docs/CLEANUP_NOTES.md`, to do in one go when the game is done (owner).
+
+## D90 — Clarity picks, night-glow sea, no lines in the land (2026-12-01, owner's picks)
+- From `docs/clarity_*.png` / `clarity_demo.mp4`: walls and hurdles **D (pop)**, platforms / crumbles **B**, power-ups / coins / springs **B**, frost land **B**, purple land **B**, stone + tile land **D**, sea **night glow + D**. Baked into the pictures by `tools/make_world.py` (`clarity()`, `CLARITY` table, `night_glow()`); same colours, only clearer.
+- The soft shadow of "pop" is drawn by the game: walls (a soft dark band down-right, not for glass or falling walls) and hurdles (`soft_shadow()`).
+- Land lines gone: the cut edge columns are dropped, the pieces and the repeat are blended, and the end pieces fade in on their inner side over 0.45 m with the middle strip drawn under them (`CAP_FADE_M`).
+- Sea: no old blue line, no flat blue; under the picture the water goes on in its own deep colour (`lands.json: sea_deep`). The "water at the far left" was only in the preview picture, not in the game.

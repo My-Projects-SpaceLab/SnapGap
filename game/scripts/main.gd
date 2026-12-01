@@ -171,6 +171,8 @@ func load_world_art() -> void:
 	var lf := FileAccess.open("res://art/world/lands.json", FileAccess.READ)
 	if lf != null:
 		var lj = JSON.parse_string(lf.get_as_text())
+		if typeof(lj) == TYPE_DICTIONARY and lj.has("sea_deep"):
+			sea_deep = Color(lj["sea_deep"][0], lj["sea_deep"][1], lj["sea_deep"][2])
 		if typeof(lj) == TYPE_DICTIONARY and lj.has("soil"):
 			for k in lj["soil"]:
 				var c: Array = lj["soil"][k]
@@ -2252,8 +2254,11 @@ const GROUND_H_M := 4.0           # D87: the land picture is drawn this tall (de
 const GROUND_TOP_M := 0.53        # ...its top this far above the running line: the grass top is 0.15 m above
                                   # the line, so feet and wall bottoms stand IN the grass (2.5D)
 const WALL_SINK_M := 0.15         # a wall's front goes this far down into the grass
+const CAP_FADE_M := 0.45          # D90: land end pieces fade in over this (tools/make_world.py: fpx)
+const SHADOW := Color(0, 0, 0, 0.22)   # D90: the soft shadow behind walls and hurdles ("pop" look)
 const SOIL := Color(0.047, 0.047, 0.118)      # D87: deep soil colour (the bottom of the land picture)
 var land_soil := {}                           # D89: land name -> its dark colour (lands.json)
+var sea_deep := Color(0.0, 0.004, 0.14)       # D90: the sea's colour under its picture (lands.json)
 
 
 func draw_ground_split(v: Dictionary, a: float, b: float, cap_l: bool, cap_r: bool) -> void:
@@ -2300,8 +2305,9 @@ func draw_ground(v: Dictionary, x0: float, x1: float, cap_left := false, cap_rig
 		cap_r_w = minf(GROUND_H_M * ends_r.get_size().x / ends_r.get_size().y * 0.3, (x1 - x0) * (0.5 if cap_left else 1.0))
 	if cap_left:
 		cap_l_w = minf(GROUND_H_M * ends_l.get_size().x / ends_l.get_size().y * 0.4, (x1 - x0) * (0.5 if cap_right else 1.0))
-	var mx0 := x0 + cap_l_w
-	var mx1 := x1 - cap_r_w
+	# D90: the end pieces fade in on their inner side: the middle strip goes on under them there
+	var mx0 := x0 + maxf(cap_l_w - CAP_FADE_M, 0.0)
+	var mx1 := x1 - maxf(cap_r_w - CAP_FADE_M, 0.0)
 	# solid soil under the middle part (so nothing shows through below the strip)
 	if mx1 > mx0:
 		var sa := w2s(v, mx0, -GROUND_H_M + top + 0.05)
@@ -2465,8 +2471,9 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 		var ws := w2s(v, p["x"], Tuning.WATER_Y)
 		var x0 := maxf(a.x, 0.0)
 		var x1 := minf(b.x, size.x)
-		draw_rect(Rect2(x0, ws.y, x1 - x0, size.y - ws.y), Color(0.1, 0.28, 0.5))
-		draw_rect(Rect2(x0, ws.y + 18, x1 - x0, size.y - ws.y), Color(0.07, 0.2, 0.4))
+		if not wtex.has("sea"):
+			draw_rect(Rect2(x0, ws.y, x1 - x0, size.y - ws.y), Color(0.1, 0.28, 0.5))
+			draw_rect(Rect2(x0, ws.y + 18, x1 - x0, size.y - ws.y), Color(0.07, 0.2, 0.4))
 		if wtex.has("sea"):
 			# D87: the owner's sea: waves with floating stars at the surface, tiled with the world
 			var sea: Texture2D = wtex["sea"]
@@ -2481,7 +2488,8 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 						Rect2(sea.get_size().x * (c0 - sx) / sw, 0, sea.get_size().x * (c1 - c0) / sw, sea.get_size().y))
 				sx += sw
 			var deep := w2s(v, 0.0, Tuning.WATER_Y + 0.55 - sh)
-			draw_rect(Rect2(x0, deep.y, x1 - x0, size.y - deep.y), Color(0.12, 0.16, 0.36))
+			draw_rect(Rect2(x0, deep.y - 1.0, x1 - x0, size.y - deep.y + 1.0), sea_deep)
+			return                      # D90 owner: no extra line on the night-glow sea
 		var t := Time.get_ticks_msec() / 1000.0
 		var pts := PackedVector2Array()
 		var xx := x0
@@ -2555,13 +2563,22 @@ func draw_hurdle_art(v: Dictionary, o: Dictionary) -> void:
 			if q["t"] == "hurdle" and not is_same(q, o) and hurdle_look(q) == "in_log" and absf(float(q.get("base", 0.0)) - base) < 0.05 and float(q["x"]) > x0 and float(q["x"]) - x1 < 0.6:
 				x1 = maxf(x1, float(q["x"]) + float(q["w"]))
 		var lw := x1 - x0 + 0.5
+		soft_shadow(v, wtex["hurdle_log"], wrect(v, x0 - 0.25, base - 0.05, lw, 0.8))
 		draw_texture_rect(wtex["hurdle_log"], wrect(v, x0 - 0.25, base - 0.05, lw, 0.8), false)
 		return
 	var tex: Texture2D = wtex["hurdle_" + look]
 	var hh: float = HURDLE_ART[look]
 	var ww := hh * tex.get_size().x / tex.get_size().y
 	var cx := (x0 + x1) * 0.5
+	soft_shadow(v, tex, wrect(v, cx - ww * 0.5, base - 0.05, ww, hh))
 	draw_texture_rect(tex, wrect(v, cx - ww * 0.5, base - 0.05, ww, hh), false)
+
+
+func soft_shadow(v: Dictionary, tex: Texture2D, r: Rect2) -> void:
+	## D90: the "pop" look: the picture's shape in soft dark, a little down-right, behind it
+	var px_m: float = float(v["ppm"]) * 0.04
+	for o in [Vector2(1.0, 1.0), Vector2(1.6, 1.6), Vector2(2.2, 2.2)]:
+		draw_texture_rect(tex, Rect2(r.position + o * px_m, r.size), false, SHADOW)
 
 
 func draw_spring_art(v: Dictionary, o: Dictionary) -> void:
@@ -2657,6 +2674,10 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	if dy > 0.0:
 		var sh_k := clampf(1.0 - dy / Tuning.DROP_FROM_Y, 0.2, 1.0)
 		draw_rect(wrect(v, x0 - 0.1, base - 0.02, w + 0.2, 0.06), Color(0, 0, 0, 0.5 * sh_k))
+	if dy == 0.0 and mat != "glass":
+		for k in [1.0, 1.6, 2.2]:                 # D90: soft shadow behind the wall ("pop" look)
+			var so := 0.04 * k
+			draw_rect(wrect(v, x0 + so, y0 - so, w + WALL_DEPTH_M, top - y0), SHADOW)
 	# depth: top face and right side face
 	var d := WALL_DEPTH_M
 	var face: Color = WALL_FACE.get(mat, WALL_FACE["brick"])

@@ -40,7 +40,7 @@ GH, TOP = 4.0, 0.53
 def ground(x0, x1, cl, cr):
     er, el = T('ground_end_right'), T('ground_end_left')
     crw = GH * er.width / er.height * 0.3 if cr else 0; clw = GH * el.width / el.height * 0.4 if cl else 0
-    m0, m1 = x0 + clw, x1 - crw
+    m0, m1 = x0 + max(clw - 0.45, 0), x1 - max(crw - 0.45, 0)
     t = T('ground_mid'); tw = GH * t.width / t.height; xx = (m0 // tw) * tw
     while xx < m1:
         a0, a1 = max(xx, m0), min(xx + tw, m1)
