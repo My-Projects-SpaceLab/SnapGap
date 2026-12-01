@@ -11,6 +11,34 @@
 
 ---
 
+## MUSIC: version 3 (owner: version 2 tries were energetic but did not feel like Gappi / SnapGap)
+
+**What went wrong with version 2:** the tries were fast but heavy and dark (very strong bass, almost no bright sound): "gym music", not a cute bunny that snaps holes in walls.
+**SnapGap's own sound:** *cute, playful, bouncy, happy, sparkly* + *snappy*: **finger snaps and claps on the beat** (the game is called SNAP-Gap), bubbly synths, glockenspiel / toy-piano bells, a bouncy (not heavy) bass, a happy major key, fast but light.
+
+### 1. Run music: "Snap Hop" (try first)
+**Tags:** `cute game soundtrack, playful, bouncy, happy, 145 bpm, finger snaps, claps, bubbly synth, glockenspiel, toy piano, chiptune sparkles, bouncy bass, upbeat, major key, catchy melody, cartoon adventure, instrumental`
+**Text:** Happy, cute and bouncy music for a mobile game about a little cosmic bunny who runs, jumps and snaps magic holes through walls. Finger snaps and claps on the beat from the first second, a playful bubbly synth melody with glockenspiel and toy-piano sparkles, a bouncy light bass. Fast and fun, makes you smile and want to keep running. Bright and colourful, never heavy or dark. No intro, loopable, 90 seconds.
+
+### 2. Run music, faster: "Snap Sprint"
+**Tags:** `cute game music, 165 bpm, fast, playful, energetic, finger snaps, handclaps, chiptune lead, bubbly arpeggios, bouncy bass, sparkly bells, happy, arcade, instrumental`
+**Text:** The fast version: same cute bouncy style, quicker and more exciting, for when the bunny runs at top speed. Snaps and claps keep the beat, sparkly chip melody, bubbly arpeggios. Fun rush, still cute and bright. No intro, loopable, 90 seconds.
+
+### 3. Sea: "Bubble Lagoon"
+**Tags:** `cute game soundtrack, 140 bpm, playful tropical, ukulele, marimba, bubbly synths, finger snaps, bouncy bass, happy, sparkly, ocean, instrumental`
+**Text:** Happy bouncy ocean level music for a cute bunny game at night: marimba and ukulele melody, bubbly sounds like water, snaps and claps, sparkly bells. Fun and fast. No intro, loopable, 90 seconds.
+
+### 4. Menu: "Hello Gappi"
+**Tags:** `cute game menu music, 120 bpm, playful, cheerful, glockenspiel, toy piano, soft finger snaps, bouncy, friendly, instrumental`
+**Text:** Cheerful, cute title-screen music that says hello: toy piano and glockenspiel melody, soft snaps, a bouncy little beat. Loopable, 60 seconds.
+
+### Words to avoid now
+heavy, dark, epic, aggressive, bass-heavy, dubstep, EDM drop, cinematic, gym, intense.
+
+### Quick check
+- Does it make you **smile**? Could a cute bunny dance to it? Do you hear **snaps or claps**?
+- Drums / snaps start in the first 2 seconds, and it never gets quiet.
+
 ## MUSIC (music tools): version 2 (owner: version 1 came out too calm, "just instruments")
 
 **Why version 1 was calm:** words like *smooth, dreamy, vibing, airy, pads, kalimba* make the tool write relaxing music. Game music needs: **drums from the first second, a fast beat that never stops, a short catchy lead that repeats, and NO slow intro.**
