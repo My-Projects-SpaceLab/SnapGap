@@ -409,3 +409,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 ```
 - The model cannot hit 50 / 60 / 75 / 90 at once: the razor jumps that slow pros hit average players about twice as hard. This curve is the closest fair one: gentle to ~1,300 m, then average ~30-40%, good ~55-60%, pro ~77-79%, ace ~95% per section. To be confirmed with real players.
 
+## D86 — Smart zoom (2026-12-01, owner: "everything looks small")
+- The view is 9.5 m tall at 8 m/s (everything ~30% bigger, 1.65 s of look-ahead) and zooms out smoothly to 12.5 m at 14 m/s (1.24 s, as before). 3 m under the ground always stays visible. The game is measured in metres, so jumps, sections and all tests are unchanged; only what you see changes.
+

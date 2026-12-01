@@ -131,6 +131,7 @@ var font: Font
 var spr := {}                    # D78: the character's pictures: name -> Texture2D
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
+var view_h := Tuning.ZOOM_NEAR_H  # D86: metres visible top to bottom (smart zoom)
 var victory_t := -1.0            # D78: the little celebration when you pass your best
 var daze_pick := "dazed"         # D79: which dazed ending this death shows (random)
 var death_wall := {}             # D82: the wall you got stuck in (drawn over your legs)
@@ -1954,6 +1955,9 @@ func play(id: String, pitch := 1.0) -> void:
 
 # ================= drawing =================
 func _process(delta: float) -> void:
+	# D86 smart zoom: closer when slow, further out at speed (smooth)
+	var zk := clampf((speed - 8.0) / 6.0, 0.0, 1.0)
+	view_h = move_toward(view_h, lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk), Tuning.ZOOM_RATE * delta)
 	# visual-only updates (keep animating on the death screen)
 	var keep: Array = []
 	for q in particles:
@@ -1985,8 +1989,8 @@ func _process(delta: float) -> void:
 
 func view() -> Dictionary:
 	var size := get_viewport_rect().size
-	var ppm := size.y / Tuning.VIEW_H_M
-	return {"size": size, "ppm": ppm, "gy": size.y * Tuning.GROUND_FRAC,
+	var ppm := size.y / view_h
+	return {"size": size, "ppm": ppm, "gy": size.y - Tuning.VIEW_BELOW_M * ppm,
 		"cam": px - Tuning.RUNNER_FRAC * size.x / ppm}
 
 

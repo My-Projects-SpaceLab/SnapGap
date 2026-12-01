@@ -18,7 +18,13 @@ const DECEL := 2.0
 
 # ============================ VIEW ============================
 const VIEW_H_M := 12.5                # metres visible vertically (16:9 -> 22 m wide)
-const GROUND_FRAC := 0.75             # ground line at 75% of screen height
+const GROUND_FRAC := 0.75             # (old fixed ground line; the view now keeps VIEW_BELOW_M under the ground)
+# D86 smart zoom (owner: "things look small"): close up when slow, back out as speed grows so you
+# always see far enough ahead: 9.5 m tall at 8 m/s (1.65 s ahead), 12.5 m at 14 m/s (1.24 s ahead).
+const ZOOM_NEAR_H := 9.5
+const ZOOM_FAR_H := 12.5
+const ZOOM_RATE := 0.6                # metres of view per second the zoom may change (smooth)
+const VIEW_BELOW_M := 3.0             # always this much visible under the ground (under-ground layers)
 const RUNNER_FRAC := 0.22             # runner at 22% of the width: 17 m ahead = 1.3 s at the cap
 
 # ============================ RUNNER ============================
