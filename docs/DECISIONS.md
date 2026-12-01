@@ -363,3 +363,16 @@ Every choice we make, with the options we did not take and why. Newest at the bo
 - Holes: opening = the galaxy swirl growing (while it opens you still hit the wall); open = the galaxy ring; wide walls = a tunnel with a ring at both ends; closing = the ring turns orange-red like heat while it shrinks. The picture is exactly the size of the hole the game uses, so what you see is what you can fit through.
 - `tools/walls_mock.py` draws a mock screen with the same rules (`docs/walls_mock.png`).
 
+## D81 — Item pictures (2026-12-01, owner)
+- Coins turn all the way round (8 pictures). Power-up icons: magnet (U magnet), shield (teal star orb), auto hole (black-hole orb), double score (gold stars).
+- Hurdles: the look tells you the jump (not random): jelly = a tap is enough, crystal = hold, thorn vine = on a raised brick / platform, lava egg = jump and hole a wall in the air right after (hurdle + air wall), black crystal = Hard area and the sea, mushroom log = hurdles right next to each other (one long hold).
+- Spring: the mushroom spring; while waiting only its cap shows, level with the ground (so it never looks like a hurdle); it pops up when it throws you.
+- Bricks: stepping stone for any brick up to 4 m (quick jumps); longer: floating platform or stone bridge, one style per section (never mixed in one section), sea platform in the sea. Crumbling bricks: the cracked white stone, then the breaking one when it falls. Steps: the wall stone.
+- Pictures cut by `tools/make_world.py`; `tools/items_mock.py` draws them at game size (`docs/items_mock.png`).
+
+## D82 — Hole floor, jumps after walls, stuck look, tube tunnels (2026-12-01, owner's tests)
+- The floor of a hole you are inside is ground: if you made the hole in the air and fall while passing, you land on its floor and run through (feet up to 0.25 m below it step up onto it). Head hits and closing holes still kill.
+- Generated patterns: a jump's take-off is at least 0.6 m after the end of the last wall (`JUMP_AFTER_WALL_M`): no more take-offs inside a wide wall's tunnel.
+- Stuck in a thin wall: the wall is drawn over Gappi's legs, upper body in the hole. Dazed endings: flat asleep on the ground is now the most common.
+- Holes: the ring is wider (0.8 of its height) so Gappi visibly fits; wide walls: a tube whose ends curve into the rings (no straight purple lines); the countdown ring shows only in dev mode.
+

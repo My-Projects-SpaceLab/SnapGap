@@ -2,6 +2,10 @@
 
 Update at the end of every work session. Newest session on top.
 
+## Session 26 — 2026-12-01 (items art, hole floor rule)
+
+**Done** (D81, D82). **Not tested in Godot yet.** Next: ground and background pictures (2.5D, to match the walls).
+
 ## Session 25 — 2026-12-01 (walls and holes art)
 
 **Done** (D80): owner's walls (stone, wood, lava, glass, falling rock) 2.5D; holes as galaxy swirl / ring / tunnel, turning orange-red when closing. **Not tested in Godot yet.**

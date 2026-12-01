@@ -56,6 +56,32 @@ def main():
     ring_only(hs[6][1]).save(os.path.join(OUT, "hole_ring.png"))        # frame 15: open
     ring_only(hs[4][1], keep_dark=False).save(os.path.join(OUT, "hole_swirl.png"))   # frame 13: the swirl
     ring_only(hs[1][1]).save(os.path.join(OUT, "hole_tunnel.png"))     # frame 10: tunnel middle
+    # D81: items (owner's sheets; object numbers from cut_objects order, checked by eye)
+    def obj(sheet, i, min_size=1500):
+        return objects(os.path.join(SRC, sheet), min_size=min_size)[i][1]
+    coins = objects(os.path.join(SRC, "coins_sheet.webp"), min_size=1500)
+    for i in range(8):                                      # the 9th (a big ring) is not a coin
+        coins[i][1].save(os.path.join(OUT, f"coin_{i}.png"))
+    a = objects(os.path.join(SRC, "items_sheet_a.webp"), min_size=1500)
+    b = objects(os.path.join(SRC, "items_sheet_b.webp"), min_size=1500)
+    c = objects(os.path.join(SRC, "items_sheet_c.webp"), min_size=1500)
+    for name, im in (("hurdle_thorn", a[0][1]), ("hurdle_egg", a[2][1]), ("hurdle_log", b[1][1]),
+                     ("hurdle_crystal", c[10][1]), ("hurdle_jelly", c[11][1]), ("hurdle_black", c[12][1]),
+                     ("power_magnet", a[9][1]), ("power_double", a[8][1]),
+                     ("power_shield", c[1][1]), ("power_auto", c[2][1])):
+        im.save(os.path.join(OUT, name + ".png"))
+    sp = objects(os.path.join(SRC, "spring_sheet.png"), min_size=1500)
+    sp[0][1].save(os.path.join(OUT, "spring_up.png"))
+    sp[1][1].save(os.path.join(OUT, "spring_down.png"))
+    pl = objects(os.path.join(SRC, "platforms_sheet.webp"), min_size=1500)
+    pl[2][1].save(os.path.join(OUT, "brick_float.png"))     # long floating platform
+    pl[1][1].save(os.path.join(OUT, "brick_stone.png"))     # stepping stone (short bricks)
+    pl[0][1].save(os.path.join(OUT, "brick_sea.png"))
+    br = objects(os.path.join(SRC, "bridges_sheet.webp"), min_size=1500)
+    br[0][1].save(os.path.join(OUT, "brick_bridge.png"))    # stone bridge with grass
+    br[3][1].save(os.path.join(OUT, "crumble_cracked.png"))
+    br[2][1].save(os.path.join(OUT, "crumble_breaking.png"))
+
     for f in sorted(os.listdir(OUT)):
         im = Image.open(os.path.join(OUT, f)); print(f, im.size)
 

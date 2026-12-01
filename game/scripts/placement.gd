@@ -31,6 +31,25 @@ static func make_block(x: float, w: float, y0: float, y1: float, solid: bool) ->
 	return {"t": "block", "x": x, "w": w, "y0": y0, "y1": y1, "solid": solid, "passed": false}
 
 
+const WALL_PIECES := ["wall", "glass", "wide_wall", "big_wall", "wood_wall", "red_wall", "drop_wall"]
+
+
+static func jump_lead(kind: String, v: float) -> float:
+	## D82: how far before a piece's x its jump starts (-1 = no jump needed)
+	match kind:
+		"hurdle":
+			return v * Tuning.DT * (Tuning.peak_tick() + 1) + Tuning.HITBOX_W
+		"pit", "brick_gap":
+			return Tuning.HITBOX_W + 0.3
+		"brick_row", "brick_stairs":
+			return Tuning.HITBOX_W + v * Tuning.BRICK_TAKE_S
+		"step", "step_up":
+			return Tuning.HITBOX_W + v * Tuning.STEP_TAKE_S
+		"hurdle_wall", "bridge", "spring_wall":
+			return 0.3                       # x is where the jump / the pad is
+	return -1.0
+
+
 static func need_after(kind: String, v: float) -> float:
 	## Free space physics needs after a piece (metres): recharge or landing, plus reaction time.
 	var react := Tuning.REACTION_S * v
@@ -159,6 +178,7 @@ static func place(out: Array, kind: String, x: float, st: Dictionary, v: float,
 			if kind == "hurdle_wall":
 				var hd2 := make_hurdle(take + Tuning.HITBOX_W + v * Tuning.AIR_HURDLE_AT_S)
 				hd2["take"] = take
+				hd2["wall_combo"] = true           # D81: drawn as the lava egg (jump + air hole)
 				out.append(hd2)
 			else:
 				var p0 := take + Tuning.HITBOX_W + v * Tuning.BRIDGE_PIT_LEAD_S

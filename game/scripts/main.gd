@@ -133,6 +133,8 @@ var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite 
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
 var victory_t := -1.0            # D78: the little celebration when you pass your best
 var daze_pick := "dazed"         # D79: which dazed ending this death shows (random)
+var death_wall := {}             # D82: the wall you got stuck in (drawn over your legs)
+var last_wall_end := -INF        # D82: where the last wall placed ends (jumps start after it)
 
 
 func _ready() -> void:
@@ -146,7 +148,11 @@ func _ready() -> void:
 
 
 func load_world_art() -> void:
-	for n in ["wall_stone", "wall_wood", "wall_lava", "wall_glass", "wall_drop", "hole_ring", "hole_swirl", "hole_tunnel"]:
+	for n in ["wall_stone", "wall_wood", "wall_lava", "wall_glass", "wall_drop", "hole_ring", "hole_swirl", "hole_tunnel",
+			"coin_0", "coin_1", "coin_2", "coin_3", "coin_4", "coin_5", "coin_6", "coin_7",
+			"hurdle_thorn", "hurdle_egg", "hurdle_log", "hurdle_crystal", "hurdle_jelly", "hurdle_black",
+			"power_magnet", "power_double", "power_shield", "power_auto", "spring_up", "spring_down",
+			"brick_float", "brick_stone", "brick_sea", "brick_bridge", "crumble_cracked", "crumble_breaking"]:
 		var tex = load("res://art/world/%s.png" % n)
 		if tex is Texture2D:
 			wtex[n] = tex
@@ -238,6 +244,7 @@ func reset_world() -> void:
 	rewind_t = -1.0
 	next_spawn_x = Tuning.FIRST_PIECE_M
 	in_water = false
+	last_wall_end = -INF
 	sec_spans.clear()
 	diff_plan.clear()
 	intro_queue.clear()
@@ -388,7 +395,13 @@ func spawn_ahead() -> void:
 		for piece in pieces:
 			var kind: String = piece[0]
 			var extra: float = piece[1]
+			# D82: a jump never starts inside / right after a wall: its take-off is at least 0.6 m after it
+			var lead := Placement.jump_lead(kind, v)
+			if lead >= 0.0 and x - lead < last_wall_end + Tuning.JUMP_AFTER_WALL_M:
+				x = last_wall_end + Tuning.JUMP_AFTER_WALL_M + lead
 			var res: Dictionary = Placement.place(objs, kind, x, st, v, rng)
+			if kind in Placement.WALL_PIECES:
+				last_wall_end = res["end"]
 			var end_x: float = res["end"]
 			last_need = Placement.need_after(kind, v)
 			x = end_x + last_need + extra * v
@@ -532,6 +545,8 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 	var sc: float = v / float(t["design_speed"])
 	var sec_first := objs.size()
 	var last_take := -1.0
+	var last_tap := false
+	var bstyle := "sea" if t.get("zone", "land") != "land" else ("bridge" if absi(str(t["name"]).hash()) % 2 == 0 else "float")
 	var brick_t: float = Tuning.BRICK_LOW[1] - Tuning.BRICK_LOW[0]
 	# D65: flat ground before every section (it may start with a gap or a take-off before x = 0)
 	var first := INF
@@ -555,10 +570,12 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 		match it["kind"]:
 			"takeoff":
 				last_take = x
+				last_tap = it["tap"]
 				objs.append({"t": "mark", "x": x, "y": y, "w": 0.0, "take": x, "tap": it["tap"]})
 			"wall":
 				var w := Placement.make_wall(x, "brick", st["brick_open_m"], false, float(it["w"]))
 				w["base"] = y
+				last_wall_end = maxf(last_wall_end, x + float(w["w"]))
 				if it["air"]:
 					w["air"] = true
 					if last_take >= 0.0:
@@ -587,6 +604,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 			"hurdle":
 				var hd := Placement.make_hurdle(x)
 				hd["base"] = y
+				hd["tap"] = last_take >= 0.0 and last_tap and x - last_take < 4.0 * sc
 				objs.append(hd)
 			"gap" when wet:
 				add_water(x, float(it["w"]) * sc)
@@ -598,7 +616,9 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 						drop = true
 				objs.append({"t": "pit", "x": x, "w": float(it["w"]) * sc, "drop": drop})
 			"brick":
-				objs.append(Placement.make_block(x, float(it["w"]) * sc, y - brick_t, y, false))
+				var bk := Placement.make_block(x, float(it["w"]) * sc, y - brick_t, y, false)
+				bk["style"] = bstyle               # D81: one bridge style per section
+				objs.append(bk)
 			"step":
 				objs.append(Placement.make_block(x, float(it["w"]) * sc, 0.0, it["h"], true))
 			"coin":
@@ -1263,10 +1283,15 @@ func runner_physics(dt: float) -> void:
 		vy = maxf(vy, -Tuning.MAX_FALL)
 		ry += vy * dt
 	# walked off the end of a block you were standing on
-	if on_ground and absf(ry) > 0.001 and not standing_on_block():
+	if on_ground and absf(ry) > 0.001 and not standing_on_block() and absf(ry - hole_floor()) > 0.01:
 		on_ground = false
 	# landing on top of a block (one-way; forgiving near its edges and near the top of a jump)
 	# (blocks can be under the ground too, inside a gap)
+	# D82: the bottom of a hole you are inside is ground (a hole made in the air too)
+	if not on_ground and vy <= Tuning.LAND_SNAP_VY:
+		var hf := hole_floor()
+		if hf > -INF and ((prev_ry >= hf - 0.02 and ry <= hf) or (ry < hf and ry >= hf - Tuning.LAND_SNAP_UP)):
+			land(hf)
 	if not on_ground and vy <= Tuning.LAND_SNAP_VY:
 		var top := block_landing(prev_ry)
 		if top > -INF:
@@ -1304,6 +1329,19 @@ func runner_physics(dt: float) -> void:
 			shield_bounce()
 			return
 		die("FELL!", null)
+
+
+func hole_floor() -> float:
+	## D82: the floor of the open hole the runner is inside (-INF if none)
+	var best := -INF
+	for o in objs:
+		if o["t"] != "wall" or o["hole"] == null or o["broken"] or not o["hole"].get("locked", true):
+			continue
+		if px + Tuning.HITBOX_W > o["x"] and px < o["x"] + o["w"]:
+			var band := hole_band(o["hole"])
+			if band.y > band.x:
+				best = maxf(best, band.x)
+	return best
 
 
 func near_holed_wall() -> bool:
@@ -1639,6 +1677,11 @@ func collide() -> void:
 				if y0 >= band.x - 0.001 and y1 <= band.y + 0.001:
 					o["inside"] = true
 					continue
+				# D82: feet a little below the hole's floor while not rising: step up onto it
+				if y0 < band.x and y0 >= band.x - Tuning.LAND_SNAP_UP and vy <= Tuning.LAND_SNAP_VY and band.x + Tuning.HITBOX_H <= band.y + 0.001:
+					land(band.x)
+					o["inside"] = true
+					continue
 				if h["air"]:
 					last_fail = "air hole %.2f-%.2f m | you %.2f-%.2f m | %s throw" % [band.x, band.y, y0, y1, h.get("grade", "?")]
 				else:
@@ -1793,7 +1836,8 @@ func die(cause: String, o) -> void:
 		jbuffer = 0.0
 		return
 	death_cause = cause
-	daze_pick = ["dazed", "dazed_head", "dazed_flat"][randi() % 3]
+	daze_pick = ["dazed", "dazed_head", "dazed_flat", "dazed_flat"][randi() % 4]   # owner: falls asleep more often
+	death_wall = o if (o != null and o["t"] == "wall") else {}
 	state = "dead"
 	dead_t = 0.0
 	var sc := score()
@@ -2000,11 +2044,15 @@ func _draw() -> void:
 	for o in objs:
 		if o["t"] == "wall":
 			draw_wall(v, o, is_same(o, target))
+		elif o["t"] == "hurdle" and wtex.has("hurdle_crystal"):
+			draw_hurdle_art(v, o)
 		elif o["t"] == "hurdle":
 			var c := Color(0.95, 0.75, 0.2)
 			var hb2: float = o.get("base", 0.0)
 			draw_rect(wrect(v, o["x"], hb2, o["w"], Tuning.HURDLE_H), c)
 			draw_rect(wrect(v, o["x"], hb2 + 0.28, o["w"], 0.08), Color(0.15, 0.12, 0.1))
+		elif o["t"] == "spring" and wtex.has("spring_down"):
+			draw_spring_art(v, o)
 		elif o["t"] == "spring":
 			# D68: spring pad: a squashed coil and a green plate (pops up when it fires)
 			var push: float = o["push"]
@@ -2016,6 +2064,8 @@ func _draw() -> void:
 				zz.append(w2s(v, o["x"] + 0.2 + (o["w"] - 0.4) * (0.15 if i % 2 == 0 else 0.85), sy0 + ph * i / 6.0))
 			draw_polyline(zz, Color(0.75, 0.75, 0.8), 3.0)
 			draw_rect(wrect(v, o["x"], sy0 + ph, o["w"], 0.08), Color(0.35, 1.0, 0.55))
+		elif o["t"] == "block" and wtex.has("brick_stone"):
+			draw_block_art(v, o)
 		elif o["t"] == "block":
 			var br := wrect(v, o["x"], o["y0"], o["w"], o["y1"] - o["y0"])
 			if o["solid"]:
@@ -2065,15 +2115,26 @@ func _draw() -> void:
 		elif o["t"] == "power" and not o["taken"]:
 			var pcol: Color = Tuning.POWERS[o["k"]]["color"]
 			var pp := w2s(v, o["x"], o["y"] + sin(run_time * 4.0) * 0.08)
-			draw_circle(pp, Tuning.POWER_R * ppm * 1.25, Color(pcol.r, pcol.g, pcol.b, 0.25))
-			draw_circle(pp, Tuning.POWER_R * ppm, pcol)
-			text(Tuning.POWER_LABELS[o["k"]], pp, 18, Color(0.1, 0.05, 0.15))
+			draw_circle(pp, Tuning.POWER_R * ppm * 1.35, Color(pcol.r, pcol.g, pcol.b, 0.22))
+			if wtex.has("power_" + str(o["k"])):
+				var ps := Tuning.POWER_R * ppm * 2.4
+				draw_texture_rect(wtex["power_" + str(o["k"])], Rect2(pp - Vector2(ps, ps) * 0.5, Vector2(ps, ps)), false)
+			else:
+				draw_circle(pp, Tuning.POWER_R * ppm, pcol)
+				text(Tuning.POWER_LABELS[o["k"]], pp, 18, Color(0.1, 0.05, 0.15))
 		elif o["t"] == "coin" and not o["taken"]:
 			if coin_hidden(o):
 				continue
 			var cp := w2s(v, o["x"], o["y"])
-			draw_circle(cp, Tuning.COIN_R * ppm, Color(1.0, 0.82, 0.2))
-			draw_circle(cp + Vector2(-3, -3), Tuning.COIN_R * ppm * 0.35, Color(1.0, 0.95, 0.7))
+			if wtex.has("coin_0"):
+				# D81: the coin turns all the way round (8 pictures)
+				var cf: Texture2D = wtex["coin_%d" % (int(run_time * 10.0 + float(o["x"]) * 0.7) % 8)]
+				var chh := Tuning.COIN_R * ppm * 2.5
+				var cww := chh * cf.get_size().x / cf.get_size().y
+				draw_texture_rect(cf, Rect2(cp - Vector2(cww, chh) * 0.5, Vector2(cww, chh)), false)
+			else:
+				draw_circle(cp, Tuning.COIN_R * ppm, Color(1.0, 0.82, 0.2))
+				draw_circle(cp + Vector2(-3, -3), Tuning.COIN_R * ppm * 0.35, Color(1.0, 0.95, 0.7))
 
 	# BEST flag on the track (D41): beat your record and you SEE it coming
 	if not tutorial and best_m > 50.0 and not passed_best:
@@ -2090,6 +2151,7 @@ func _draw() -> void:
 
 	draw_shield(v)                 # behind: Gappi runs inside the portal
 	draw_runner(v)
+	draw_stuck_over(v)
 	for q in particles:
 		var c: Color = q["col"]
 		c.a *= 1.0 - q["t"] / q["life"]
@@ -2151,6 +2213,122 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 	draw_rect(Rect2(b.x, b.y, 5, size.y - b.y), edge)
 	draw_rect(Rect2(a.x - 8, a.y, 8, 6), lip)
 	draw_rect(Rect2(b.x, b.y, 8, 6), lip)
+
+
+const HURDLE_ART := {              # D81: look -> drawn height (m); the look tells you the jump
+	"jelly": 0.55, "crystal": 0.72, "thorn": 0.75, "egg": 0.72, "black": 0.6,
+}
+
+
+func hurdle_look(o: Dictionary) -> String:
+	## D81: jelly = a tap is enough; crystal = hold; thorn = on a raised brick / platform;
+	## lava egg = jump AND hole a wall in the air right after; black crystal = Hard area and the sea
+	if o.has("look"):
+		return o["look"]
+	var base := float(o.get("base", 0.0))
+	var m: float = float(o["x"]) - origin
+	var look := "crystal"
+	if o.get("wall_combo", false):
+		look = "egg"
+	elif absf(base) > 0.05:
+		look = "thorn"
+	elif m >= Tuning.HARD_FROM_M or (m >= Tuning.WATER_FROM_M and m < Tuning.WATER_TO_M):
+		look = "black"
+	elif o.get("tap", false):
+		look = "jelly"
+	# hurdles right next to each other become one long log
+	for q in objs:
+		if q["t"] == "hurdle" and not is_same(q, o) and absf(float(q.get("base", 0.0)) - base) < 0.05:
+			var gap_after: float = float(q["x"]) - (float(o["x"]) + float(o["w"]))
+			var gap_before: float = float(o["x"]) - (float(q["x"]) + float(q["w"]))
+			if gap_before >= -0.01 and gap_before < 0.6:
+				look = "in_log"
+			elif gap_after >= -0.01 and gap_after < 0.6 and look != "in_log":
+				look = "log"
+	o["look"] = look
+	return look
+
+
+func draw_hurdle_art(v: Dictionary, o: Dictionary) -> void:
+	var look := hurdle_look(o)
+	if look == "in_log":
+		return                                         # drawn by the first hurdle of the log
+	var base := float(o.get("base", 0.0))
+	var x0: float = o["x"]
+	var x1: float = x0 + float(o["w"])
+	if look == "log":
+		for q in objs:                                 # the log reaches the last hurdle of the row
+			if q["t"] == "hurdle" and not is_same(q, o) and hurdle_look(q) == "in_log" and absf(float(q.get("base", 0.0)) - base) < 0.05 and float(q["x"]) > x0 and float(q["x"]) - x1 < 0.6:
+				x1 = maxf(x1, float(q["x"]) + float(q["w"]))
+		var lw := x1 - x0 + 0.5
+		draw_texture_rect(wtex["hurdle_log"], wrect(v, x0 - 0.25, base - 0.05, lw, 0.62), false)
+		return
+	var tex: Texture2D = wtex["hurdle_" + look]
+	var hh: float = HURDLE_ART[look]
+	var ww := hh * tex.get_size().x / tex.get_size().y
+	var cx := (x0 + x1) * 0.5
+	draw_texture_rect(tex, wrect(v, cx - ww * 0.5, base - 0.05, ww, hh), false)
+
+
+func draw_spring_art(v: Dictionary, o: Dictionary) -> void:
+	## D81: the mushroom spring. Waiting: only its cap shows, level with the ground (it must not look
+	## like a hurdle). Firing: it pops up out of the ground.
+	var w: float = o["w"]
+	var y: float = o["y"]
+	var down: Texture2D = wtex["spring_down"]
+	var up: Texture2D = wtex["spring_up"]
+	var hd := w * down.get_size().y / down.get_size().x
+	var bottom := y + 0.08 - hd                        # the cap's top sits 8 cm above the surface
+	var tex := up if o["push"] > 0.0 else down
+	var h := w * tex.get_size().y / tex.get_size().x
+	var top := bottom + h
+	var vis := minf(h, top - (y - 0.14))               # only what is above the ground line (a little below)
+	var src := Rect2(0, 0, tex.get_size().x, tex.get_size().y * vis / h)
+	draw_texture_rect_region(tex, wrect(v, o["x"], top - vis, w, vis), src)
+
+
+func draw_3slice(v: Dictionary, tex: Texture2D, x0: float, top: float, w: float, h: float, cap_frac := 0.18) -> void:
+	## a long platform: the two ends as drawn, the middle stretched
+	var ts := tex.get_size()
+	var cap := minf(h * ts.x * cap_frac / ts.y, w * 0.3)
+	draw_texture_rect_region(tex, wrect(v, x0, top - h, cap, h), Rect2(0, 0, ts.x * cap_frac, ts.y))
+	draw_texture_rect_region(tex, wrect(v, x0 + cap, top - h, w - 2.0 * cap, h), Rect2(ts.x * cap_frac, 0, ts.x * (1.0 - 2.0 * cap_frac), ts.y))
+	draw_texture_rect_region(tex, wrect(v, x0 + w - cap, top - h, cap, h), Rect2(ts.x * (1.0 - cap_frac), 0, ts.x * cap_frac, ts.y))
+
+
+func draw_block_art(v: Dictionary, o: Dictionary) -> void:
+	## D81: bricks: stepping stone up to 4 m (quick jumps); longer = the floating platform, or the stone
+	## bridge (one style per section), or the sea platform in the sea. Crumbling bricks: cracked, then
+	## breaking apart. Steps: the wall stone.
+	var x0: float = o["x"]
+	var w: float = o["w"]
+	var top: float = o["y1"]
+	if o["solid"]:
+		if wtex.has("wall_stone"):
+			tile_tex(v, wtex["wall_stone"], x0, float(o["y0"]), w, top - float(o["y0"]), minf(0.5, w), 3.03, Color(0.9, 0.9, 0.9))
+			draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + 0.15, top + 0.15), w2s(v, x0 + 0.15, top + 0.15)]), Color(0.38, 0.55, 0.56))
+		return
+	if o.get("crumble", false):
+		if o.get("gone", false):
+			var fall: float = o.get("fall", 0.0)
+			if fall < 0.7:
+				var hb := 0.5 * 264.0 / 160.0
+				draw_texture_rect(wtex["crumble_breaking"], wrect(v, x0 - 0.05, top + 0.05 - hb - 6.0 * fall * fall, w + 0.1, hb), false, Color(1, 1, 1, 1.0 - fall / 0.7))
+			return
+		var r := wrect(v, x0 - 0.05, top + 0.05 - 0.5, w + 0.1, 0.5)
+		if o.has("crumble_t"):
+			r.position += Vector2(randf_range(-2.0, 2.0), randf_range(-1.5, 1.5))
+		draw_texture_rect(wtex["crumble_cracked"], r, false)
+		return
+	var style: String = o.get("style", "float")
+	if w <= 4.0:
+		draw_texture_rect(wtex["brick_stone"], wrect(v, x0 - 0.1, top + 0.08 - 0.55, w + 0.2, 0.55), false)
+	elif style == "sea":
+		draw_3slice(v, wtex["brick_sea"], x0 - 0.15, top + 0.12, w + 0.3, 0.55)
+	elif style == "bridge":
+		draw_3slice(v, wtex["brick_bridge"], x0 - 0.05, top + 0.1, w + 0.1, 0.5)
+	else:
+		draw_3slice(v, wtex["brick_float"], x0 - 0.1, top + 0.1, w + 0.2, 0.5)
 
 
 const WALL_DEPTH_M := 0.22         # D80: walls are drawn 2.5D: a top and a side face this deep
@@ -2221,6 +2399,31 @@ func tile_tex(v: Dictionary, tex: Texture2D, x0: float, y0: float, w: float, h: 
 		x += tw
 
 
+func draw_stuck_over(v: Dictionary) -> void:
+	## D82: stuck in a thin wall's hole: the wall below (and above) the hole is drawn over Gappi,
+	## so the legs are hidden inside the wall and the upper body shows in the hole
+	if state != "dead" or death_wall.is_empty() or not death_cause.to_upper().contains("STUCK"):
+		return
+	var o := death_wall
+	if float(o["w"]) > 1.0 or o["hole"] == null or wtex.is_empty():
+		return
+	var band := hole_band(o["hole"])
+	var base := float(o.get("base", 0.0))
+	var spec: Array = WALL_TEX.get(o["mat"], WALL_TEX["brick"])
+	var tex: Texture2D = wtex.get(spec[0])
+	if tex == null:
+		return
+	var x0: float = o["x"] - 0.12
+	var w: float = float(o["w"]) + 0.24
+	if band.x > base:
+		tile_tex(v, tex, x0, base, w, band.x - base, minf(float(spec[1]), w), float(spec[2]), Color.WHITE)
+	if wtex.has("hole_ring") and band.y > band.x:
+		var hb := band.y - band.x
+		var rw := maxf(hb * 0.8, 0.5)
+		draw_texture_rect_region(wtex["hole_ring"], wrect(v, float(o["x"]) + float(o["w"]) * 0.5 - rw * 0.5, band.x - hb * 0.05, rw, hb * 0.35),
+			Rect2(0, wtex["hole_ring"].get_size().y * 0.68, wtex["hole_ring"].get_size().x, wtex["hole_ring"].get_size().y * 0.32))
+
+
 func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 	## D80: opening = the swirl growing; open = the galaxy ring (wide walls: a tunnel with a ring at
 	## each end); closing = the ring turns orange-red like heat while it shrinks. The picture is the
@@ -2248,20 +2451,33 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 	if hole_is_shrinking(h) and h["open_m"] > 0.0:
 		heat = clampf(1.0 - (float(h["open_m"]) - float(h["ran"])) / maxf(float(h["shrink_m"]), 0.01), 0.0, 1.0)
 	var mod := Color.WHITE.lerp(Color(1.0, 0.45, 0.2), maxf(heat, 0.25 if hole_is_shrinking(h) else 0.0))
-	var rw := maxf(hb * 0.55, 0.35)
+	var rw := maxf(hb * 0.8, 0.5)                  # D82: wider: Gappi fits in it freely
 	if w > 1.0 and wtex.has("hole_tunnel"):
-		# wide wall: a tunnel through it
-		draw_texture_rect(wtex["hole_tunnel"], wrect(v, x0, band.x, w, hb), false, mod)
-		var edge := Color(0.7, 0.45, 1.0).lerp(Color(1.0, 0.45, 0.2), heat)
-		draw_line(w2s(v, x0, band.y), w2s(v, x0 + w, band.y), edge, 3.0)
-		draw_line(w2s(v, x0, band.x), w2s(v, x0 + w, band.x), edge, 3.0)
+		# wide wall: a tube through it; its ends curve into the rings (no straight lines)
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		var rx := rw * 0.5
+		var ryy := hb * 0.55
+		var left := x0 - rx
+		var span := w + 2.0 * rx
+		for i in 17:                                    # left end: half ellipse, top -> bottom
+			var a := PI * 0.5 + PI * i / 16.0
+			var p := Vector2(x0 + cos(a) * rx, cy + sin(a) * ryy)
+			pts.append(w2s(v, p.x, p.y))
+			uvs.append(Vector2((p.x - left) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
+		for i in 17:                                    # right end: half ellipse, bottom -> top
+			var a := -PI * 0.5 + PI * i / 16.0
+			var p := Vector2(x0 + w + cos(a) * rx, cy + sin(a) * ryy)
+			pts.append(w2s(v, p.x, p.y))
+			uvs.append(Vector2((p.x - left) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
+		draw_polygon(pts, PackedColorArray([mod]), uvs, wtex["hole_tunnel"])
 		if wtex.has("hole_ring"):
 			draw_texture_rect(wtex["hole_ring"], wrect(v, x0 - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
 			draw_texture_rect(wtex["hole_ring"], wrect(v, x0 + w - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
 	elif wtex.has("hole_ring"):
 		draw_texture_rect(wtex["hole_ring"], wrect(v, x0 + w * 0.5 - rw * 0.5, band.x - hb * 0.05, rw, hb * 1.1), false, mod)
-	# timer ring (how long until it snaps shut)
-	if h["open_m"] > 0.0:
+	# timer ring (how long until it snaps shut): dev mode only (owner)
+	if h["open_m"] > 0.0 and show_debug:
 		var left := clampf((h["open_m"] - h["ran"]) / h["open_m"], 0.0, 1.0)
 		var tc := w2s(v, x0 + w * 0.5, (Tuning.WALL_H + maxf(base, 0.0)) * 0.5 + 0.9)
 		draw_arc(tc, 0.3 * float(v["ppm"]), -PI / 2, -PI / 2 + TAU * left, 32, Color.WHITE if left > 0.2 else Color(1, 0.3, 0.3), 4)

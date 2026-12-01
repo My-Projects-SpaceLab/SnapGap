@@ -69,4 +69,5 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/make_world.py` | Builds `game/art/world/` (wall and hole pictures) from `art_source/`. |
 | `tools/walls_mock.py` | Mock screen of walls and holes (`docs/walls_mock.png`). |
 | `game/art/world/` | Wall pictures (stone, wood, lava, glass, falling rock) and hole pictures (ring, swirl, tunnel). |
+| `tools/items_mock.py` | Mock screen of hurdles, spring, bricks, crumble and coins at game size (`docs/items_mock.png`). |
 
