@@ -58,3 +58,4 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `tools/section_file.py` | Reads a section .tscn file back into a `make_sections.Section` for the checkers; run it to bot-check every section file. |
 | `docs/analysis/section_pass_rates.md` | The latest human-like pass rates per section, skill level and speed. |
 | `docs/TODO.md` | Things to remember and remind the owner about (difficulty review, more air walls, second life with an ad, art / sound / store / ads). |
+| `docs/analysis/persona_panel.md` | 32 imagined players / viewers / industry people reacting to the build of 2026-12-01 (not real data): patterns and what to test with real people first. |
