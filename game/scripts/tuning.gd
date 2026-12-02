@@ -403,11 +403,16 @@ const SKINS := [                     # D98: look only (no power). Gold: 5 crysta
 # D98 evolution forms: crystals unlock them (FORMS); the king (Gaplord) can also be bought, at a high
 # price (hard to earn). Unlocked forms can be switched freely on the Gappi screen.
 const FORM_COINS := {2: 6000}
-# D98 store: magnet, double score and auto hole last 7 s; each upgrade level makes them last longer.
-# The player sees only the level bar (not the seconds).
-const UPGRADABLE := ["magnet", "double", "auto"]
-const UPGRADE_TIMES := [7.0, 10.0, 14.0, 15.0, 19.0]      # level 0 (start) .. 4
-const UPGRADE_PRICES := [500, 1000, 1500, 2500]          # price of level 1 .. 4
+# D99 store (owner): 12 small cells per power-up, bought in 4 steps of 3 cells, prices that grow.
+# Timed power-ups last 7 s and +1 s per cell (19 s full). The player sees cells, never seconds.
+# Magnet and Double are open from the start; the others open as you play (STORE_OPEN).
+const UPGRADABLE := ["magnet", "double", "auto", "shield", "coins"]
+const UPGRADE_CELLS := 12
+const UPGRADE_BASE_S := 7.0
+const UPGRADE_STEP_PRICES := {"default": [1000, 2000, 3000, 5000], "auto": [1500, 3000, 5000, 7500]}
+const STORE_OPEN := {"auto": {"best_m": 1000}, "shield": {"games": 15}, "coins": {"best_m": 2000}}
+const SHIELD_PER_LEVEL := 0.03        # shield upgrade: +3% chance per cell that a power-up is a shield
+const LUCKY_PER_LEVEL := 0.04         # Lucky Coins: +4% coins per cell (+48% full)
 
 
 static func land_at(m: float) -> String:

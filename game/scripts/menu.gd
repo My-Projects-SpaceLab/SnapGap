@@ -7,6 +7,7 @@ extends Node2D
 ## the others, one set of line icons (art/ui/icons, tools/make_ui.py), Fredoka font.
 
 const Tuning = preload("res://scripts/tuning.gd")
+const Progress = preload("res://scripts/progress.gd")
 var m                              # the game (main.gd)
 var tex = {}
 var icons = {}
@@ -25,7 +26,7 @@ func _ready() -> void:
 	m = get_parent()
 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
 			"switch_on", "switch_off", "tile", "tile_strong",
-			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach"]:
+			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold"]:
 		var t = load("res://art/ui/%s.png" % n)
 		if t is Texture2D:
 			tex[n] = m.smooth_tex(t)
@@ -167,7 +168,7 @@ func pill(r: Rect2, kind: String, label: String, fs := 26, glyph := "") -> void:
 			draw_texture_rect_region(t, Rect2(lx + lw, top, rx - lx - lw, hh), Rect2(cap, 0, ts.x - 2 * cap, ts.y))
 	var c = r.get_center()
 	if glyph != "" and label != "":
-		var gs = fs * 1.05
+		var gs = fs * 1.75
 		var total = gs + 10 + text_w(label, fs)
 		icon(glyph, Vector2(c.x - total * 0.5 + gs * 0.5, c.y), gs)
 		txt(label, Vector2(c.x - total * 0.5 + gs + 10, c.y), fs, 6, Color.WHITE, "l")
@@ -246,6 +247,31 @@ func switch_at(row: Rect2, on: bool) -> void:
 	draw_texture_rect(t, Rect2(Vector2(row.end.x - 10 - sz.x, row.get_center().y - sz.y * 0.5), sz), false)
 
 
+var badges = {}
+
+
+func badge_tex(n: String):
+	## D99: badge pictures (art/badges), loaded when first needed
+	if not badges.has(n):
+		var t = load("res://art/badges/%s.png" % n)
+		badges[n] = m.smooth_tex(t) if t is Texture2D else null
+	return badges[n]
+
+
+func draw_badge(n: String, c: Vector2, s: float, mode := "full") -> void:
+	## mode: full / dim (not reached yet) / dark (unknown: a silhouette)
+	var t = badge_tex(n)
+	if t == null:
+		draw_circle(c, s * 0.45, Color(0.1, 0.1, 0.25))
+		return
+	var col = Color.WHITE
+	if mode == "dim":
+		col = Color(0.55, 0.55, 0.7, 0.85)
+	elif mode == "dark":
+		col = Color(0.12, 0.12, 0.22, 0.95)
+	draw_texture_rect(t, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, col)
+
+
 func gappi_tex(skin: String):
 	return tex.get("stand_" + skin, tex.get("stand_normal"))
 
@@ -282,6 +308,8 @@ func _draw() -> void:
 		"dead":
 			if m.unlock_pending != "":
 				draw_unlock()
+			elif not m.prog.queue.is_empty() and not m.tutorial:
+				draw_reward()
 			else:
 				draw_game_over()
 		"settings":
@@ -290,6 +318,10 @@ func _draw() -> void:
 			draw_gappi()
 		"shop":
 			draw_shop()
+		"trophies":
+			draw_trophies()
+		"challenges":
+			draw_challenges()
 	if m.state != "play" and m.msg_t > 0.0:
 		var s: Vector2 = get_viewport_rect().size
 		var c: Color = m.msg_col
@@ -361,11 +393,23 @@ func draw_home() -> void:
 	var pr = btn("play")
 	var pc = pr.get_center()
 	var pulse = 0.5 + 0.5 * sin(t * 3.0)
-	for i in 3:
-		draw_circle(pc, pr.size.x * 0.5 + 10 + i * 9 + pulse * 6, Color(VIOLET.r, VIOLET.g, VIOLET.b, 0.07 - i * 0.02))
-	round_btn(pr, "", true)
-	icon("play", pc + Vector2(-48, 0), 34)
-	txt("PLAY", pc + Vector2(14, 1), 44, 7)
+	var gt = tex.get("btn_play_gold")
+	if gt != null:
+		var gk = pr.size.x / 300.0 * (1.0 + 0.025 * pulse)
+		draw_texture_rect(gt, Rect2(pc - gt.get_size() * gk * 0.5, gt.get_size() * gk), false)
+	else:
+		draw_circle(pc, pr.size.x * 0.5, GOLD)
+	txt("PLAY", pc + Vector2(0, 2), 50, 7, Color(0.28, 0.12, 0.36), "c", false)
+	# D99: challenges (the owner's scroll badge) with today's count
+	var cr = btn("challenges")
+	draw_badge("challenges", cr.get_center(), cr.size.x * 1.15)
+	var done = 0
+	for c in m.prog.challenges:
+		if c["done"]:
+			done += 1
+	var tag = Rect2(cr.get_center().x - 34, cr.end.y - 4, 68, 30)
+	draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.85), Color(1.0, 0.86, 0.5, 0.7), 1, 15), tag)
+	txt("%d / %d" % [done, m.prog.challenges.size()] if m.prog.challenges.size() > 0 else "Today", tag.get_center(), 17, 6, GOLD, "c", false)
 	# top: best (left), crystals + coins (right)
 	chip(Rect2(24, 20, 236, 46))
 	txt("BEST", Vector2(48, 43), 16, 6, SOFT, "l")
@@ -414,10 +458,10 @@ func draw_game_over() -> void:
 	crystal(Vector2(vx - 104, dp.position.y + 272), 24)
 	if tex.has("dizzy"):
 		var dt: Texture2D = tex["dizzy"]
-		var h = 262.0
+		var h = 225.0
 		var w = h * dt.get_size().x / dt.get_size().y
-		var gx = dp.end.x - 148
-		var top = dp.position.y + 66
+		var gx = dp.end.x - 200
+		var top = dp.position.y + 96
 		var head = Vector2(gx, top + 16)
 		var t = float(Time.get_ticks_msec()) / 1000.0
 		var stars = []
@@ -432,8 +476,8 @@ func draw_game_over() -> void:
 			if sin(st[0]) >= 0.0:
 				star5(st[1], 12, Color(1.0, 0.88, 0.4))
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
-	pill(btn("second_life"), "glass", "Second Life (ad)", 20, "play")
-	pill(btn("dead_home"), "glass", "Home", 20, "home")
+	pill(btn("second_life"), "glass", "Extra Life (ad)", 22, "play")
+	icon("home", btn("dead_home").get_center(), 84)
 
 
 func draw_unlock() -> void:
@@ -669,7 +713,9 @@ func segments(pos: Vector2, level: int, total: int, w := 46.0, h := 30.0) -> voi
 
 
 func draw_shop() -> void:
-	## D98: power-up upgrades: a longer power-up each level. Only the level bar is shown, not seconds.
+	## D99: power-ups, 12 small cells each. The next cell glows (what you get for the price).
+	## Locked boxes open as you play. Never shows seconds.
+	var t = float(Time.get_ticks_msec()) / 1000.0
 	if tex.has("bg_home_blur"):
 		draw_texture_rect(tex["bg_home_blur"], cover(tex["bg_home_blur"]), false)
 	round_btn(btn("back"), "back")
@@ -677,30 +723,231 @@ func draw_shop() -> void:
 	top_chips(26)
 	var sp: Rect2 = m.shop_panel()
 	panel(sp, 32, true)
-	txt("POWER-UPS", Vector2(sp.position.x + 50, sp.position.y + 46), 16, 6, SOFT, "l", false)
-	var names = {"magnet": "Magnet", "double": "Double Score", "auto": "Auto Hole"}
-	var info = {"magnet": "Pulls the coins to you", "double": "Score and coins x2", "auto": "Perfect holes by themselves"}
-	var total = Tuning.UPGRADE_PRICES.size()
+	var names = {"magnet": "Magnet", "double": "Double Score", "auto": "Auto Hole", "shield": "Shield", "coins": "Lucky Coins"}
+	var info = {"magnet": "Pulls coins to you, for longer", "double": "Score and coins x2, for longer",
+		"auto": "Perfect holes by themselves, for longer", "shield": "Shields come more often", "coins": "Every run pays more coins"}
+	var total = Tuning.UPGRADE_CELLS
 	for k in Tuning.UPGRADABLE.size():
 		var id: String = Tuning.UPGRADABLE[k]
-		var y = sp.position.y + 78 + k * 150.0
-		var row = Rect2(sp.position.x + 30, y, sp.size.x - 60, 136)
-		draw_style_box(sbox(Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.12), 1, 18), row)
+		var row = Rect2(sp.position.x + 40, sp.position.y + 62 + k * 104.0, sp.size.x - 80, 96)
+		var open: bool = m.store_open(id)
+		draw_style_box(sbox(Color(1, 1, 1, 0.05 if open else 0.02), Color(1, 1, 1, 0.14), 1, 18), row)
 		var ic = tex.get("power_" + id)
-		if ic != null:
-			draw_texture_rect(ic, Rect2(row.position.x + 18, row.position.y + 20, 96, 96), false)
-		txt(names[id], Vector2(row.position.x + 136, row.position.y + 40), 28, 7, Color.WHITE, "l")
-		txt(info[id], Vector2(row.position.x + 136, row.position.y + 72), 17, 5, SOFT, "l", false)
+		if id == "coins":
+			coin(Vector2(row.position.x + 52, row.get_center().y), 64)
+		elif ic != null:
+			draw_texture_rect(ic, Rect2(row.position.x + 14, row.position.y + 10, 76, 76), false, Color.WHITE if open else Color(0.4, 0.4, 0.5))
+		txt(names[id], Vector2(row.position.x + 110, row.position.y + 28), 25, 7, Color.WHITE if open else SOFT, "l")
+		txt(info[id], Vector2(row.position.x + 110, row.position.y + 56), 15, 5, SOFT, "l", false)
 		var lvl = int(m.upgrades.get(id, 0))
-		segments(Vector2(row.position.x + 136, row.position.y + 92), lvl, total)
+		# cells: owned (bright), the next one (glowing, what the price buys), the rest (dark)
+		var cx0 = row.position.x + 110
+		var cy0 = row.position.y + 70
+		for c in total:
+			var cr = Rect2(cx0 + c * 31.0 + (c / 3) * 6.0, cy0, 27, 17)
+			var on = c < lvl
+			var nxt = c == lvl and open
+			var tt = kit.get("seg_on" if on else "seg_off")
+			if tt != null:
+				draw_texture_rect(tt, cr, false)
+			if nxt:
+				var a = 0.35 + 0.3 * (0.5 + 0.5 * sin(t * 4.0))
+				draw_style_box(sbox(Color(SKY.r, SKY.g, SKY.b, a), Color(1, 1, 1, 0.8), 1, 4), cr)
 		var b = btn("up_" + id)
-		if lvl >= total:
+		if not open:
+			var r: Dictionary = Tuning.STORE_OPEN.get(id, {})
+			icon("lock", Vector2(b.position.x + 20, b.get_center().y), 52)
+			txt("Opens at %s m" % _num(int(r["best_m"])) if r.has("best_m") else "After %d games" % int(r.get("games", 0)), Vector2(b.position.x + 54, b.get_center().y), 18, 5, SOFT, "l", false)
+		elif lvl >= total:
 			pill(b, "dark", "MAX", 24)
 		else:
-			var price = int(Tuning.UPGRADE_PRICES[lvl])
+			var price = m.upgrade_price(id, lvl)
 			var can = m.coins_total >= price
 			pill(b, "primary" if can else "dark", "", 24)
-			coin(b.get_center() + Vector2(-48, 0), 30)
-			txt(_num(price), b.get_center() + Vector2(14, 0), 26, 7, Color.WHITE if can else SOFT)
-			if not can:
-				icon("lock", Vector2(b.position.x - 30, b.get_center().y), 46)
+			coin(b.get_center() + Vector2(-44, 0), 28)
+			txt(_num(price), b.get_center() + Vector2(16, 0), 25, 7, Color.WHITE if can else SOFT)
+
+
+# ================= D99: trophies =================
+func draw_trophies() -> void:
+	var s: Vector2 = get_viewport_rect().size
+	if tex.has("bg_home_blur"):
+		draw_texture_rect(tex["bg_home_blur"], cover(tex["bg_home_blur"]), false)
+	round_btn(btn("back"), "back")
+	txt("Trophies", Vector2(110, 50), 36, 7, Color.WHITE, "l")
+	var tl: Vector2i = m.prog.total_levels()
+	chip(Rect2(s.x - 250, 26, 226, 46))
+	star5(Vector2(s.x - 222, 49), 13, GOLD)
+	txt("%d / %d" % [tl.x, tl.y], Vector2(s.x - 44, 49), 23, 6, Color.WHITE, "r")
+	if m.trophy_sel != "":
+		draw_trophy_detail()
+		return
+	for tb in Progress.TABS:
+		var r = btn("tab_" + tb[0])
+		pill(r, "primary" if m.trophy_tab == tb[0] else "dark", tb[1], 22)
+	for b in m.trophy_cards():
+		draw_badge_card(btn("badge_" + b["id"]), b)
+
+
+func draw_badge_card(r: Rect2, b: Dictionary) -> void:
+	var p = m.prog
+	var id: String = b["id"]
+	var lv: int = p.level_of(id)
+	var n: int = b["levels"].size()
+	var secret: bool = b["tab"] == "secret"
+	var shown: bool = p.visible(b) and (not secret or lv > 0)
+	var t = float(Time.get_ticks_msec()) / 1000.0
+	draw_style_box(sbox(Color(0.06, 0.07, 0.2, 0.72), Color(1.0, 0.86, 0.5, 0.55) if lv >= n else Color(1, 1, 1, 0.16), 1, 20, 10), r)
+	var bc = Vector2(r.position.x + 78, r.get_center().y)
+	if lv > 0:
+		draw_circle(bc, 62, Color(1.0, 0.85, 0.45, 0.08 + 0.04 * sin(t * 2.0)))
+	if not shown:
+		draw_badge("frame_soon", bc, 132, "dim")
+		txt("?", bc + Vector2(0, 2), 54, 7, Color(1, 1, 1, 0.75), "c", false)
+		txt("Secret" if secret else "Keep playing", Vector2(r.position.x + 152, r.position.y + 52), 22, 6, SOFT, "l", false)
+		var hint: String = b.get("hint", "to discover it") if secret else "to discover it"
+		txt(hint, Vector2(r.position.x + 152, r.position.y + 84), 15, 5, SOFT, "l", false)
+		return
+	var art_i = clampi(lv - 1 if lv > 0 else 0, 0, n - 1)
+	draw_badge(p.art(b, art_i), bc, 136, "full" if lv > 0 else "dim")
+	var tx = r.position.x + 152
+	txt(String(b["name"]), Vector2(tx, r.position.y + 36), 21, 7, Color.WHITE, "l")
+	txt(String(b["names"][art_i]) if lv > 0 else "Not yet", Vector2(tx, r.position.y + 62), 15, 5, GOLD if lv > 0 else SOFT, "l", false)
+	if n > 1:
+		for k in n:
+			star5(Vector2(tx + 8 + k * 13.0, r.position.y + 90), 6, GOLD if k < lv else Color(1, 1, 1, 0.2))
+	if lv < n:
+		var need = float(b["levels"][lv])
+		var have = p.stat(b["stat"])
+		var fr = clampf(have / maxf(need, 1.0), 0.0, 1.0)
+		var br = Rect2(tx, r.position.y + 110, r.end.x - tx - 18, 10)
+		draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 5), br)
+		if fr > 0.0:
+			draw_style_box(sbox(SKY.lerp(VIOLET, 0.4), Color(0, 0, 0, 0), 0, 5), Rect2(br.position, Vector2(maxf(br.size.x * fr, 10.0), br.size.y)))
+		txt("Next: %s %s" % [_num(int(need)), b.get("what", "")], Vector2(tx, r.position.y + 140), 14, 5, SOFT, "l", false)
+	else:
+		txt("Complete!", Vector2(tx, r.position.y + 124), 18, 6, GOLD, "l", false)
+
+
+func draw_trophy_detail() -> void:
+	## every level of one badge: reached (full colour + name), the next (dim + progress), later ("?")
+	var p = m.prog
+	var b: Dictionary = p.badge(m.trophy_sel)
+	var dp: Rect2 = m.trophy_detail_panel()
+	panel(dp, 34, true)
+	round_btn(btn("trophy_close"), "close")
+	txt(String(b["name"]), Vector2(dp.get_center().x, dp.position.y + 64), 36, 7)
+	txt(String(b.get("what", "")).capitalize(), Vector2(dp.get_center().x, dp.position.y + 100), 18, 5, SOFT, "c", false)
+	var lv: int = p.level_of(b["id"])
+	var n: int = b["levels"].size()
+	var per_row = mini(n, 5)
+	var rows = int(ceil(float(n) / per_row))
+	var size = 150.0 if rows == 1 else 118.0
+	var gap = 196.0
+	var y0 = dp.position.y + (250.0 if rows == 1 else 190.0)
+	for k in n:
+		var row = k / per_row
+		var col = k % per_row
+		var in_row = mini(per_row, n - row * per_row)
+		var cx = dp.get_center().x + (col - (in_row - 1) * 0.5) * gap
+		var cy = y0 + row * 180.0
+		var c = Vector2(cx, cy)
+		if k < lv:
+			draw_badge(p.art(b, k), c, size)
+			txt(String(b["names"][k]), c + Vector2(0, size * 0.5 + 16), 16, 6, Color.WHITE, "c", false)
+		elif k == lv:
+			draw_badge(p.art(b, k), c, size, "dim")
+			var fr = clampf(p.stat(b["stat"]) / maxf(float(b["levels"][k]), 1.0), 0.0, 1.0)
+			var br = Rect2(cx - 60, cy + size * 0.5 + 8, 120, 9)
+			draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 4), br)
+			draw_style_box(sbox(SKY.lerp(VIOLET, 0.4), Color(0, 0, 0, 0), 0, 4), Rect2(br.position, Vector2(maxf(br.size.x * fr, 8.0), br.size.y)))
+		else:
+			draw_badge(p.art(b, k), c, size, "dark")
+			txt("?", c + Vector2(0, 2), 40, 7, Color(1, 1, 1, 0.4), "c", false)
+		txt(_num(int(b["levels"][k])), c + Vector2(0, size * 0.5 + (38 if k <= lv else 16)), 14, 5, SOFT, "c", false)
+
+
+# ================= D99: daily challenges =================
+func draw_challenges() -> void:
+	var s: Vector2 = get_viewport_rect().size
+	if tex.has("bg_home_blur"):
+		draw_texture_rect(tex["bg_home_blur"], cover(tex["bg_home_blur"]), false)
+	round_btn(btn("back"), "back")
+	txt("Daily Challenges", Vector2(110, 50), 36, 7, Color.WHITE, "l")
+	top_chips(26)
+	var p = m.prog
+	var pr = Rect2(s.x * 0.5 - 520, 100, 1040, 560)
+	panel(pr, 34, true)
+	if p.challenges.is_empty():
+		txt("Play a game to get today's challenges", pr.get_center(), 26, 6, SOFT)
+		return
+	var done = 0
+	for i in p.challenges.size():
+		var c: Dictionary = p.challenges[i]
+		var row = Rect2(pr.position.x + 44, pr.position.y + 50 + i * 86.0, pr.size.x - 88, 76)
+		draw_style_box(sbox(Color(1, 1, 1, 0.06 if c["done"] else 0.03), Color(1.0, 0.86, 0.5, 0.5) if c["done"] else Color(1, 1, 1, 0.12), 1, 16), row)
+		var bd: Dictionary = p.badge(c["badge"])
+		if not bd.is_empty():
+			draw_badge(p.art(bd, clampi(p.level_of(bd["id"]), 0, bd["levels"].size() - 1)), Vector2(row.position.x + 42, row.get_center().y), 74)
+		txt(String(c["text"]), Vector2(row.position.x + 92, row.position.y + 26), 22, 6, Color.WHITE, "l", false)
+		var val = minf(p.challenge_value(c), float(c["target"]))
+		var br = Rect2(row.position.x + 92, row.position.y + 48, 420, 12)
+		draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 6), br)
+		var fr = val / maxf(float(c["target"]), 1.0)
+		if fr > 0.0:
+			draw_style_box(sbox(GOLD if c["done"] else SKY.lerp(VIOLET, 0.4), Color(0, 0, 0, 0), 0, 6), Rect2(br.position, Vector2(maxf(br.size.x * fr, 12.0), br.size.y)))
+		txt("%s / %s" % [_num(int(val)), _num(int(c["target"]))], Vector2(br.end.x + 16, br.get_center().y), 16, 5, SOFT, "l", false)
+		if c["done"]:
+			done += 1
+			icon("check", Vector2(row.end.x - 46, row.get_center().y), 54)
+		else:
+			coin(Vector2(row.end.x - 104, row.get_center().y), 28)
+			txt("+%d" % int(c["reward"]), Vector2(row.end.x - 84, row.get_center().y), 22, 7, GOLD, "l")
+	var fy = pr.end.y - 44
+	txt("Finish all 5:  +%d coins" % Progress.ALL_DONE_BONUS if done < p.challenges.size() else "All done! New challenges tomorrow", Vector2(pr.get_center().x, fy), 20, 6, GOLD, "c", false)
+
+
+# ================= D99: surprise popup after a run =================
+func draw_reward() -> void:
+	if m.dead_t < 0.6:
+		return
+	var s: Vector2 = get_viewport_rect().size
+	var q: Dictionary = m.prog.queue[0]
+	var t = float(Time.get_ticks_msec()) / 1000.0
+	var rt: float = m.reward_t
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.01, 0.08, 0.55))
+	var c = Vector2(s.x * 0.5, s.y * 0.44)
+	# light rays turning behind the badge
+	var rays = 14
+	var grow = clampf(rt / 0.5, 0.0, 1.0)
+	for i in rays:
+		var a0 = t * 0.4 + i * TAU / rays
+		var a1 = a0 + TAU / rays * 0.45
+		var L = 330.0 * grow
+		draw_colored_polygon(PackedVector2Array([c, c + Vector2(cos(a0), sin(a0)) * L, c + Vector2(cos(a1), sin(a1)) * L]),
+			Color(1.0, 0.85, 0.45, 0.07))
+	for i in 4:
+		draw_circle(c, (150 - i * 26) * grow, Color(1.0, 0.85, 0.5, 0.05))
+	# the badge pops in (overshoot), then floats
+	var e = clampf(rt / 0.45, 0.0, 1.0)
+	var pop = 1.0 + 0.18 * sin(e * PI) if e < 1.0 else 1.0 + 0.02 * sin(t * 2.5)
+	var size = 230.0 * e * pop
+	if size > 2.0:
+		draw_badge(String(q.get("art", "")), c, size)
+	for i in 10:
+		var ang = t * 0.9 + i * TAU / 10.0
+		sparkle(c + Vector2(cos(ang) * 190, sin(ang) * 150), 7.0 + (i % 3) * 4.0, clampf(sin(t * 3.0 + i) * 1.3, 0.0, 1.0) * grow)
+	var head = "NEW BADGE!" if q["kind"] == "badge" else ("CHALLENGE" if q["kind"] == "challenge" else "SURPRISE")
+	var ty = c.y + 150
+	txt(head, Vector2(c.x, c.y - 168), 22, 7, GOLD, "c")
+	txt(String(q["title"]), Vector2(c.x, ty), 40, 7)
+	txt(String(q.get("sub", "")), Vector2(c.x, ty + 40), 20, 5, SOFT, "c", false)
+	if q["kind"] == "badge" and int(q.get("total", 1)) > 1:
+		for k in int(q["total"]):
+			star5(Vector2(c.x + (k - (int(q["total"]) - 1) * 0.5) * 22.0, ty + 70), 8, GOLD if k < int(q["count"]) else Color(1, 1, 1, 0.22))
+	if int(q.get("coins", 0)) > 0:
+		coin(Vector2(c.x - 34, ty + 102), 30)
+		txt("+%d" % int(q["coins"]), Vector2(c.x - 12, ty + 102), 26, 7, GOLD, "l")
+	pill(btn("reward_ok"), "primary", "Nice!", 30)
+	if m.prog.queue.size() > 1:
+		txt("%d more" % (m.prog.queue.size() - 1), Vector2(c.x, btn("reward_ok").end.y + 22), 16, 5, SOFT, "c", false)

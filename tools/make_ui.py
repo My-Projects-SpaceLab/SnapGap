@@ -631,6 +631,39 @@ def ui_kit(out):
         json.dump({"frame": margins}, f)
 
 
+def gold_play(r=150):
+    """D99 owner: the PLAY circle in shiny gold, sharp (no play symbol)"""
+    k = 4
+    n = 2 * r * k
+    pad = 60 * k
+    W = n + 2 * pad
+    img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    g = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    ImageDraw.Draw(g).ellipse((pad - 18 * k, pad - 18 * k, pad + n + 18 * k, pad + n + 18 * k), fill=(255, 200, 80, 150))
+    img.alpha_composite(g.filter(ImageFilter.GaussianBlur(26 * k)))
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    cx = cy = n / 2
+    dd = np.hypot(xx - cx, yy - cy) / (n / 2)
+    t = (yy / n)[..., None]
+    # metal: light gold top, deep gold bottom, bright rim band
+    body = np.array([255, 228, 130.]) * (1 - t) + np.array([214, 140, 30.]) * t
+    rim = np.clip((dd - 0.86) / 0.06, 0, 1)[..., None]
+    rimcol = np.array([255, 244, 200.]) * (1 - t) + np.array([170, 100, 20.]) * t
+    inner_edge = np.clip(1 - np.abs(dd - 0.84) / 0.025, 0, 1)[..., None]
+    col = body * (1 - rim) + rimcol * rim
+    col = col * (1 - inner_edge * 0.45) + np.array([120, 70, 10.]) * inner_edge * 0.45
+    a = np.zeros((n, n, 4))
+    a[..., :3] = col
+    a[..., 3] = np.clip((1 - dd) * n / 2 / 1.5, 0, 1) * 255
+    b = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    gl = Image.new("RGBA", (n, n), (0, 0, 0, 0))
+    ImageDraw.Draw(gl).ellipse((int(n * .24), int(n * .08), int(n * .76), int(n * .34)), fill=(255, 255, 255, 50))
+    b.alpha_composite(gl.filter(ImageFilter.GaussianBlur(5 * k)))
+    img.alpha_composite(b, (pad, pad))
+    img = img.resize((W // k, W // k), Image.LANCZOS)
+    return img
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
 
@@ -688,6 +721,7 @@ def main():
     save(check(), "check")
     design_system(OUT)
     ui_kit(OUT)
+    gold_play().save(os.path.join(OUT, "btn_play_gold.png"))
     print("ui pictures:", len(os.listdir(OUT)))
 
 

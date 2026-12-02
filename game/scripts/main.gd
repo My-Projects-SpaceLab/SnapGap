@@ -140,6 +140,12 @@ var skin_sel := "normal"         # D96: the skin shown big on the Gappi screen
 var upgrades := {}               # D98: power-up -> store level (saved)
 var form_sel := -1               # D98: the evolution form the player picked (-1 = highest)
 var forms_bought: Array = []     # D98: forms bought with coins (the king)
+const Progress = preload("res://scripts/progress.gd")
+var prog = Progress.new()        # D99: stats, badges, daily challenges, rewards (saved)
+var run_used_power := false      # D99: for "Free Paws"
+var trophy_tab := "journey"      # D99: Trophies screen tab
+var trophy_sel := ""             # D99: the badge opened on the Trophies screen
+var reward_t := 0.0              # D99: seconds the current reward popup has been open
 var unlock_pending := ""         # D96: a skin unlocked this run: shown as a popup at game over
 var last_ui_pos := Vector2.ZERO
 var new_best_run := false        # D94: this run beat the best distance (game over panel)
@@ -174,6 +180,12 @@ func _ready() -> void:
 	reset_world()
 	setup_menu_layer()
 	state = "loading"                  # D94: loading picture, then the home screen
+	if test_tpl.is_empty():
+		var bonus: int = prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges
+		if bonus > 0:
+			coins_total += bonus
+			say("DAY %d IN A ROW  +%d COINS" % [int(prog.stat("streak")), bonus], Color(1.0, 0.85, 0.45))
+		write_save()
 
 
 func setup_menu_layer() -> void:
@@ -194,7 +206,7 @@ func setup_menu_layer() -> void:
 
 func menu_covers() -> bool:
 	## the home picture covers the whole screen: no need to draw the game under it
-	return state in ["loading", "ready", "skins", "shop"] or (state == "settings" and settings_back == "ready")
+	return state in ["loading", "ready", "skins", "shop", "trophies", "challenges"] or (state == "settings" and settings_back == "ready")
 
 
 func blur_on() -> bool:
@@ -289,6 +301,7 @@ func load_save() -> void:
 	upgrades = cf.get_value("p", "upgrades", {})
 	form_sel = cf.get_value("p", "form_sel", -1)
 	forms_bought = cf.get_value("p", "forms_bought", [])
+	prog.from_dict(cf.get_value("p", "progress", {}))
 	runs_done = cf.get_value("p", "runs_done", 0)
 	section_deaths = cf.get_value("p", "section_deaths", {})
 	intros_seen = cf.get_value("p", "intros_seen", [])
@@ -316,6 +329,7 @@ func write_save() -> void:
 	cf.set_value("p", "upgrades", upgrades)
 	cf.set_value("p", "form_sel", form_sel)
 	cf.set_value("p", "forms_bought", forms_bought)
+	cf.set_value("p", "progress", prog.to_dict())
 	cf.set_value("p", "runs_done", runs_done)
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
@@ -394,8 +408,16 @@ func start_run() -> void:
 	tutorial = false
 	rng.seed = randi()             # D13: every normal run starts on a random seed
 	state = "play"
+	run_used_power = false
+	prog.queue.clear()                 # rewards not looked at were already paid
 	if test_tpl.is_empty():
 		check_unlocks()                # D89: players who already have 5+ crystals get gold Gappi now
+	if counting():
+		var bonus: int = prog.new_day_check(best_m)
+		if bonus > 0:
+			coins_total += bonus
+			say("DAY %d IN A ROW  +%d COINS" % [int(prog.stat("streak")), bonus], Color(1.0, 0.85, 0.45))
+		write_save()
 
 
 func continue_into_run() -> void:
@@ -947,6 +969,7 @@ func ui_buttons() -> Array:
 			out.append({"id": "pause", "rect": Rect2(size.x - 78, 18, 58, 58), "label": ""})
 		"ready":
 			var hx := home_x()
+			out.append({"id": "challenges", "rect": Rect2(30, 84, 92, 92), "label": "Challenges"})
 			out.append({"id": "play", "rect": Rect2(hx - 88, size.y * 0.548 - 88, 176, 176), "label": "PLAY"})
 			var names := [["shop", "Shop"], ["skins", "Skins"], ["settings", "Settings"], ["trophies", "Trophies"]]
 			for k in names.size():
@@ -959,14 +982,16 @@ func ui_buttons() -> Array:
 				out.append({"id": labels[k][0], "rect": Rect2(cx - 130, pr.position.y + 130 + k * 92 - 33, 260, 66), "label": labels[k][1]})
 			out.append({"id": "pause_settings", "rect": Rect2(pr.end.x - 70, pr.position.y + 20, 50, 50), "label": ""})
 		"dead":
-			if dead_t > 0.6 and not tutorial and unlock_pending != "":
+			if dead_t > 0.6 and not tutorial and unlock_pending == "" and not prog.queue.is_empty():
+				out.append({"id": "reward_ok", "rect": Rect2(cx - 140, cy + 200, 280, 70), "label": "Nice!"})
+			elif dead_t > 0.6 and not tutorial and unlock_pending != "":
 				out.append({"id": "unlock_use", "rect": Rect2(cx - 200, cy + 150, 190, 64), "label": "Use"})
 				out.append({"id": "unlock_play", "rect": Rect2(cx + 10, cy + 150, 190, 64), "label": "Play Again"})
 			elif dead_t > 0.6 and not tutorial:
 				var dp := dead_panel()
-				out.append({"id": "play_again", "rect": Rect2(cx - 210, dp.end.y - 150, 420, 82), "label": "Play Again"})
-				out.append({"id": "second_life", "rect": Rect2(cx - 230, dp.end.y - 54, 290, 52), "label": "Second Life (watch ad)"})
-				out.append({"id": "dead_home", "rect": Rect2(cx + 80, dp.end.y - 54, 150, 52), "label": "Home"})
+				out.append({"id": "play_again", "rect": Rect2(cx - 200, dp.position.y + 330, 400, 80), "label": "Play Again"})
+				out.append({"id": "second_life", "rect": Rect2(cx - 170, dp.position.y + 428, 340, 58), "label": "Extra Life (watch ad)"})
+				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 112, dp.position.y + 34, 72, 72), "label": ""})
 		"settings":
 			var sp := settings_panel()
 			out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
@@ -990,7 +1015,20 @@ func ui_buttons() -> Array:
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			var sp := shop_panel()
 			for k in Tuning.UPGRADABLE.size():
-				out.append({"id": "up_" + Tuning.UPGRADABLE[k], "rect": Rect2(sp.end.x - 270, sp.position.y + 70 + k * 150.0 + 40, 230, 66), "label": ""})
+				out.append({"id": "up_" + Tuning.UPGRADABLE[k], "rect": Rect2(sp.end.x - 250, sp.position.y + 70 + k * 104.0 + 20, 200, 56), "label": ""})
+		"trophies":
+			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
+			if trophy_sel != "":
+				var dp := trophy_detail_panel()
+				out.append({"id": "trophy_close", "rect": Rect2(dp.end.x - 86, dp.position.y + 30, 56, 56), "label": ""})
+			else:
+				for k in Progress.TABS.size():
+					out.append({"id": "tab_" + Progress.TABS[k][0], "rect": Rect2(cx - 380 + k * 192.0, 96, 180, 50), "label": Progress.TABS[k][1]})
+				var cards := trophy_cards()
+				for k in cards.size():
+					out.append({"id": "badge_" + cards[k]["id"], "rect": Rect2(cx - 600 + (k % 4) * 302.0, 166 + (k / 4) * 182.0, 290, 170), "label": ""})
+		"challenges":
+			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 		"edit":
 			out.append({"id": "edit_done", "rect": Rect2(cx - 110, 20, 220, 56), "label": "DONE"})
 			out.append({"id": "edit_reset", "rect": Rect2(cx - 110, 86, 220, 46), "label": "RESET"})
@@ -999,7 +1037,7 @@ func ui_buttons() -> Array:
 
 func shop_panel() -> Rect2:
 	var s := get_viewport_rect().size
-	return Rect2(s.x * 0.5 - 470, 110, 940, 540)
+	return Rect2(s.x * 0.5 - 500, 96, 1000, 604)
 
 
 func gappi_panel() -> Rect2:
@@ -1020,7 +1058,21 @@ func pause_panel() -> Rect2:
 
 func dead_panel() -> Rect2:
 	var s := get_viewport_rect().size
-	return Rect2(s.x * 0.5 - 340, s.y * 0.5 - 255, 680, 530)
+	return Rect2(s.x * 0.5 - 360, s.y * 0.5 - 262, 720, 560)
+
+
+func trophy_cards() -> Array:
+	## D99: the badges shown in the current tab (hidden ones are shown as "?")
+	var out := []
+	for b in Progress.BADGES:
+		if b["tab"] == trophy_tab:
+			out.append(b)
+	return out
+
+
+func trophy_detail_panel() -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x * 0.5 - 560, 110, 1120, 560)
 
 
 func settings_panel() -> Rect2:
@@ -1057,6 +1109,14 @@ func ui_press(id: String) -> void:
 	if id == "skin_action":
 		press_skin(skin_sel)
 		return
+	if id.begins_with("tab_"):
+		trophy_tab = id.substr(4)
+		return
+	if id.begins_with("badge_"):
+		var bd: Dictionary = prog.badge(id.substr(6))
+		if not bd.is_empty() and (prog.visible(bd) and (bd["tab"] != "secret" or prog.level_of(bd["id"]) > 0)):
+			trophy_sel = bd["id"]
+		return
 	if id.begins_with("form_"):
 		press_form(int(id.substr(5)))
 		return
@@ -1080,7 +1140,17 @@ func ui_press(id: String) -> void:
 		"shop":
 			state = "shop"
 		"trophies":
-			say("Trophies are coming soon", Color(0.8, 0.9, 1.0))
+			trophy_sel = ""
+			state = "trophies"
+		"trophy_close":
+			trophy_sel = ""
+		"challenges":
+			state = "challenges"
+		"reward_ok":
+			if not prog.queue.is_empty():
+				prog.queue.pop_front()
+				reward_t = 0.0
+				write_save()
 		"second_life":
 			say("Second life (watch an ad): coming soon", Color(0.8, 0.9, 1.0))
 		"skins":
@@ -1165,12 +1235,30 @@ func press_form(i: int) -> void:
 		say("Collect %d crystals" % int(Tuning.FORMS[i]["items"]), Color(0.8, 0.75, 1.0))
 
 
+func upgrade_price(k: String, cell: int) -> int:
+	var steps: Array = Tuning.UPGRADE_STEP_PRICES.get(k, Tuning.UPGRADE_STEP_PRICES["default"])
+	return int(steps[clampi(cell / 3, 0, steps.size() - 1)])
+
+
+func store_open(k: String) -> bool:
+	var r: Dictionary = Tuning.STORE_OPEN.get(k, {})
+	if r.has("best_m") and best_m < float(r["best_m"]):
+		return false
+	if r.has("games") and prog.stat("games") < float(r["games"]):
+		return false
+	return true
+
+
 func press_upgrade(k: String) -> void:
-	## D98: next level of a power-up (lasts longer)
-	var lvl := int(upgrades.get(k, 0))
-	if lvl >= Tuning.UPGRADE_PRICES.size():
+	## D99: the next cell of a power-up
+	if not store_open(k):
+		var r: Dictionary = Tuning.STORE_OPEN.get(k, {})
+		say("Opens at %d m" % int(r["best_m"]) if r.has("best_m") else "Opens after %d games" % int(r.get("games", 0)), Color(0.85, 0.85, 1.0))
 		return
-	var price: int = Tuning.UPGRADE_PRICES[lvl]
+	var lvl := int(upgrades.get(k, 0))
+	if lvl >= Tuning.UPGRADE_CELLS:
+		return
+	var price := upgrade_price(k, lvl)
 	if coins_total >= price:
 		coins_total -= price
 		upgrades[k] = lvl + 1
@@ -1584,6 +1672,8 @@ func runner_physics(dt: float) -> void:
 				vy = Tuning.SPRING_V
 				on_ground = false
 				spring_air = true
+				if counting():
+					prog.add("springs")
 				coyote = 0.0
 				jbuffer = 0.0
 				squash = -0.3
@@ -1639,6 +1729,8 @@ func runner_physics(dt: float) -> void:
 		for cb in objs:
 			if cb["t"] == "block" and cb.get("crumble", false) and not cb.has("crumble_t") and over_block(cb) and absf(ry - cb["y1"]) < 0.01:
 				cb["crumble_t"] = Tuning.CRUMBLE_S
+				if counting():
+					prog.add("crumbles")
 				play("fizz", 0.6)
 	var supported := not over_pit()
 	if on_ground and absf(ry) <= 0.001 and not supported:
@@ -1734,10 +1826,15 @@ func block_landing(prev_y: float) -> float:
 	return best
 
 
+func counting() -> bool:
+	## D99: only real runs count for badges and challenges
+	return not tutorial and not batch_on and test_tpl.is_empty()
+
+
 func power_time(k: String) -> float:
 	## D98: how long a power-up lasts, with the store upgrade level
-	if Tuning.UPGRADABLE.has(k):
-		return Tuning.UPGRADE_TIMES[clampi(int(upgrades.get(k, 0)), 0, Tuning.UPGRADE_TIMES.size() - 1)]
+	if k in ["magnet", "double", "auto"]:
+		return Tuning.UPGRADE_BASE_S + float(clampi(int(upgrades.get(k, 0)), 0, Tuning.UPGRADE_CELLS))
 	return float(Tuning.POWERS[k]["time"])
 
 
@@ -1818,6 +1915,8 @@ func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 		kind = keys[rng.randi() % keys.size()]
 		if m >= Tuning.HARD_FROM_M and rng.randf() < Tuning.HARD_SHIELD_P:
 			kind = "shield"
+		if rng.randf() < Tuning.SHIELD_PER_LEVEL * int(upgrades.get("shield", 0)):
+			kind = "shield"                  # D99 store: shield upgrade
 	c2["t"] = "power"
 	c2["k"] = kind
 	c2["taken"] = false
@@ -1911,6 +2010,9 @@ func do_throw() -> void:
 		item_streak = 0
 	if grade == "perfect":
 		perfect_streak += 1
+		if counting():
+			prog.add("perfects")
+			prog.best("best_chain", perfect_streak)
 		if perfect_streak >= Tuning.FEVER_STREAK and fever_t <= 0.0:
 			fever_t = Tuning.FEVER_TIME
 			if show_debug:
@@ -2052,6 +2154,12 @@ func collide() -> void:
 				if o["inside"] and o["hole"] != null:
 					near_miss_check(o)
 					var ph: Dictionary = o["hole"]
+					if counting():
+						prog.add("holes")
+						if ph["air"]:
+							prog.add("air_holes")
+						if o["mat"] == "glass":
+							prog.add("glass")
 					if ph["air"]:
 						if o.get("air", false):
 							air_learned += 1
@@ -2082,6 +2190,7 @@ func collide() -> void:
 			var pr := Tuning.POWER_R
 			if o["x"] > x0 - pr and o["x"] < x1 + pr and o["y"] > y0 - pr and o["y"] < y1 + pr:
 				o["taken"] = true
+				run_used_power = true
 				activate_power(o["k"])
 		elif t == "coin":
 			if o["taken"]:
@@ -2103,6 +2212,8 @@ func near_miss_check(o: Dictionary) -> void:
 	var left_s: float = (crush_at_m - h["ran"]) / maxf(speed, 1.0)
 	if left_s < Tuning.NEAR_MISS_S:
 		slowmo_t = Tuning.NEAR_MISS_TIME
+		if counting():
+			prog.add("escapes")
 		if show_debug:
 			say("CLOSE CALL", Color(1.0, 0.5, 1.0))
 		play("whoosh")
@@ -2148,6 +2259,8 @@ func die(cause: String, o) -> void:
 		shield_on = false
 		invuln_t = Tuning.SHIELD_INVULN_S
 		slow_t = Tuning.SHIELD_RECOVER_S
+		if counting():
+			prog.add("shield_saves")
 		if o != null:
 			o["passed"] = true
 			if o["t"] == "block":
@@ -2189,6 +2302,12 @@ func die(cause: String, o) -> void:
 		jbuffer = 0.0
 		return
 	death_cause = cause
+	if counting():
+		var cu := cause.to_upper()
+		if cu.contains("BONK") or cu.contains("HEAD HIT") or cu.contains("SMASHED"):
+			prog.add("bonks")
+		elif cu.contains("CRUSH") or cu.contains("STUCK"):
+			prog.add("crushes")
 	daze_pick = ["dazed", "dazed_head", "dazed_flat", "dazed_flat"][randi() % 4]   # owner: falls asleep more often
 	death_wall = o if (o != null and o["t"] == "wall") else {}
 	state = "dead"
@@ -2205,6 +2324,15 @@ func die(cause: String, o) -> void:
 			var big := best_m < Tuning.ITEM_BEST_MIN_M or rm - best_m > Tuning.ITEM_BEST_BIG_M
 			gain_items(2 if big else 1, "NEW BEST")
 		new_best_run = rm > best_m and best_m > 0.0
+		if rm >= 1000.0 and not run_used_power:
+			prog.flag("free_paws")
+		if speed >= Tuning.SPEED_START + Tuning.SPEED_GAIN - 0.05:
+			prog.flag("top_speed")
+		var lucky := int(upgrades.get("coins", 0))
+		if lucky > 0:
+			coins_run += int(round(coins_run * Tuning.LUCKY_PER_LEVEL * lucky))   # D99 store: Lucky Coins
+		coins_total += prog.end_run(rm, coins_run, rm > best_m, items)
+		reward_t = 0.0
 		best_m = maxf(best_m, rm)
 	coins_total += coins_run
 	if not tutorial and not batch_on and test_tpl.is_empty():
@@ -2304,6 +2432,7 @@ func play(id: String, pitch := 1.0) -> void:
 # ================= drawing =================
 func _process(delta: float) -> void:
 	update_sky_fx(delta)
+	reward_t += delta
 	# D94 menus
 	if state != ui_state_was:
 		ui_state_was = state
