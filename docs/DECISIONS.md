@@ -447,3 +447,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D91 — Gappi clarity "B" (2026-12-01, owner's pick from docs/clarity_gappi.png)
 - Every Gappi picture is made sharp + clear (B) in `tools/make_sprites.py` (same colours, crisper, a little brighter); the gold copies are made from them (`tools/make_skins.py`). Sizes and anchors unchanged.
 - Sounds: `tools/make_sfx.py` + `game/sound_lab/` (test only, not in the game yet). Music: `docs/AUDIO_PROMPTS.md`.
+
+## D92 — A little more zoom (2026-12-02, owner)
+- View 9.0 m tall at 8 m/s and 11.25 m at 14 m/s (was 9.5 / 12.5): everything ~10% bigger. Gappi sits at 18% of the screen width (was 22%), so the look-ahead stays almost the same: 1.64 s at 8 m/s (was 1.65), 1.17 s at 14 m/s (was 1.24). Looks only: physics, sections and tests use metres and are unchanged.

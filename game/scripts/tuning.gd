@@ -21,11 +21,13 @@ const VIEW_H_M := 12.5                # metres visible vertically (16:9 -> 22 m 
 const GROUND_FRAC := 0.75             # (old fixed ground line; the view now keeps VIEW_BELOW_M under the ground)
 # D86 smart zoom (owner: "things look small"): close up when slow, back out as speed grows so you
 # always see far enough ahead: 9.5 m tall at 8 m/s (1.65 s ahead), 12.5 m at 14 m/s (1.24 s ahead).
-const ZOOM_NEAR_H := 9.5
-const ZOOM_FAR_H := 12.5
+# D92 owner: "zoom a little": ~10% closer (9.0 / 11.25 m) and the runner a bit further left (18%), so
+# you still see nearly as far ahead: 1.64 s at 8 m/s, 1.17 s at 14 m/s.
+const ZOOM_NEAR_H := 9.0
+const ZOOM_FAR_H := 11.25
 const ZOOM_RATE := 0.6                # metres of view per second the zoom may change (smooth)
 const VIEW_BELOW_M := 3.0             # always this much visible under the ground (under-ground layers)
-const RUNNER_FRAC := 0.22             # runner at 22% of the width: 17 m ahead = 1.3 s at the cap
+const RUNNER_FRAC := 0.18             # D92: runner at 18% of the width (was 22%)
 
 # ============================ RUNNER ============================
 const HITBOX_W := 0.44
