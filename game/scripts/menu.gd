@@ -755,9 +755,8 @@ func draw_shop() -> void:
 				draw_style_box(sbox(Color(SKY.r, SKY.g, SKY.b, a), Color(1, 1, 1, 0.8), 1, 4), cr)
 		var b = btn("up_" + id)
 		if not open:
-			var r: Dictionary = Tuning.STORE_OPEN.get(id, {})
 			icon("lock", Vector2(b.position.x + 20, b.get_center().y), 52)
-			txt("Opens at %s m" % _num(int(r["best_m"])) if r.has("best_m") else "After %d games" % int(r.get("games", 0)), Vector2(b.position.x + 54, b.get_center().y), 18, 5, SOFT, "l", false)
+			txt(m.store_lock_text(id), Vector2(b.position.x + 50, b.get_center().y), 16, 5, SOFT, "l", false)
 		elif lvl >= total:
 			pill(b, "dark", "MAX", 24)
 		else:

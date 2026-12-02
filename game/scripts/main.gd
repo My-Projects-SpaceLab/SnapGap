@@ -1241,19 +1241,31 @@ func upgrade_price(k: String, cell: int) -> int:
 
 
 func store_open(k: String) -> bool:
+	## D100: opens when ANY of its conditions is met (e.g. shield: 10 games or one 2,000 m run)
 	var r: Dictionary = Tuning.STORE_OPEN.get(k, {})
-	if r.has("best_m") and best_m < float(r["best_m"]):
-		return false
-	if r.has("games") and prog.stat("games") < float(r["games"]):
-		return false
-	return true
+	if r.is_empty():
+		return true
+	if r.has("best_m") and best_m >= float(r["best_m"]):
+		return true
+	if r.has("games") and prog.stat("games") >= float(r["games"]):
+		return true
+	return false
+
+
+func store_lock_text(k: String) -> String:
+	var r: Dictionary = Tuning.STORE_OPEN.get(k, {})
+	if r.has("games") and r.has("best_m"):
+		return "After %d games or %d m" % [int(r["games"]), int(r["best_m"])]
+	if r.has("best_m"):
+		return "Opens at %d m" % int(r["best_m"])
+	return "After %d games" % int(r.get("games", 0))
 
 
 func press_upgrade(k: String) -> void:
 	## D99: the next cell of a power-up
 	if not store_open(k):
 		var r: Dictionary = Tuning.STORE_OPEN.get(k, {})
-		say("Opens at %d m" % int(r["best_m"]) if r.has("best_m") else "Opens after %d games" % int(r.get("games", 0)), Color(0.85, 0.85, 1.0))
+		say(store_lock_text(k), Color(0.85, 0.85, 1.0))
 		return
 	var lvl := int(upgrades.get(k, 0))
 	if lvl >= Tuning.UPGRADE_CELLS:

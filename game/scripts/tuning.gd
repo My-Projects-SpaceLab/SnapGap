@@ -410,7 +410,7 @@ const UPGRADABLE := ["magnet", "double", "auto", "shield", "coins"]
 const UPGRADE_CELLS := 12
 const UPGRADE_BASE_S := 7.0
 const UPGRADE_STEP_PRICES := {"default": [1000, 2000, 3000, 5000], "auto": [1500, 3000, 5000, 7500]}
-const STORE_OPEN := {"auto": {"best_m": 1000}, "shield": {"games": 15}, "coins": {"best_m": 2000}}
+const STORE_OPEN := {"auto": {"best_m": 1000}, "shield": {"games": 10, "best_m": 2000}, "coins": {"best_m": 2000}}   # any one is enough
 const SHIELD_PER_LEVEL := 0.03        # shield upgrade: +3% chance per cell that a power-up is a shield
 const LUCKY_PER_LEVEL := 0.04         # Lucky Coins: +4% coins per cell (+48% full)
 
