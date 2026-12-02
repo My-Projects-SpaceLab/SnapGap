@@ -2676,7 +2676,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		draw_rect(wrect(v, x0 - 0.1, base - 0.02, w + 0.2, 0.06), Color(0, 0, 0, 0.5 * sh_k))
 	if dy == 0.0 and mat != "glass":
 		for k in [1.0, 1.6, 2.2]:                 # D90: soft shadow behind the wall ("pop" look)
-			var so := 0.04 * k
+			var so: float = 0.04 * float(k)
 			draw_rect(wrect(v, x0 + so, y0 - so, w + WALL_DEPTH_M, top - y0), SHADOW)
 	# depth: top face and right side face
 	var d := WALL_DEPTH_M
