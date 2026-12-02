@@ -412,8 +412,40 @@ func top_chips(y: float) -> void:
 	crystal(Vector2(s.x - 326, y + 23), 24)
 	txt(str(m.items), Vector2(s.x - 228, y + 23), 23, 6, Color.WHITE, "r")
 	chip(Rect2(s.x - 194, y, 170, 46))
-	coin(Vector2(s.x - 166, y + 23), 28)
-	txt(_num(m.coins_total), Vector2(s.x - 46, y + 23), 23, 6, Color.WHITE, "r")
+	# D112: coins count up when they go up (an ad, a reward); spending shows at once
+	var shown = _roll_coins()
+	var pop = clampf(coin_pop, 0.0, 1.0)
+	coin(Vector2(s.x - 166, y + 23), 28 * (1.0 + 0.25 * pop))
+	txt(_num(int(shown)), Vector2(s.x - 46, y + 23), int(23 * (1.0 + 0.18 * pop)), 6, Color.WHITE.lerp(GOLD, pop), "r")
+	if coin_gain_t > 0.0:
+		var a = clampf(coin_gain_t, 0.0, 1.0)
+		txt("+%s" % _num(coin_gain), Vector2(s.x - 109, y + 70 - (1.4 - coin_gain_t) * 30.0), 22, 6, Color(GOLD.r, GOLD.g, GOLD.b, a))
+
+
+var coin_shown = -1.0               # D112: the coin number on screen (counts up to the real one)
+var coin_pop = 0.0
+var coin_gain = 0
+var coin_gain_t = 0.0
+var coin_last_ms = 0
+var go_shown = 0.0                  # D112: the game-over card's coin number (counts up)
+
+
+func _roll_coins() -> float:
+	var now = Time.get_ticks_msec()
+	var dt = clampf(float(now - coin_last_ms) / 1000.0, 0.0, 0.1) if coin_last_ms > 0 else 0.0
+	coin_last_ms = now
+	var real = float(m.coins_total)
+	if coin_shown < 0.0 or real < coin_shown:
+		coin_shown = real                    # first time, or coins spent: no counting
+	elif real > coin_shown:
+		if coin_pop <= 0.0:
+			coin_gain = int(real - coin_shown)
+			coin_gain_t = 1.4
+		coin_shown = minf(real, coin_shown + maxf((real - coin_shown) * dt * 3.0, dt * 60.0))
+		coin_pop = 1.0
+	coin_pop = maxf(coin_pop - dt * 2.5, 0.0) if coin_shown >= real else coin_pop
+	coin_gain_t = maxf(coin_gain_t - dt, 0.0)
+	return coin_shown
 
 
 func draw_home() -> void:
@@ -463,24 +495,24 @@ func draw_home() -> void:
 	for c in m.prog.challenges:
 		if c["done"]:
 			done += 1
-	var tag = Rect2(cr.get_center().x - 34, cr.end.y - 4, 68, 30)
-	draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.85), Color(1.0, 0.86, 0.5, 0.7), 1, 15), tag)
-	txt("%d / %d" % [done, m.prog.challenges.size()] if m.prog.challenges.size() > 0 else "Today", tag.get_center(), 17, 6, GOLD, "c", false)
+	var tag = Rect2(cr.get_center().x - 30, cr.end.y - 4, 60, 26)   # D112: sized like the bottom buttons
+	draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.85), Color(1.0, 0.86, 0.5, 0.7), 1, 13), tag)
+	txt("%d / %d" % [done, m.prog.challenges.size()] if m.prog.challenges.size() > 0 else "Today", tag.get_center(), 15, 6, GOLD, "c", false)
 	# top: best (left), crystals + coins (right)
 	chip(Rect2(24, 20, 236, 46))
 	txt("BEST", Vector2(48, 43), 16, 6, SOFT, "l")
 	txt("%s m" % _num(int(m.best_m)), Vector2(98, 43), 23, 6, Color.WHITE, "l")
 	top_chips(20)
-	# D110: "+50 coins" for an ad, under the crystals, with today's ads left
+	# D112 owner: a simple line under the coins: "+50 Coins  Watch Ad" (no box, no count; gone after 5)
 	var ha = btn("home_ad")
 	if ha.size.x > 0.0:
-		chip(ha)
-		coin(ha.position + Vector2(30, ha.size.y * 0.5), 26)
-		txt("+%d" % Tuning.HOME_AD_COINS, ha.position + Vector2(76, ha.size.y * 0.5), 22, 6, GOLD)
-		icon("play", ha.position + Vector2(ha.size.x - 26, ha.size.y * 0.5), 26)
-		var hl = Rect2(ha.get_center().x - 40, ha.end.y - 2, 80, 24)
-		draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.85), Color(1.0, 0.86, 0.5, 0.6), 1, 12), hl)
-		txt("%d left today" % m.home_ads_left(), hl.get_center(), 13, 5, SOFT, "c", false)
+		var hy = ha.get_center().y
+		var glow = 0.75 + 0.25 * sin(t * 3.0)
+		coin(Vector2(ha.position.x + 16, hy), 22)
+		txt("+%d Coins" % Tuning.HOME_AD_COINS, Vector2(ha.position.x + 34, hy), 20, 6, GOLD, "l", false)
+		icon("play", Vector2(ha.end.x - 104, hy), 20, Color(1, 1, 1, glow))
+		txt("Watch Ad", Vector2(ha.end.x, hy), 18, 5, Color(1, 1, 1, glow), "r", false)
+		draw_line(Vector2(ha.end.x - 90, hy + 13), Vector2(ha.end.x, hy + 13), Color(1, 1, 1, 0.35 * glow), 1.5)
 	# nav bar
 	panel(Rect2(hx - 250, s.y - 156, 500, 136), 30, true)
 	for id in ["shop", "skins", "settings", "trophies"]:
@@ -514,13 +546,19 @@ func draw_game_over() -> void:
 	if m.new_best_run:
 		draw_style_box(sbox(Color(1.0, 0.8, 0.35, 0.16), Color(1.0, 0.86, 0.5, 0.6), 1, 15), Rect2(lx - 6, dp.position.y + 30, 140, 32))
 		txt("NEW BEST", Vector2(lx + 64, dp.position.y + 46), 18, 6, GOLD, "c", false)
+	# D112: the run's coins count up on the card (and again after x2 Coins)
+	if m.dead_t < 0.7 or go_shown > m.coins_run:
+		go_shown = 0.0
+	var gdt = get_process_delta_time()
+	go_shown = minf(float(m.coins_run), go_shown + maxf((m.coins_run - go_shown) * gdt * 3.0, gdt * 80.0))
+	var counting = go_shown < m.coins_run
 	var rows = [["Distance", "%s m" % _num(int(m.run_m()))], ["Best distance", "%s m" % _num(int(m.best_m))],
-		["Coins", "+%d" % m.coins_run], ["Crystals", "+%d" % m.items_run]]
+		["Coins", "+%d" % int(go_shown)], ["Crystals", "+%d" % m.items_run]]
 	for i in rows.size():
 		var y = dp.position.y + 104 + i * 56
 		txt(rows[i][0], Vector2(lx, y), 26, 5, SOFT, "l", false)
 		txt(rows[i][1], Vector2(vx, y), 28, 7, GOLD, "r")
-	coin(Vector2(vx - 112, dp.position.y + 216), 28)
+	coin(Vector2(vx - 112, dp.position.y + 216), 28 * (1.2 if counting else 1.0))
 	crystal(Vector2(vx - 104, dp.position.y + 272), 24)
 	var dzt = form_tex("dizzy", m.skin)
 	if dzt == null:
@@ -547,7 +585,7 @@ func draw_game_over() -> void:
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
 	var sl = btn("second_life")
 	if sl.size.x > 0.0:
-		# D110: 1st: Extra Life (1 ad); 2nd / 3rd: Extra Life + coins (2 ads), the ad count on a tag
+		# D110: 1st: Extra Life; 2nd / 3rd: Extra Life + coins (D112: the number of ads is not shown)
 		var lv: Dictionary = Tuning.EXTRA_LIVES[m.lives_used]
 		if int(lv["bonus"]) > 0:
 			pill(sl, "glass", "", 20)
@@ -555,10 +593,6 @@ func draw_game_over() -> void:
 			coin(sl.get_center() + Vector2(98, 0), 24)
 		else:
 			pill(sl, "glass", "Extra Life", 20, "play")
-		var ad_n = int(lv["ads"])
-		var tg = Rect2(sl.get_center().x - 34, sl.end.y - 2, 68, 26)
-		draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.9), Color(1.0, 0.86, 0.5, 0.7), 1, 13), tg)
-		txt("%d ad%s" % [ad_n, "" if ad_n == 1 else "s"], tg.get_center(), 15, 5, GOLD, "c", false)
 		if m.lives_used == Tuning.EXTRA_LIVES.size() - 1:
 			txt("last chance", Vector2(sl.get_center().x, sl.position.y - 16), 15, 5, SOFT, "c", false)
 	var dc = btn("double_coins")
@@ -740,6 +774,10 @@ func draw_gappi() -> void:
 			var src = Rect2(0, 0, ts.x, ts.y * 0.62)
 			var h = 96.0
 			var w = h * src.size.x / src.size.y
+			if w > 88.0:                     # D112: wide pictures (Gapster) are cut to the middle, not squeezed
+				var cut = src.size.x * (1.0 - 88.0 / w)
+				src = Rect2(cut * 0.5, 0, src.size.x - cut, src.size.y)
+				w = 88.0
 			draw_texture_rect_region(gt, Rect2(r.position.x + 14, r.position.y + 14, w, h), src, Color.WHITE if own else Color(0.42, 0.42, 0.55))
 			if not own:
 				icon("lock", Vector2(r.position.x + 14 + w * 0.5, r.position.y + 62), 44)
@@ -1074,8 +1112,6 @@ func draw_dev_ad() -> void:
 	panel(box, 30, true)
 	txt("TEST AD", Vector2(s.x * 0.5, box.position.y + 70), 40, 7, GOLD)
 	var kind_txt = "rewarded ad" if a.show_kind == "rewarded" else "between-runs ad"
-	if a.part != "":
-		kind_txt += "   ad " + a.part
 	txt(kind_txt, Vector2(s.x * 0.5, box.position.y + 116), 20, 5, SOFT, "c", false)
 	var left = maxf(a.show_len - a.show_t, 0.0)
 	var bar = Rect2(box.position.x + 80, box.position.y + 170, box.size.x - 160, 10)

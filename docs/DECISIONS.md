@@ -532,3 +532,10 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Two web export presets (`game/export_presets.cfg`, made by `tools/make_web_presets.py` from `game/web/*_head.html`) put the portal's SDK (CrazyGames SDK v3 / Poki SDK v2) and a helper `window.snapPortal` into the page. ads.gd only talks to the helper.
 - Portal rules followed: SDK init, loading done, gameplay start/stop (state "play" vs everything else), sound muted during ads, rewarded through the portal (no reward if the ad fails), midgame / commercial break asked at every new game with the portal deciding. Thread support off.
 - The helpers were tested with mocked SDKs in node. They still need a real check on the portals (CrazyGames preview, Poki Inspector).
+
+## D112 — Home ad line, smaller challenges, counting coins, skin tiles (2026-12-03, owner)
+- The number of ads is not shown anywhere (no "1 ad / 2 ads" tags, no "ad 1 / 2").
+- Home: under the coins there's a simple line "+50 Coins  ▶ Watch Ad" with no box and no count. It disappears after today's 5.
+- Challenges: the scroll is the size of the bottom buttons (70), under the ad line (it moves up when the line is gone).
+- Coins count up when they increase: the home and menu coin chip pops and shows "+N" rising, and the game-over card's coins count up from 0 (and again after x2 Coins). Spending shows at once.
+- Skins screen: the skin boxes are smaller (130 high, 142 apart) so both rows sit inside the frame. Wide pictures (Gapster) are cut to the middle in the small box.

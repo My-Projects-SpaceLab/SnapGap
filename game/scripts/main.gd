@@ -1002,9 +1002,12 @@ func ui_buttons() -> Array:
 			out.append({"id": "pause", "rect": Rect2(size.x - 78, 18, 58, 58), "label": ""})
 		"ready":
 			var hx := home_x()
-			out.append({"id": "challenges", "rect": Rect2(size.x - 112, 82, 82, 82), "label": "Challenges"})   # D100: right, under the coins
-			if home_ads_left() > 0:
-				out.append({"id": "home_ad", "rect": Rect2(size.x - 356, 76, 150, 50), "label": "+%d" % Tuning.HOME_AD_COINS})   # D110: under the crystals
+			# D112 owner: under the coins a "+50 Coins  Watch Ad" line (gone after today's 5), then the
+			# challenges scroll, the same size as the bottom buttons
+			var ad_on := home_ads_left() > 0
+			if ad_on:
+				out.append({"id": "home_ad", "rect": Rect2(size.x - 282, 72, 258, 38), "label": "+%d" % Tuning.HOME_AD_COINS})
+			out.append({"id": "challenges", "rect": Rect2(size.x - 144, 124 if ad_on else 84, 70, 70), "label": "Challenges"})
 			out.append({"id": "play", "rect": Rect2(hx - 88, size.y * 0.548 - 88, 176, 176), "label": "PLAY"})
 			var names := [["shop", "Shop"], ["skins", "Skins"], ["settings", "Settings"], ["trophies", "Trophies"]]
 			for k in names.size():
@@ -1052,7 +1055,7 @@ func ui_buttons() -> Array:
 			for k in sl.size():
 				var col := k % 3
 				var row := k / 3
-				out.append({"id": "skin_" + sl[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 262 + row * 160.0, 200, 148), "label": sl[k]["name"]})
+				out.append({"id": "skin_" + sl[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 254 + row * 142.0, 200, 130), "label": sl[k]["name"]})   # D112: inside the frame
 		"shop":
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			var sp := shop_panel()
