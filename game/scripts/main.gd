@@ -136,6 +136,8 @@ var sound_on := true             # D94 settings (saved)
 var music_vol := 0.7
 var vib_on := true
 var settings_back := "ready"     # D94: where the settings screen returns to
+var skin_sel := "normal"         # D96: the skin shown big on the Gappi screen
+var unlock_pending := ""         # D96: a skin unlocked this run: shown as a popup at game over
 var last_ui_pos := Vector2.ZERO
 var new_best_run := false        # D94: this run beat the best distance (game over panel)
 var ui_t := 0.0                  # D94: seconds since the current screen opened
@@ -948,7 +950,10 @@ func ui_buttons() -> Array:
 				out.append({"id": labels[k][0], "rect": Rect2(cx - 130, pr.position.y + 130 + k * 92 - 33, 260, 66), "label": labels[k][1]})
 			out.append({"id": "pause_settings", "rect": Rect2(pr.end.x - 70, pr.position.y + 20, 50, 50), "label": ""})
 		"dead":
-			if dead_t > 0.6 and not tutorial:
+			if dead_t > 0.6 and not tutorial and unlock_pending != "":
+				out.append({"id": "unlock_use", "rect": Rect2(cx - 200, cy + 150, 190, 64), "label": "Use"})
+				out.append({"id": "unlock_play", "rect": Rect2(cx + 10, cy + 150, 190, 64), "label": "Play Again"})
+			elif dead_t > 0.6 and not tutorial:
 				var dp := dead_panel()
 				out.append({"id": "play_again", "rect": Rect2(cx - 210, dp.end.y - 150, 420, 82), "label": "Play Again"})
 				out.append({"id": "second_life", "rect": Rect2(cx - 230, dp.end.y - 54, 290, 52), "label": "Second Life (watch ad)"})
@@ -960,14 +965,23 @@ func ui_buttons() -> Array:
 			for k in rows.size():
 				out.append({"id": rows[k][0], "rect": Rect2(sp.position.x + 30, sp.position.y + 92 + k * 54, sp.size.x - 60, 54), "label": rows[k][1]})
 		"skins":
-			out.append({"id": "back", "rect": Rect2(22, 27, 120, 50), "label": "Back"})
-			var x0 := cx - (Tuning.SKINS.size() * 270.0 - 30.0) * 0.5
+			# D96: one page: Gappi big on the left (action button under it), evolution path and the
+			# skin tiles on the right
+			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
+			var gp := gappi_panel()
+			out.append({"id": "skin_action", "rect": Rect2(gp.position.x * 0.5 - 150, gp.end.y - 70, 300, 64), "label": ""})
 			for k in Tuning.SKINS.size():
-				out.append({"id": "skin_" + Tuning.SKINS[k]["id"], "rect": Rect2(x0 + k * 270.0, cy - 242, 240, 470), "label": Tuning.SKINS[k]["name"]})
+				out.append({"id": "skin_" + Tuning.SKINS[k]["id"], "rect": Rect2(gp.position.x + 30 + k * 168.0, gp.position.y + 250, 152, 300), "label": Tuning.SKINS[k]["name"]})
 		"edit":
 			out.append({"id": "edit_done", "rect": Rect2(cx - 110, 20, 220, 56), "label": "DONE"})
 			out.append({"id": "edit_reset", "rect": Rect2(cx - 110, 86, 220, 46), "label": "RESET"})
 	return out
+
+
+func gappi_panel() -> Rect2:
+	## D96: the right-hand panel of the Gappi screen (evolution + skins)
+	var s := get_viewport_rect().size
+	return Rect2(s.x - 742, 100, 712, 590)
 
 
 func home_x() -> float:
@@ -1016,8 +1030,11 @@ func skin_def(id: String) -> Dictionary:
 
 func ui_press(id: String) -> void:
 	play("ui_tap")
+	if id == "skin_action":
+		press_skin(skin_sel)
+		return
 	if id.begins_with("skin_"):
-		press_skin(id.substr(5))
+		skin_sel = id.substr(5)              # D96: a tile shows that skin big; the button acts
 		return
 	match id:
 		"pause":
@@ -1037,7 +1054,15 @@ func ui_press(id: String) -> void:
 		"second_life":
 			say("Second life (watch an ad): coming soon", Color(0.8, 0.9, 1.0))
 		"skins":
+			skin_sel = skin
 			state = "skins"
+		"unlock_use":
+			skin = unlock_pending
+			unlock_pending = ""
+			write_save()
+		"unlock_play":
+			unlock_pending = ""
+			begin()
 		"back":
 			state = "ready"
 		"settings", "pause_settings":
@@ -3127,10 +3152,10 @@ func check_unlocks() -> void:
 		gold_unlocked = true
 		if not skins_owned.has("gold"):
 			skins_owned.append("gold")
-		skin = "gold"
+		unlock_pending = "gold"            # D96 owner: a popup at game over (Use / Play again)
 		write_save()
-		say("YOU GOT GOLD GAPPI!", Color(1.0, 0.82, 0.4))
-		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
+		if state == "play":
+			sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
 
 
 func ell(c: Vector2, rx: float, ry2: float, col: Color, n := 22) -> void:

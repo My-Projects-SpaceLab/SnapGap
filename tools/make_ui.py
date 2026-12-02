@@ -207,6 +207,281 @@ def check(s=80):
     return im
 
 
+# ================= D96: one design system (icons, buttons, switches) =================
+SS = 4                                   # draw 4x bigger, then shrink: smooth edges
+VIOLET = (124, 92, 255)
+SKY = (62, 197, 255)
+
+
+class Pen:
+    """line icons on a 128 x 128 grid: rounded ends, one stroke width for all icons"""
+    def __init__(self, size=128, width=9):
+        self.n = size
+        self.im = Image.new("L", (size * SS, size * SS), 0)
+        self.d = ImageDraw.Draw(self.im)
+        self.w = width * SS
+
+    def p(self, x, y):
+        return (x * SS, y * SS)
+
+    def line(self, *pts, w=None):
+        w = (w or self.w / SS) * SS
+        pp = [self.p(x, y) for x, y in pts]
+        self.d.line(pp, fill=255, width=int(w), joint="curve")
+        for q in (pp[0], pp[-1]):
+            self.d.ellipse((q[0] - w / 2, q[1] - w / 2, q[0] + w / 2, q[1] + w / 2), fill=255)
+
+    def arc(self, box, a0, a1, w=None):
+        w = (w or self.w / SS) * SS
+        b = [v * SS for v in box]
+        self.d.arc(b, a0, a1, fill=255, width=int(w))
+        cx, cy, rx, ry = (b[0] + b[2]) / 2, (b[1] + b[3]) / 2, (b[2] - b[0]) / 2 - w / 2, (b[3] - b[1]) / 2 - w / 2
+        import math
+        for a in (a0, a1):
+            q = (cx + math.cos(math.radians(a)) * rx, cy + math.sin(math.radians(a)) * ry)
+            self.d.ellipse((q[0] - w / 2, q[1] - w / 2, q[0] + w / 2, q[1] + w / 2), fill=255)
+
+    def poly(self, pts, fill=True):
+        pp = [self.p(x, y) for x, y in pts]
+        if fill:
+            self.d.polygon(pp, fill=255)
+        else:
+            self.line(*(pts + [pts[0]]))
+
+    def circle(self, cx, cy, r, fill=False, w=None):
+        b = (cx - r, cy - r, cx + r, cy + r)
+        if fill:
+            self.d.ellipse([v * SS for v in b], fill=255)
+        else:
+            self.d.ellipse([v * SS for v in b], outline=255, width=int((w or self.w / SS) * SS))
+
+    def rrect(self, box, r, fill=False, w=None):
+        b = [v * SS for v in box]
+        if fill:
+            self.d.rounded_rectangle(b, r * SS, fill=255)
+        else:
+            self.d.rounded_rectangle(b, r * SS, outline=255, width=int((w or self.w / SS) * SS))
+
+    def done(self, col=(255, 255, 255)):
+        a = self.im.resize((self.n, self.n), Image.LANCZOS)
+        out = Image.new("RGBA", (self.n, self.n), col + (0,))
+        out.putalpha(a)
+        return out
+
+
+def glyphs():
+    import math
+    g = {}
+    # gear
+    p = Pen()
+    pts = []
+    for i in range(16):
+        a = i * math.pi / 8
+        r = 46 if (i % 2 == 0) else 36
+        pts.append((64 + math.cos(a - math.pi / 16) * r, 64 + math.sin(a - math.pi / 16) * r))
+        pts.append((64 + math.cos(a + math.pi / 16) * r, 64 + math.sin(a + math.pi / 16) * r))
+    p.poly(pts)
+    p.d.ellipse([(64 - 17) * SS, (64 - 17) * SS, (64 + 17) * SS, (64 + 17) * SS], fill=0)
+    g["gear"] = p.done()
+    # shop bag
+    p = Pen()
+    p.rrect((26, 46, 102, 108), 12)
+    p.arc((44, 22, 84, 66), 180, 360)
+    g["bag"] = p.done()
+    # skins: bunny head with ears
+    p = Pen()
+    p.circle(64, 76, 30)
+    p.d.ellipse([39 * SS, 10 * SS, 57 * SS, 54 * SS], outline=255, width=9 * SS)
+    p.d.ellipse([71 * SS, 10 * SS, 89 * SS, 54 * SS], outline=255, width=9 * SS)
+    p.d.ellipse([39 * SS + 9 * SS, 44 * SS, 89 * SS - 9 * SS, 104 * SS], fill=0)
+    p.circle(64, 76, 30)
+    p.circle(53, 74, 4.5, fill=True)
+    p.circle(75, 74, 4.5, fill=True)
+    g["bunny"] = p.done()
+    # trophy
+    p = Pen()
+    p.line((38, 24), (90, 24))
+    p.arc((38, 2, 90, 80), 0, 180)
+    p.line((38, 24), (38, 41))
+    p.line((90, 24), (90, 41))
+    p.arc((16, 26, 42, 58), 90, 270)
+    p.arc((86, 26, 112, 58), 270, 90)
+    p.line((64, 80), (64, 98))
+    p.line((44, 104), (84, 104))
+    g["trophy"] = p.done()
+    # pause, play, close, back, home
+    p = Pen()
+    p.rrect((36, 28, 54, 100), 6, fill=True)
+    p.rrect((74, 28, 92, 100), 6, fill=True)
+    g["pause"] = p.done()
+    p = Pen()
+    p.line((38, 38), (90, 90), w=11)
+    p.line((90, 38), (38, 90), w=11)
+    g["close"] = p.done()
+    p = Pen()
+    p.line((76, 28), (40, 64), (76, 100), w=11)
+    g["back"] = p.done()
+    p = Pen()
+    p.line((22, 62), (64, 26), (106, 62))
+    p.line((36, 52), (36, 102), (92, 102), (92, 52))
+    p.rrect((56, 72, 72, 102), 4, fill=True)
+    g["home"] = p.done()
+    # speaker, music, vibration
+    p = Pen()
+    p.poly([(22, 50), (42, 50), (66, 28), (66, 100), (42, 78), (22, 78)])
+    p.arc((60, 42, 90, 86), -50, 50)
+    p.arc((64, 24, 112, 104), -50, 50)
+    g["sound"] = p.done()
+    p = Pen()
+    p.line((52, 92), (52, 28), (98, 18), (98, 80))
+    p.circle(40, 92, 14, fill=True)
+    p.circle(86, 80, 14, fill=True)
+    g["music"] = p.done()
+    p = Pen()
+    p.rrect((44, 18, 84, 110), 10)
+    p.line((24, 46), (24, 82))
+    p.line((104, 46), (104, 82))
+    p.line((12, 54), (12, 74), w=7)
+    p.line((116, 54), (116, 74), w=7)
+    g["vibrate"] = p.done()
+    # controls (two thumbs: L / R pads), gap, move, replay, code, globe
+    p = Pen()
+    p.rrect((10, 34, 118, 94), 30)
+    p.line((36, 52), (36, 76))
+    p.line((24, 64), (48, 64))
+    p.circle(88, 56, 6, fill=True)
+    p.circle(100, 70, 6, fill=True)
+    g["controls"] = p.done()
+    p = Pen()
+    p.rrect((14, 30, 50, 98), 8)
+    p.rrect((78, 30, 114, 98), 8)
+    p.line((64, 40), (64, 50), w=6)
+    p.line((64, 60), (64, 68), w=6)
+    p.line((64, 78), (64, 88), w=6)
+    g["gap"] = p.done()
+    p = Pen()
+    p.line((64, 16), (64, 112))
+    p.line((16, 64), (112, 64))
+    for a, b, c in (((52, 28), (64, 16), (76, 28)), ((52, 100), (64, 112), (76, 100)), ((28, 52), (16, 64), (28, 76)), ((100, 52), (112, 64), (100, 76))):
+        p.line(a, b, c)
+    g["move"] = p.done()
+    p = Pen()
+    p.arc((22, 22, 106, 106), 200, 520)
+    p.poly([(18, 44), (34, 70), (48, 44)])
+    g["replay"] = p.done()
+    p = Pen()
+    p.line((44, 32), (16, 64), (44, 96))
+    p.line((84, 32), (112, 64), (84, 96))
+    p.line((72, 24), (56, 104))
+    g["code"] = p.done()
+    p = Pen()
+    p.circle(64, 64, 46)
+    p.d.ellipse([42 * SS, 18 * SS, 86 * SS, 110 * SS], outline=255, width=8 * SS)
+    p.line((20, 50), (108, 50), w=7)
+    p.line((20, 78), (108, 78), w=7)
+    g["globe"] = p.done()
+    p = Pen()
+    p.rrect((30, 58, 98, 112), 12, fill=True)
+    p.arc((40, 18, 88, 78), 180, 360, w=12)
+    p.line((40, 48), (40, 62), w=12)
+    p.line((88, 48), (88, 62), w=12)
+    p.d.ellipse([(64 - 7) * SS, (80 - 7) * SS, (64 + 7) * SS, (80 + 7) * SS], fill=0)
+    g["lock"] = p.done()
+    p = Pen()
+    p.line((30, 66), (54, 90), (98, 40), w=13)
+    g["check"] = p.done()
+    p = Pen()
+    p.poly([(44, 26), (104, 64), (44, 102)])
+    g["play"] = p.done()
+    return g
+
+
+def grad_pill(w, h, c0=VIOLET, c1=SKY, glow=True):
+    """primary button: violet -> sky gradient, soft glow, a thin light line along the top edge
+    (no white bar)"""
+    pad = 30
+    W, H = (w + 2 * pad) * SS, (h + 2 * pad) * SS
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    if glow:
+        g = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(g).rounded_rectangle((pad * SS, (pad + 6) * SS, (pad + w) * SS, (pad + h + 6) * SS), h * SS // 2, fill=c0 + (120,))
+        img.alpha_composite(g.filter(ImageFilter.GaussianBlur(12 * SS)))
+    body = np.zeros((h * SS, w * SS, 4))
+    tx = np.linspace(0, 1, w * SS)[None, :, None]
+    ty = np.linspace(0, 1, h * SS)[:, None, None]
+    body[..., :3] = (np.array(c0, float) * (1 - tx) + np.array(c1, float) * tx) * (1.06 - 0.16 * ty)
+    body[..., 3] = 255
+    b = Image.fromarray(np.clip(body, 0, 255).astype(np.uint8))
+    img.paste(b, (pad * SS, pad * SS), rmask(w * SS, h * SS, h * SS // 2))
+    hl = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(hl).rounded_rectangle((pad * SS + SS, pad * SS + SS, (pad + w) * SS - SS, (pad + h) * SS - SS), h * SS // 2, outline=(255, 255, 255, 90), width=2 * SS)
+    m = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(m).rectangle((0, 0, W, (pad + h * 0.45) * SS), fill=255)
+    hl.putalpha(Image.fromarray(np.minimum(np.asarray(hl.getchannel("A")), np.asarray(m.filter(ImageFilter.GaussianBlur(4 * SS))))))
+    img.alpha_composite(hl)
+    return img.resize((w + 2 * pad, h + 2 * pad), Image.LANCZOS)
+
+
+def glass_pill(w, h, fill=(255, 255, 255, 30), line=(255, 255, 255, 80)):
+    pad = 30
+    W, H = (w + 2 * pad) * SS, (h + 2 * pad) * SS
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(img).rounded_rectangle((pad * SS, pad * SS, (pad + w) * SS, (pad + h) * SS), h * SS // 2, fill=fill, outline=line, width=2 * SS)
+    return img.resize((w + 2 * pad, h + 2 * pad), Image.LANCZOS)
+
+
+def switch(on):
+    w, h = 68, 38
+    pad = 30
+    img = grad_pill(w, h) if on else glass_pill(w, h, (255, 255, 255, 26), (255, 255, 255, 70))
+    big = img.resize((img.width * SS, img.height * SS), Image.LANCZOS)
+    d = ImageDraw.Draw(big)
+    kx = (pad + (w - h / 2) if on else pad + h / 2) * SS
+    ky = (pad + h / 2) * SS
+    r = (h / 2 - 4) * SS
+    sh = Image.new("RGBA", big.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse((kx - r, ky - r + 2 * SS, kx + r, ky + r + 2 * SS), fill=(0, 0, 30, 110))
+    big.alpha_composite(sh.filter(ImageFilter.GaussianBlur(2 * SS)))
+    d.ellipse((kx - r, ky - r, kx + r, ky + r), fill=(255, 255, 255, 255))
+    return big.resize(img.size, Image.LANCZOS)
+
+
+def tile_circle(s=112, strong=False):
+    """round glass button (icons): soft fill, fine light rim, no shine bar"""
+    pad = 24
+    W = (s + 2 * pad) * SS
+    img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    ImageDraw.Draw(sh).ellipse((pad * SS, (pad + 8) * SS, (pad + s) * SS, (pad + s + 8) * SS), fill=(4, 0, 30, 120))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(10 * SS)))
+    if strong:
+        n = s * SS
+        yy, xx = np.mgrid[0:n, 0:n]
+        t = (xx + yy) / (2 * n)
+        body = np.zeros((n, n, 4))
+        body[..., :3] = np.array(VIOLET, float)[None, None] * (1 - t[..., None]) + np.array(SKY, float)[None, None] * t[..., None]
+        body[..., 3] = 255
+        m = Image.new("L", (n, n), 0)
+        ImageDraw.Draw(m).ellipse((0, 0, n - 1, n - 1), fill=255)
+        img.paste(Image.fromarray(body.astype(np.uint8)), (pad * SS, pad * SS), m)
+    else:
+        ImageDraw.Draw(img).ellipse((pad * SS, pad * SS, (pad + s) * SS, (pad + s) * SS), fill=(18, 20, 52, 150))
+    ImageDraw.Draw(img).ellipse((pad * SS, pad * SS, (pad + s) * SS, (pad + s) * SS), outline=(255, 255, 255, 110), width=2 * SS)
+    return img.resize((s + 2 * pad, s + 2 * pad), Image.LANCZOS)
+
+
+def design_system(out):
+    os.makedirs(os.path.join(out, "icons"), exist_ok=True)
+    for n, im in glyphs().items():
+        im.save(os.path.join(out, "icons", n + ".png"))
+    grad_pill(560, 112).save(os.path.join(out, "btn_primary.png"))
+    glass_pill(560, 112).save(os.path.join(out, "btn_glass.png"))
+    switch(True).save(os.path.join(out, "switch_on.png"))
+    switch(False).save(os.path.join(out, "switch_off.png"))
+    tile_circle().save(os.path.join(out, "tile.png"))
+    tile_circle(strong=True).save(os.path.join(out, "tile_strong.png"))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
 
@@ -262,6 +537,7 @@ def main():
         save(glass_circle(160, inner), n)
     save(lock(), "lock")
     save(check(), "check")
+    design_system(OUT)
     print("ui pictures:", len(os.listdir(OUT)))
 
 
