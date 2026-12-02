@@ -542,3 +542,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D113 — Extra Life coins go into the run (2026-12-03, owner)
 - The +50 / +100 from the 2nd and 3rd Extra Life are added to this run's coins: you see them while playing and they count up on the next game-over card, then go home with the run. Before, they were added straight to the total (seen only at home). Lucky Coins doesn't multiply them.
+
+## D114 — CrazyGames Data Module save and mute button (2026-12-03, owner)
+- On CrazyGames the save is also kept in the player's CrazyGames account (Data Module, key "snapgap_save", the same text as the save file). When the SDK is ready the account's save is read first; if it has one, it wins, and if it's empty it gets this device's save. Nothing is sent before it has been read.
+- CrazyGames' own mute button is followed (checked every 0.5 s), together with the mute during ads.
+- Poki: the save stays in the browser; no portal mute.
+- On the CrazyGames form: progress save = "Yes, using the Data Module"; tick "supports CrazyGames muting audio".

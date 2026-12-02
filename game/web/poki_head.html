@@ -5,6 +5,10 @@
   var ready = false, playing = false, loaded = false;
   var p = window.snapPortal = {
     name: "poki",
+    muted: false,
+    dataReady: false,             // Poki: the save stays in the browser
+    getData: function () { return ""; },
+    setData: function (t) {},
     loadingDone: function () { loaded = true; if (ready) PokiSDK.gameLoadingFinished(); },
     gameplay: function (on) {
       if (on === playing) return;

@@ -294,9 +294,13 @@ func load_sprites() -> void:
 
 
 # ================= save =================
-func load_save() -> void:
+func load_save(text := "") -> void:
+	## D114: text = a save from the CrazyGames account (Data Module); otherwise the file on this device
 	var cf := ConfigFile.new()
-	if cf.load(Tuning.SAVE_PATH) != OK:
+	if text != "":
+		if cf.parse(text) != OK:
+			return
+	elif cf.load(Tuning.SAVE_PATH) != OK:
 		return
 	best = cf.get_value("p", "best", 0)
 	tutorial_done = cf.get_value("p", "tutorial_done", false)
@@ -361,6 +365,18 @@ func write_save() -> void:
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
 	cf.save(Tuning.SAVE_PATH)
+	if ads != null:
+		ads.portal_save(cf.encode_to_text())   # D114: on CrazyGames also into the player's account
+
+
+func portal_data(text: String) -> void:
+	## D114: the CrazyGames account's save arrived (a moment after start). It wins over this device's
+	## save; an empty account gets this device's save.
+	if text != "":
+		load_save(text)
+		if ads != null:
+			ads.games_since_ad = ad_games_saved
+	write_save()
 
 
 # ================= run setup =================

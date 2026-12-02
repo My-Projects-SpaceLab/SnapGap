@@ -111,7 +111,7 @@ func _process(delta: float) -> void:
 	if showing:
 		show_t += delta
 	if portal() != "":
-		_web_events()
+		_web_events(delta)
 
 
 func can_close() -> bool:
@@ -142,7 +142,10 @@ func _finish(ok: bool) -> void:
 var _js_start
 var _js_done
 var _portal := ""
-var _was_muted := false
+var _ad_mute := false            # sound off while a portal ad plays
+var _portal_mute := false        # D114: the portal's own mute button (CrazyGames)
+var _mute_poll := 0.0
+var _data_checked := false
 var _sent_loading := false
 var _sent_play := false
 
@@ -155,15 +158,19 @@ func portal() -> String:
 	return _portal
 
 
+func _apply_mute() -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), _ad_mute or _portal_mute)
+
+
 func _web_start(_a) -> void:
 	## portal rule: the game is silent while an ad plays
-	var bus := AudioServer.get_bus_index("Master")
-	_was_muted = AudioServer.is_bus_mute(bus)
-	AudioServer.set_bus_mute(bus, true)
+	_ad_mute = true
+	_apply_mute()
 
 
 func _web_done(a) -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), _was_muted)
+	_ad_mute = false
+	_apply_mute()
 	var ok := false
 	if a is Array and a.size() > 0:
 		ok = bool(a[0])
@@ -172,14 +179,32 @@ func _web_done(a) -> void:
 
 func _web(kind: String) -> void:
 	show_kind = kind
-	_was_muted = AudioServer.is_bus_mute(AudioServer.get_bus_index("Master"))
 	_js_start = JavaScriptBridge.create_callback(_web_start)
 	_js_done = JavaScriptBridge.create_callback(_web_done)
 	var sp = JavaScriptBridge.get_interface("snapPortal")
 	sp.ad(kind, _js_start, _js_done)
 
 
-func _web_events() -> void:
+func portal_save(text: String) -> void:
+	## D114: CrazyGames Data Module (saved in the player's account); other places: nothing
+	if portal() != "" and _data_checked:     # never before the account's save was read (it would be lost)
+		JavaScriptBridge.get_interface("snapPortal").setData(text)
+
+
+func _web_events(delta: float) -> void:
+	# D114: the account's save, once the SDK is ready
+	if not _data_checked and bool(JavaScriptBridge.eval("!!(window.snapPortal && window.snapPortal.dataReady)")):
+		_data_checked = true
+		var d = JavaScriptBridge.get_interface("snapPortal").getData()
+		get_parent().portal_data(String(d) if d != null else "")
+	# D114: the portal's mute button
+	_mute_poll -= delta
+	if _mute_poll <= 0.0:
+		_mute_poll = 0.5
+		var mu = bool(JavaScriptBridge.eval("!!(window.snapPortal && window.snapPortal.muted)"))
+		if mu != _portal_mute:
+			_portal_mute = mu
+			_apply_mute()
 	## portal rules: say when loading is done, and when gameplay starts / stops (pause, game over, menus)
 	var st := String(get_parent().get("state"))
 	if not _sent_loading and st != "loading":
