@@ -81,3 +81,7 @@ Every file in the repo and what it covers. Add a row when you add a file.
 - `tools/make_sfx.py` — makes all sound effects in code → `game/sound_lab/sfx/*.wav` (+ `list.json`). Change a sound there and run it again.
 - `game/sound_lab/` — TEST ONLY: `sound_lab.tscn` (F6: click to hear each sound), `all_sounds_in_order.mp3`. Not used by the game; delete later.
 - `docs/AUDIO_PROMPTS.md` — what to type into AI music and sound tools (music, jingles, every sound effect).
+- `tools/make_ui.py` — menu pictures from `art_source/ui/` → `game/art/ui/`.
+- `game/scripts/menu.gd` — draws loading, home, pause, game over, settings, skins over the game (D94).
+- `game/shaders/blur.gdshader` — blurs the game behind the pause / game-over panels.
+- `game/fonts/` — Fredoka font (SIL OFL, `OFL.txt`).

@@ -18,7 +18,7 @@ var btn_throw := Rect2(0.80, 0.60, 0.17, 0.32)
 var show_debug := false          # dev mode (F3): stage names, death reasons, numbers
 
 # ---------------- run state ----------------
-var state := "ready"             # ready, play, dead, pause, edit
+var state := "ready"             # loading, ready (home), play, dead, pause, settings, skins, edit
 var tutorial := false
 var rng := RandomNumberGenerator.new()
 var px := 0.0                    # runner hitbox left edge (m)
@@ -130,6 +130,19 @@ var edit_drag := {}              # index -> {which, mode, grab}
 var font: Font
 var spr := {}                    # D78: the character's pictures: name -> Texture2D
 var spr_gold := {}               # D89: the gold skin's pictures (art/gappi/gold/)
+var spr_skins := {}              # D94: skin -> {frame: texture} (art/gappi/<skin>/)
+var skins_owned: Array = ["normal"]   # D94 (saved)
+var sound_on := true             # D94 settings (saved)
+var music_vol := 0.7
+var vib_on := true
+var settings_back := "ready"     # D94: where the settings screen returns to
+var last_ui_pos := Vector2.ZERO
+var new_best_run := false        # D94: this run beat the best distance (game over panel)
+var ui_t := 0.0                  # D94: seconds since the current screen opened
+var ui_state_was := ""
+var loading_t := 0.0
+var menu_layer: Node2D           # D94: scripts/menu.gd draws the menus over the game
+var blur_rect: ColorRect
 var gold_unlocked := false       # D89: gold Gappi, unlocked at GOLD_SKIN_ITEMS crystals (saved)
 var skin := "normal"             # D89: "normal" or "gold" (saved)
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
@@ -145,12 +158,42 @@ var last_wall_end := -INF        # D82: where the last wall placed ends (jumps s
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
+	var ff = load("res://fonts/fredoka-600.woff")      # D94: the game's rounded font (OFL, fonts/OFL.txt)
+	if ff is Font:
+		font = ff
 	Input.use_accumulated_input = false
 	load_save()
 	build_sounds()
 	load_sections()
 	load_sprites()
 	reset_world()
+	setup_menu_layer()
+	state = "loading"                  # D94: loading picture, then the home screen
+
+
+func setup_menu_layer() -> void:
+	## D94: a blur of the game behind the pause / game-over panels, and the menu layer on top
+	blur_rect = ColorRect.new()
+	blur_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sh = load("res://shaders/blur.gdshader")
+	if sh is Shader:
+		var mat := ShaderMaterial.new()
+		mat.shader = sh
+		blur_rect.material = mat
+	blur_rect.visible = false
+	add_child(blur_rect)
+	menu_layer = Node2D.new()
+	menu_layer.set_script(load("res://scripts/menu.gd"))
+	add_child(menu_layer)
+
+
+func menu_covers() -> bool:
+	## the home picture covers the whole screen: no need to draw the game under it
+	return state in ["loading", "ready", "skins"] or (state == "settings" and settings_back == "ready")
+
+
+func blur_on() -> bool:
+	return state == "pause" or (state == "dead" and dead_t > 0.6 and not tutorial) or (state == "settings" and settings_back == "pause")
 
 
 func load_world_art() -> void:
@@ -204,10 +247,14 @@ func load_sprites() -> void:
 		var tex = load("res://art/gappi/%s.png" % n)
 		if tex is Texture2D:
 			spr[n] = smooth_tex(tex)
-		if ResourceLoader.exists("res://art/gappi/gold/%s.png" % n):
-			var gt = load("res://art/gappi/gold/%s.png" % n)
-			if gt is Texture2D:
-				spr_gold[n] = smooth_tex(gt)
+		for sk in ["gold", "pink", "lilac"]:
+			if ResourceLoader.exists("res://art/gappi/%s/%s.png" % [sk, n]):
+				var gt = load("res://art/gappi/%s/%s.png" % [sk, n])
+				if gt is Texture2D:
+					if not spr_skins.has(sk):
+						spr_skins[sk] = {}
+					spr_skins[sk][n] = smooth_tex(gt)
+	spr_gold = spr_skins.get("gold", {})
 
 
 # ================= save =================
@@ -228,6 +275,12 @@ func load_save() -> void:
 	items = cf.get_value("p", "items", 0)
 	gold_unlocked = cf.get_value("p", "gold_unlocked", false)
 	skin = cf.get_value("p", "skin", "gold" if gold_unlocked else "normal")
+	skins_owned = cf.get_value("p", "skins_owned", ["normal"])
+	if gold_unlocked and not skins_owned.has("gold"):
+		skins_owned.append("gold")
+	sound_on = cf.get_value("p", "sound_on", true)
+	music_vol = cf.get_value("p", "music_vol", 0.7)
+	vib_on = cf.get_value("p", "vib_on", true)
 	runs_done = cf.get_value("p", "runs_done", 0)
 	section_deaths = cf.get_value("p", "section_deaths", {})
 	intros_seen = cf.get_value("p", "intros_seen", [])
@@ -248,6 +301,10 @@ func write_save() -> void:
 	cf.set_value("p", "items", items)
 	cf.set_value("p", "gold_unlocked", gold_unlocked)
 	cf.set_value("p", "skin", skin)
+	cf.set_value("p", "skins_owned", skins_owned)
+	cf.set_value("p", "sound_on", sound_on)
+	cf.set_value("p", "music_vol", music_vol)
+	cf.set_value("p", "vib_on", vib_on)
 	cf.set_value("p", "runs_done", runs_done)
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
@@ -765,12 +822,13 @@ func _input(event: InputEvent) -> void:
 			if code == KEY_T:
 				gold_unlocked = false
 				skin = "normal"
+				skins_owned = ["normal"]
 			check_unlocks()
 			write_save()
 			say("CRYSTALS %d  (%s)" % [items, Tuning.FORMS[gappi_form()]["name"]], Color(0.75, 0.65, 1.0))
-		elif k.pressed and code == KEY_Y and gold_unlocked:
-			# D89: switch skin (normal / gold) until the store has its own button
-			skin = "normal" if skin == "gold" else "gold"
+		elif k.pressed and code == KEY_Y and skins_owned.size() > 1:
+			# D89 / D94: switch to the next skin you own (the Skins screen does the same)
+			skin = skins_owned[(skins_owned.find(skin) + 1) % skins_owned.size()]
 			write_save()
 			say("SKIN: " + skin.to_upper(), Color(1.0, 0.82, 0.4))
 		elif code == KEY_F3 and k.pressed:
@@ -813,16 +871,14 @@ func jump_held() -> bool:
 func touch_down(index: int, pos: Vector2) -> void:
 	var size := get_viewport_rect().size
 	# UI buttons first
+	last_ui_pos = pos
 	for b in ui_buttons():
 		if b["rect"].has_point(pos):
 			ui_press(b["id"])
 			return
 	match state:
-		"ready":
-			begin()
-		"dead":
-			if dead_t > 0.3:
-				begin()
+		"loading":
+			state = "ready"              # tap skips the loading picture
 		"edit":
 			edit_start(index, pos)
 		"play":
@@ -869,43 +925,146 @@ func _notification(what: int) -> void:
 
 # ---------- on-screen UI buttons (pause, menus) ----------
 func ui_buttons() -> Array:
+	## D94: every button on screen: {id, rect, label}. scripts/menu.gd draws them from this list,
+	## so what you see and what you tap are always the same.
 	var size := get_viewport_rect().size
+	var cx := size.x * 0.5
+	var cy := size.y * 0.5
 	var out := []
-	if state == "play":
-		out.append({"id": "pause", "rect": Rect2(size.x - 70, 10, 60, 60), "label": "II"})
-	elif state == "pause":
-		var labels := [
-			["resume", "RESUME"],
-			["mode", "CONTROLS: " + ("SPLIT SCREEN" if control_mode == "split" else "TWO BUTTONS")],
-			["zone", "MIDDLE DEAD ZONE: %d%%" % int(round(dead_zone * 100))],
-			["edit", "MOVE / RESIZE BUTTONS"],
-			["debug", "DEBUG NUMBERS: " + ("ON" if show_debug else "OFF")],
-			["tutorial", "REPLAY TUTORIAL"],
-			["restart", "RESTART RUN"],
-		]
-		var w := 520.0
-		var h := 54.0
-		var y := size.y * 0.5 - labels.size() * (h + 10) * 0.5 + 30
-		for l in labels:
-			out.append({"id": l[0], "rect": Rect2(size.x * 0.5 - w * 0.5, y, w, h), "label": l[1]})
-			y += h + 10
-	elif state == "edit":
-		out.append({"id": "edit_done", "rect": Rect2(size.x * 0.5 - 110, 20, 220, 56), "label": "DONE"})
-		out.append({"id": "edit_reset", "rect": Rect2(size.x * 0.5 - 110, 86, 220, 46), "label": "RESET"})
+	match state:
+		"play":
+			out.append({"id": "pause", "rect": Rect2(size.x - 78, 18, 58, 58), "label": ""})
+		"ready":
+			var hx := home_x()
+			out.append({"id": "play", "rect": Rect2(hx - 88, size.y * 0.548 - 88, 176, 176), "label": "PLAY"})
+			var names := [["shop", "Shop"], ["skins", "Skins"], ["settings", "Settings"], ["trophies", "Trophies"]]
+			for k in names.size():
+				var ix := hx + (k - 1.5) * 117.0
+				out.append({"id": names[k][0], "rect": Rect2(ix - 35, size.y - 135, 70, 70), "label": names[k][1]})
+		"pause":
+			var pr := pause_panel()
+			var labels := [["resume", "Resume"], ["restart", "Restart"], ["home", "Home"]]
+			for k in labels.size():
+				out.append({"id": labels[k][0], "rect": Rect2(cx - 130, pr.position.y + 130 + k * 92 - 33, 260, 66), "label": labels[k][1]})
+			out.append({"id": "pause_settings", "rect": Rect2(pr.end.x - 70, pr.position.y + 20, 50, 50), "label": ""})
+		"dead":
+			if dead_t > 0.6 and not tutorial:
+				var dp := dead_panel()
+				out.append({"id": "play_again", "rect": Rect2(cx - 210, dp.end.y - 150, 420, 82), "label": "Play Again"})
+				out.append({"id": "second_life", "rect": Rect2(cx - 230, dp.end.y - 54, 290, 52), "label": "Second Life (watch ad)"})
+				out.append({"id": "dead_home", "rect": Rect2(cx + 80, dp.end.y - 54, 150, 52), "label": "Home"})
+		"settings":
+			var sp := settings_panel()
+			out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
+			var rows := settings_rows()
+			for k in rows.size():
+				out.append({"id": rows[k][0], "rect": Rect2(sp.position.x + 30, sp.position.y + 92 + k * 54, sp.size.x - 60, 54), "label": rows[k][1]})
+		"skins":
+			out.append({"id": "back", "rect": Rect2(22, 27, 120, 50), "label": "Back"})
+			var x0 := cx - (Tuning.SKINS.size() * 270.0 - 30.0) * 0.5
+			for k in Tuning.SKINS.size():
+				out.append({"id": "skin_" + Tuning.SKINS[k]["id"], "rect": Rect2(x0 + k * 270.0, cy - 242, 240, 470), "label": Tuning.SKINS[k]["name"]})
+		"edit":
+			out.append({"id": "edit_done", "rect": Rect2(cx - 110, 20, 220, 56), "label": "DONE"})
+			out.append({"id": "edit_reset", "rect": Rect2(cx - 110, 86, 220, 46), "label": "RESET"})
 	return out
 
 
+func home_x() -> float:
+	## the column of the logo and the PLAY button on the home screen
+	return get_viewport_rect().size.x * 0.635
+
+
+func pause_panel() -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x * 0.5 - 180, s.y * 0.5 - 225, 360, 450)
+
+
+func dead_panel() -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x * 0.5 - 340, s.y * 0.5 - 255, 680, 530)
+
+
+func settings_panel() -> Rect2:
+	var s := get_viewport_rect().size
+	var h := 110.0 + settings_rows().size() * 54.0
+	return Rect2(s.x * 0.5 - 340, s.y * 0.5 - h * 0.5, 680, h)
+
+
+func settings_rows() -> Array:
+	var rows := [["set_sound", "Sound"], ["set_music", "Music"], ["set_vib", "Vibration"], ["set_controls", "Controls"]]
+	if control_mode == "split":
+		rows.append(["set_zone", "Middle gap"])
+	else:
+		rows.append(["set_layout", "Move buttons"])
+	rows.append(["set_tutorial", "Tutorial"])
+	rows.append(["set_debug", "Dev numbers"])
+	rows.append(["set_lang", "Language"])
+	return rows
+
+
+func music_slider(row: Rect2) -> Rect2:
+	return Rect2(row.end.x - 270, row.get_center().y - 6, 250, 12)
+
+
+func skin_def(id: String) -> Dictionary:
+	for d in Tuning.SKINS:
+		if d["id"] == id:
+			return d
+	return {}
+
+
 func ui_press(id: String) -> void:
+	play("ui_tap")
+	if id.begins_with("skin_"):
+		press_skin(id.substr(5))
+		return
 	match id:
 		"pause":
 			state = "pause"
 			jump_fingers.clear()
 		"resume":
 			state = "play"
-		"mode":
+		"play", "restart", "play_again":
+			begin()
+		"home", "dead_home":
+			reset_world()
+			state = "ready"
+		"shop":
+			say("The shop is coming soon", Color(0.8, 0.9, 1.0))
+		"trophies":
+			say("Trophies are coming soon", Color(0.8, 0.9, 1.0))
+		"second_life":
+			say("Second life (watch an ad): coming soon", Color(0.8, 0.9, 1.0))
+		"skins":
+			state = "skins"
+		"back":
+			state = "ready"
+		"settings", "pause_settings":
+			settings_back = state
+			state = "settings"
+		"settings_close":
+			state = settings_back
+			write_save()
+		"set_sound":
+			sound_on = not sound_on
+			write_save()
+		"set_music":
+			var sr := Rect2()
+			for b in ui_buttons():
+				if b["id"] == "set_music":
+					sr = music_slider(b["rect"])
+			music_vol = clampf((last_ui_pos.x - sr.position.x) / sr.size.x, 0.0, 1.0)
+			write_save()
+		"set_vib":
+			vib_on = not vib_on
+			if vib_on:
+				Input.vibrate_handheld(60)
+			write_save()
+		"set_controls", "mode":
 			control_mode = "buttons" if control_mode == "split" else "split"
 			write_save()
-		"zone":
+		"set_zone", "zone":
 			# cycle 10% -> 12% -> 15% -> 0% -> 10%
 			var opts := [0.10, 0.12, 0.15, 0.0]
 			var i := 0
@@ -914,21 +1073,44 @@ func ui_press(id: String) -> void:
 					i = j
 			dead_zone = opts[(i + 1) % opts.size()]
 			write_save()
-		"edit":
+		"set_layout", "edit":
 			state = "edit"
-		"debug":
+		"set_debug", "debug":
 			show_debug = not show_debug
 			write_save()
-		"tutorial":
+		"set_tutorial", "tutorial":
 			start_tutorial()
-		"restart":
-			begin()
+		"set_lang":
+			say("More languages later", Color(0.8, 0.9, 1.0))
 		"edit_done":
 			write_save()
-			state = "pause"
+			state = "settings"
 		"edit_reset":
 			btn_jump = Rect2(0.03, 0.60, 0.17, 0.32)
 			btn_throw = Rect2(0.80, 0.60, 0.17, 0.32)
+
+
+func press_skin(id: String) -> void:
+	## D94: owned -> wear it; coins -> buy it if you have enough; gold -> collect crystals
+	var d := skin_def(id)
+	if d.is_empty():
+		return
+	if skins_owned.has(id):
+		skin = id
+		write_save()
+		return
+	if d.has("coins"):
+		var price: int = d["coins"]
+		if coins_total >= price:
+			coins_total -= price
+			skins_owned.append(id)
+			skin = id
+			write_save()
+			say("%s GAPPI IS YOURS!" % String(d["name"]).to_upper(), Color(1.0, 0.85, 0.45))
+		else:
+			say("You need %d more coins" % (price - coins_total), Color(1.0, 0.7, 0.7))
+	elif d.has("crystals"):
+		say("Collect %d crystals to unlock" % int(d["crystals"]), Color(0.8, 0.75, 1.0))
 
 
 # ---------- Mode B layout editor: drag to move, drag the corner to resize ----------
@@ -1914,6 +2096,9 @@ func die(cause: String, o) -> void:
 	death_wall = o if (o != null and o["t"] == "wall") else {}
 	state = "dead"
 	dead_t = 0.0
+	new_best_run = false
+	if vib_on and not batch_on:
+		Input.vibrate_handheld(90)
 	var sc := score()
 	if not tutorial and not batch_on and test_tpl.is_empty() and sc > best:
 		best = sc
@@ -1922,6 +2107,7 @@ func die(cause: String, o) -> void:
 		if rm > best_m and rm >= Tuning.ITEM_BEST_MIN_M:
 			var big := best_m < Tuning.ITEM_BEST_MIN_M or rm - best_m > Tuning.ITEM_BEST_BIG_M
 			gain_items(2 if big else 1, "NEW BEST")
+		new_best_run = rm > best_m and best_m > 0.0
 		best_m = maxf(best_m, rm)
 	coins_total += coins_run
 	if not tutorial and not batch_on and test_tpl.is_empty():
@@ -2009,7 +2195,7 @@ func tone(f0: float, f1: float, dur: float, kind: String, vol: float) -> AudioSt
 
 
 func play(id: String, pitch := 1.0) -> void:
-	if not sfx.has(id) or players.is_empty():
+	if not sound_on or not sfx.has(id) or players.is_empty():
 		return
 	var p: AudioStreamPlayer = players[next_player]
 	next_player = (next_player + 1) % players.size()
@@ -2021,6 +2207,18 @@ func play(id: String, pitch := 1.0) -> void:
 # ================= drawing =================
 func _process(delta: float) -> void:
 	update_sky_fx(delta)
+	# D94 menus
+	if state != ui_state_was:
+		ui_state_was = state
+		ui_t = 0.0
+	ui_t += delta
+	if state == "loading":
+		loading_t += delta
+		if loading_t > Tuning.LOADING_S:
+			state = "ready"
+	if blur_rect != null:
+		blur_rect.visible = blur_on()
+		blur_rect.size = get_viewport_rect().size
 	# D86 smart zoom: closer when slow, further out at speed (smooth)
 	var zk := clampf((speed - 8.0) / 6.0, 0.0, 1.0)
 	view_h = move_toward(view_h, lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk), Tuning.ZOOM_RATE * delta)
@@ -2078,6 +2276,8 @@ func text_l(s: String, pos: Vector2, sz: int, col: Color) -> void:
 
 
 func _draw() -> void:
+	if menu_covers():
+		return                          # D94: a full-screen menu picture is on top
 	var v := view()
 	var size: Vector2 = v["size"]
 	var ppm: float = v["ppm"]
@@ -2925,6 +3125,8 @@ func check_unlocks() -> void:
 	## D89 owner: 5 crystals -> gold Gappi (shown once, worn right away)
 	if not gold_unlocked and items >= Tuning.GOLD_SKIN_ITEMS and not spr_gold.is_empty():
 		gold_unlocked = true
+		if not skins_owned.has("gold"):
+			skins_owned.append("gold")
 		skin = "gold"
 		write_save()
 		say("YOU GOT GOLD GAPPI!", Color(1.0, 0.82, 0.4))
@@ -3018,7 +3220,9 @@ func draw_runner_art(v: Dictionary) -> void:
 	var fr := runner_frame()
 	if not spr.has(fr):
 		fr = "run_1"
-	var tex: Texture2D = spr_gold[fr] if skin == "gold" and spr_gold.has(fr) else spr[fr]
+	var tex: Texture2D = spr[fr]
+	if spr_skins.has(skin) and spr_skins[skin].has(fr):
+		tex = spr_skins[skin][fr]
 	var m: Dictionary = spr_meta["sprites"][fr]
 	var art_ppm: float = spr_meta["art_ppm"]
 	var k: float = float(v["ppm"]) / art_ppm
@@ -3300,47 +3504,15 @@ func draw_hud(v: Dictionary) -> void:
 			dbg += "  BREATHER"
 		text_l(dbg, Vector2(20, size.y - 18), 15, Color(1, 1, 1, 0.55))
 
-	# overlays
-	match state:
-		"play":
-			var pr := Rect2(size.x - 70, 10, 60, 60)
-			draw_rect(pr, Color(0, 0, 0, 0.3))
-			text("II", pr.get_center(), 26, white)
-		"ready":
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.55))
-			text("SNAPGAP", Vector2(size.x * 0.5, size.y * 0.3), 64, white)
-			text("Throw a hole. Run through. Get out before it snaps.", Vector2(size.x * 0.5, size.y * 0.42), 22, Color(0.85, 0.85, 0.95))
-			text("TAP TO RUN", Vector2(size.x * 0.5, size.y * 0.6), 34, Color(0.5, 1.0, 0.6))
-			text("Left = jump (hold = higher)   Right = throw hole   Keys: Space / D / Esc", Vector2(size.x * 0.5, size.y * 0.72), 18, Color(0.7, 0.7, 0.8))
-			if show_debug:
-				text("Dev: B autopilot  N skill  M batch test  1-7 start at stage  F3 dev mode", Vector2(size.x * 0.5, size.y * 0.78), 16, Color(0.6, 0.6, 0.7))
-			for li in batch_report.size():
-				text(batch_report[li], Vector2(size.x * 0.5, size.y * 0.06 + li * 22), 18, Color(0.6, 1.0, 0.8))
-		"dead":
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
-			if show_debug:
-				text(death_cause, Vector2(size.x * 0.5, size.y * 0.3), 52, Color(1, 0.45, 0.45))
-			text("%d   (best %d)" % [score(), best], Vector2(size.x * 0.5, size.y * 0.43), 32, white)
-			if items_run > 0:
-				text("+%d crystal%s" % [items_run, "s" if items_run > 1 else ""], Vector2(size.x * 0.5, size.y * 0.37), 24, Color(0.75, 0.65, 1.0))
-			if best_m > 50.0 and run_m() < best_m:
-				var pct := int(100.0 * run_m() / best_m)
-				text("%d%% of your best distance%s" % [pct, " — SO CLOSE!" if pct >= 85 else ""], Vector2(size.x * 0.5, size.y * 0.5), 22, Color(1, 0.85, 0.4))
-			if show_debug and last_fail != "":
-				text(last_fail, Vector2(size.x * 0.5, size.y * 0.7), 18, Color(0.8, 0.8, 0.9))
-			if dead_t > 0.3:
-				text("TAP TO RETRY", Vector2(size.x * 0.5, size.y * 0.6), 30, Color(0.5, 1.0, 0.6))
-		"pause":
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.7))
-			text("PAUSED", Vector2(size.x * 0.5, 50), 40, white)
-		"edit":
-			text("Drag a button to move it. Drag the yellow corner to resize.", Vector2(size.x * 0.5, 160), 20, white)
-	for b in ui_buttons():
-		if b["id"] == "pause":
-			continue
-		draw_rect(b["rect"], Color(0.25, 0.3, 0.5, 0.95))
-		draw_rect(b["rect"], Color(1, 1, 1, 0.4), false, 2.0)
-		text(b["label"], b["rect"].get_center(), 22, white)
+	# D94: the menus (home, pause, game over, settings, skins) are drawn by scripts/menu.gd
+	if state == "edit":
+		text("Drag a button to move it. Drag the yellow corner to resize.", Vector2(size.x * 0.5, 160), 20, white)
+		for b in ui_buttons():
+			draw_rect(b["rect"], Color(0.25, 0.3, 0.5, 0.95))
+			draw_rect(b["rect"], Color(1, 1, 1, 0.4), false, 2.0)
+			text(b["label"], b["rect"].get_center(), 22, white)
+	if state == "dead" and show_debug:
+		text(death_cause, Vector2(size.x * 0.5, 40), 28, Color(1, 0.45, 0.45))
 
 
 func coach_hint(v: Dictionary) -> void:

@@ -390,6 +390,14 @@ static func wide_open_m(base_open_m: float, w: float) -> float:
 const LANDS := [[0.0, "frost"], [2000.0, "purple"], [4000.0, "tile"]]
 const LAND_LOOP_M := 7000.0
 const GOLD_SKIN_ITEMS := 5           # D89 owner: 5 crystals unlock gold Gappi
+# D94 menus
+const LOADING_S := 1.8               # the loading picture shows at least this long (tap skips)
+const SKINS := [                     # look only (no power). Gold: 5 crystals; the others cost coins
+	{"id": "normal", "name": "Gappi", "accent": Color(0.45, 0.85, 0.8)},
+	{"id": "gold", "name": "Gold", "crystals": 5, "accent": Color(1.0, 0.78, 0.35)},
+	{"id": "pink", "name": "Pink", "coins": 500, "accent": Color(1.0, 0.6, 0.75)},
+	{"id": "lilac", "name": "Lilac", "coins": 800, "accent": Color(0.75, 0.62, 1.0)},
+]
 
 
 static func land_at(m: float) -> String:
