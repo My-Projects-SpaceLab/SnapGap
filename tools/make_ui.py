@@ -6,6 +6,7 @@
 The game draws the glass panels, text, switches and animations itself (scripts/menu.gd).
 Run:  python3 tools/make_ui.py   (after tools/make_skins.py)
 """
+import json
 import os
 import sys
 
@@ -493,6 +494,143 @@ def design_system(out):
     tile_circle(strong=True).save(os.path.join(out, "tile_strong.png"))
 
 
+# ================= D98: the owner's HD UI kit (art_source/ui/sheet_*.webp, frame_panel.webp) =================
+ICONS = {   # name -> approximate centre on art_source/ui/sheet_icons.webp (named by what the picture shows)
+    "back": (107, 116), "shop": (271, 116), "skins": (434, 116), "check": (602, 116), "close": (775, 116),
+    "code": (943, 116), "controls": (1104, 116), "home": (1268, 116),
+    "gap": (271, 300), "gear": (434, 300), "globe": (602, 300), "replay": (947, 300),
+    "lock": (107, 485), "move": (270, 485), "music": (434, 485), "pause": (598, 485), "play": (775, 485),
+    "sound": (950, 485), "trophy": (1110, 485), "vibrate": (1270, 485),
+}
+def cut_icons(path, out, size=160):
+    im=Image.open(path).convert('RGB'); a=np.asarray(im).astype(float)
+    bg=np.median(a[5:25,5:600].reshape(-1,3),0)
+    d=np.sqrt(((a-bg)**2).sum(2))
+    os.makedirs(out,exist_ok=True)
+    for n,(cx,cy) in ICONS.items():
+        w=78
+        win=d[cy-w:cy+w,cx-w:cx+w]>40
+        ys,xs=np.nonzero(win)
+        x0,x1,y0,y1=xs.min()+cx-w,xs.max()+cx-w,ys.min()+cy-w,ys.max()+cy-w
+        ccx,ccy=(x0+x1)/2,(y0+y1)/2; r=min(x1-x0,y1-y0)/2
+        R=int(max(x1-x0,y1-y0)/2+10)
+        box=(int(ccx-R),int(ccy-R),int(ccx+R),int(ccy+R))
+        crop=a[box[1]:box[3],box[0]:box[2]]; dd=d[box[1]:box[3],box[0]:box[2]]
+        H,W=dd.shape; yy,xx=np.mgrid[0:H,0:W]; rr=np.hypot(xx-W/2,yy-H/2)
+        inside=np.clip((r-1-rr)/2.0,0,1)                       # solid inside the rim circle
+        glow=np.clip((dd-30)/50,0,1)*np.clip((r+9-rr)/4.0,0,1)  # ornaments / glow just outside the rim only
+        al=np.maximum(inside,glow)*255
+        al=np.asarray(Image.fromarray(al.astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6))).astype(float)
+        # remove the dark sheet colour mixed into the soft edge (no dark halo)
+        f=np.clip(al/255,0.02,1)[...,None]
+        rgb=np.where(f<0.98,(crop-(1-f)*bg)/f,crop)
+        rgba=np.dstack([np.clip(rgb,0,255),al]).astype(np.uint8)
+        ic=Image.fromarray(rgba).resize((size,size),Image.LANCZOS)
+        c=ic.convert('RGB').filter(ImageFilter.UnsharpMask(radius=1.2,percent=90,threshold=1)).convert('RGBA'); c.putalpha(ic.getchannel('A'))
+        c.save(os.path.join(out,n+'.png'))
+OX0,OY0,OX1,OY1=186,76,1190,674       # outer box (with glow margin)
+IX0,IY0,IX1,IY1=262,142,1108,604       # inner opening
+def frame(path):
+    im=Image.open(path).convert('RGB'); a=np.asarray(im).astype(float)
+    crop=a[OY0:OY1,OX0:OX1].copy(); H,W=crop.shape[:2]
+    ix0,iy0,ix1,iy1=IX0-OX0,IY0-OY0,IX1-OX0,IY1-OY0
+    # paint over the middle ornaments: copy a plain bar piece over them
+    def copy_h(y0,y1,src_x,dst_x0,dst_x1):
+        piece=crop[y0:y1,src_x:src_x+1]
+        crop[y0:y1,dst_x0:dst_x1]=np.repeat(piece,dst_x1-dst_x0,1)
+    def copy_v(x0,x1,src_y,dst_y0,dst_y1):
+        piece=crop[src_y:src_y+1,x0:x1]
+        crop[dst_y0:dst_y1,x0:x1]=np.repeat(piece,dst_y1-dst_y0,0)
+    cx=W//2; cy=H//2
+    copy_h(0,iy0+6,cx-200,cx-175,cx+175)           # top ornament
+    copy_h(iy1-6,H,cx-200,cx-175,cx+175)           # bottom ornament
+    copy_v(0,ix0+6,cy-110,cy-80,cy+80)             # left ornament
+    copy_v(ix1-6,W,cy-110,cy-80,cy+80)             # right ornament
+    # alpha: the bar itself solid; the inner opening clear; outside the bar: keep only bright glow
+    al=np.zeros((H,W))
+    yy,xx=np.mgrid[0:H,0:W]
+    bar=np.ones((H,W),bool); bar[iy0+4:iy1-4,ix0+4:ix1-4]=False
+    lum=crop.mean(2)
+    m=Image.new('L',(W,H),0); ImageDraw.Draw(m).rounded_rectangle((12,8,W-20,H-13),40,fill=255)
+    outer=np.asarray(m.filter(ImageFilter.GaussianBlur(2))).astype(float)/255
+    al=np.where(bar,outer*255,0)
+    inner_edge=np.zeros((H,W)); inner_edge[iy0:iy1,ix0:ix1]=1
+    al=np.where(inner_edge.astype(bool)&~np.zeros_like(bar),np.clip((np.minimum.reduce([yy-iy0,iy1-yy,xx-ix0,ix1-xx])<5)*255,0,255),al)
+    return Image.fromarray(np.dstack([crop,al]).astype(np.uint8)), (ix0,iy0,W-ix1,H-iy1)
+
+
+def _part(path, box, mask_fn, extra=0):
+    """cut a piece: a shape mask (soft edge) plus gold / gem ornaments just outside it (pixels that
+    stand out from the blurred sheet background)"""
+    im = Image.open(path).convert("RGB")
+    a = np.asarray(im).astype(float)
+    bgi = np.asarray(im.filter(ImageFilter.GaussianBlur(30))).astype(float)
+    x0, y0, x1, y1 = box
+    c = a[y0:y1, x0:x1]
+    d = np.sqrt(((c - bgi[y0:y1, x0:x1]) ** 2).sum(2))
+    H, W = c.shape[:2]
+    m = Image.new("L", (W * 4, H * 4), 0)
+    mask_fn(ImageDraw.Draw(m), 4)
+    m = np.asarray(m.resize((W, H), Image.LANCZOS)).astype(float)
+    if extra:
+        grow = np.asarray(Image.fromarray(m.astype(np.uint8)).filter(ImageFilter.MaxFilter(extra * 2 + 1))).astype(float)
+        r, g, b = c[..., 0], c[..., 1], c[..., 2]
+        gold = (r > b + 30) & (r > 110)                       # gold metal
+        gem = (g > 150) & (b > 150) & (r < g - 25)            # cyan gems
+        orn = np.clip((d - 45) / 40, 0, 1) * 255 * (grow > 0) * (gold | gem)
+        orn = np.asarray(Image.fromarray(orn.astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7))).astype(float)
+        m = np.maximum(m, orn)
+    return Image.fromarray(np.dstack([c, m]).astype(np.uint8))
+
+
+def _no_mid_ornament(img, cap):
+    """plain middle: the centre ornaments of a pill are painted over with a plain column, so the
+    middle can be stretched"""
+    a = np.asarray(img).astype(float).copy()
+    W = a.shape[1]
+    col = a[:, cap + 6:cap + 7].copy()
+    a[:, cap:W - cap] = np.repeat(col, W - 2 * cap, 1)
+    return Image.fromarray(a.astype(np.uint8))
+
+
+def ui_kit(out):
+    P = os.path.join(SRC, "sheet_parts.webp")
+    B = os.path.join(SRC, "sheet_bars.webp")
+    cut_icons(os.path.join(SRC, "sheet_icons.webp"), os.path.join(out, "kit"))
+    fr, margins = frame(os.path.join(SRC, "frame_panel.webp"))
+    fr.save(os.path.join(out, "kit", "frame.png"))
+    rr = lambda b, r: (lambda d, k: d.rounded_rectangle([v * k for v in b], r * k, fill=255))
+    # pills: dark (secondary) and light (primary), ornaments on the ends, plain middle
+    for name, box in (("pill_dark", (98, 596, 676, 732)), ("pill_light", (746, 596, 1304, 732))):
+        x0, y0 = box[0], box[1]
+        body = (116 - x0 if name == "pill_dark" else 766 - x0, 614 - y0, (655 if name == "pill_dark" else 1286) - x0, 714 - y0)
+        im = _part(P, box, rr(body, 50), extra=14)
+        im = _no_mid_ornament(im, 120)
+        a = np.asarray(im).copy()
+        half = a.shape[1] // 2
+        a[:, a.shape[1] - half:] = a[:, :half][:, ::-1]       # the right end = the clean left end, mirrored
+        Image.fromarray(a).save(os.path.join(out, "kit", name + ".png"))
+    # switches
+    for name, box in (("switch_on", (258, 476, 418, 546)), ("switch_off", (558, 476, 714, 546))):
+        im = _part(P, box, rr((5, 5, box[2] - box[0] - 5, box[3] - box[1] - 5), 30))
+        im.save(os.path.join(out, "kit", name + ".png"))
+    # round buttons: plain gold (normal) and the one with gems (main)
+    for name, (cx, cy) in (("round", (100, 333)), ("round_gem", (231, 333))):
+        box = (cx - 62, cy - 62, cx + 62, cy + 62)
+        im = _part(P, box, lambda d, k: d.ellipse((13 * k, 13 * k, 111 * k, 111 * k), fill=255), extra=8)
+        im.save(os.path.join(out, "kit", name + ".png"))
+    # upgrade segments (one filled cell, one empty cell) and the progress bar (caps + plain track)
+    _part(B, (279, 158, 343, 204), rr((2, 2, 62, 44), 8)).save(os.path.join(out, "kit", "seg_on.png"))
+    _part(B, (911, 158, 975, 204), rr((2, 2, 62, 44), 8)).save(os.path.join(out, "kit", "seg_off.png"))
+    bar = _part(B, (246, 356, 1322, 414), rr((6, 4, 1070, 54), 25), extra=10)
+    a = np.asarray(bar).astype(float).copy()
+    plain = a[:, 900:901].copy()                        # an empty part of the track
+    a[:, 60:1016] = np.repeat(plain, 956, 1)
+    Image.fromarray(a.astype(np.uint8)).save(os.path.join(out, "kit", "bar.png"))
+    with open(os.path.join(out, "kit", "frame_margins.json"), "w") as f:
+        json.dump({"frame": margins}, f)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
 
@@ -549,6 +687,7 @@ def main():
     save(lock(), "lock")
     save(check(), "check")
     design_system(OUT)
+    ui_kit(OUT)
     print("ui pictures:", len(os.listdir(OUT)))
 
 
