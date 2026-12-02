@@ -1930,6 +1930,8 @@ func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 		kind = keys[rng.randi() % keys.size()]
 		if m >= Tuning.HARD_FROM_M and rng.randf() < Tuning.HARD_SHIELD_P:
 			kind = "shield"
+		if rng.randf() < Tuning.SHIELD_MORE_PER_CELL * int(upgrades.get("shield", 0)):
+			kind = "shield"                  # D104: a little more often with the upgrade (+1% per cell)
 
 	c2["t"] = "power"
 	c2["k"] = kind
