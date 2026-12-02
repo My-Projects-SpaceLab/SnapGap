@@ -431,13 +431,64 @@ def ring_only(img, keep_dark=True):
     return out.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
 
 
+def diamond_glass(w=160, h=2000, seed=7):
+    """D100 owner's pick: glass walls as cut diamond (facets), sharp and detailed. Drawn 3x bigger
+    and shrunk: crisp facet lines. Mostly see-through, bright edges, a few sparkles, a light rim."""
+    k = 3
+    W, Hh = w * k, h * k
+    rng = np.random.default_rng(seed)
+    n = 90
+    pts = np.c_[rng.uniform(-0.1 * W, 1.1 * W, n), np.linspace(0, Hh, n) + rng.uniform(-Hh / n, Hh / n, n)]
+    yy, xx = np.mgrid[0:Hh:1, 0:W:1].astype(np.float32)
+    best = np.full((Hh, W), 1e9, np.float32)
+    second = np.full((Hh, W), 1e9, np.float32)
+    idx = np.zeros((Hh, W), np.int32)
+    for i, (px, py) in enumerate(pts):
+        if abs(py - Hh / 2) > Hh:
+            continue
+        d = np.hypot(xx - px, (yy - py))
+        m = d < best
+        second = np.where(m, best, np.minimum(second, d))
+        idx = np.where(m, i, idx)
+        best = np.where(m, d, best)
+    shade = rng.uniform(0.45, 1.0, n)[idx]
+    tilt = rng.uniform(-1, 1, n)[idx]
+    # each facet: icy white-blue, brighter or darker by its angle, a soft gradient inside it
+    base = np.array([205, 232, 255], np.float32)
+    grad = (1.0 + 0.18 * tilt * ((xx / W) - 0.5) * 2)[..., None]
+    rgb = base * (0.55 + 0.5 * shade[..., None]) * grad
+    alpha = 70 + 95 * shade
+    edge = np.clip(1.0 - (second - best) / (2.2 * k), 0, 1)
+    rgb = rgb * (1 - edge[..., None]) + 255 * edge[..., None]
+    alpha = np.maximum(alpha, 235 * edge)
+    # rainbow fire on a few facets
+    fire = (rng.random(n) > 0.85)[idx] * np.clip(np.sin(yy / (40 * k) + xx / (25 * k)), 0, 1) * 0.35
+    rainbow = np.stack([0.5 + 0.5 * np.sin(yy / (60 * k) + o) for o in (0, 2.1, 4.2)], -1) * 255
+    rgb = rgb * (1 - fire[..., None]) + rainbow * fire[..., None]
+    # sparkles
+    for _ in range(int(h / 60)):
+        cx, cy, r = rng.uniform(0.15, 0.85) * W, rng.uniform(0, Hh), rng.uniform(5, 10) * k
+        star = (np.abs(xx - cx) < 0.9 * k) & (np.abs(yy - cy) < r) | (np.abs(yy - cy) < 0.9 * k) & (np.abs(xx - cx) < r)
+        rgb[star] = 255
+        alpha[star] = 255
+    # rim on both sides
+    rim = np.clip(1 - np.minimum(xx, W - 1 - xx) / (5 * k), 0, 1)
+    rgb = rgb * (1 - rim[..., None] * 0.7) + 255 * rim[..., None] * 0.7
+    alpha = np.maximum(alpha, 220 * rim)
+    im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0, 255)]).astype(np.uint8))
+    im = im.resize((w, h), Image.LANCZOS)
+    c = im.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.0, percent=80, threshold=1)).convert("RGBA")
+    c.putalpha(im.getchannel("A"))
+    return c
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     col = objects(os.path.join(SRC, "wall_stone_column.webp"))[0][1]
     lava_skin(col).save(os.path.join(OUT, "wall_stone.png"))     # D89: dark + lava look
     ws = objects(os.path.join(SRC, "walls_sheet.webp"))
-    for name, i in (("wall_glass", 2), ("wall_drop", 3)):
-        ws[i][1].save(os.path.join(OUT, name + ".png"))
+    ws[3][1].save(os.path.join(OUT, "wall_drop.png"))
+    diamond_glass().save(os.path.join(OUT, "wall_glass.png"))     # D100: owner's pick (diamond facets)
     # wood and lava are tiled: keep only their clean middle (no roots / ragged edges)
     wood = ws[0][1]
     wood.crop((int(wood.width * 0.06), int(wood.height * 0.25), int(wood.width * 0.94), int(wood.height * 0.78))).save(os.path.join(OUT, "wall_wood.png"))

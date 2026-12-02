@@ -632,37 +632,46 @@ def ui_kit(out):
 
 
 def gold_play(r=150):
-    """D99 owner: the PLAY circle in shiny gold, sharp (no play symbol)"""
+    """D100 owner: shining gold PLAY circle, sharp, with a jewelled gold border (cyan gems), no
+    shine patch. Drawn 4x bigger and shrunk: crisp edges."""
     k = 4
-    n = 2 * r * k
+    R = r * k
     pad = 60 * k
-    W = n + 2 * pad
+    W = 2 * R + 2 * pad
+    c = W / 2
     img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
     g = Image.new("RGBA", (W, W), (0, 0, 0, 0))
-    ImageDraw.Draw(g).ellipse((pad - 18 * k, pad - 18 * k, pad + n + 18 * k, pad + n + 18 * k), fill=(255, 200, 80, 150))
-    img.alpha_composite(g.filter(ImageFilter.GaussianBlur(26 * k)))
-    yy, xx = np.mgrid[0:n, 0:n].astype(float)
-    cx = cy = n / 2
-    dd = np.hypot(xx - cx, yy - cy) / (n / 2)
-    t = (yy / n)[..., None]
-    # metal: light gold top, deep gold bottom, bright rim band
-    body = np.array([255, 228, 130.]) * (1 - t) + np.array([214, 140, 30.]) * t
-    rim = np.clip((dd - 0.86) / 0.06, 0, 1)[..., None]
-    rimcol = np.array([255, 244, 200.]) * (1 - t) + np.array([170, 100, 20.]) * t
-    inner_edge = np.clip(1 - np.abs(dd - 0.84) / 0.025, 0, 1)[..., None]
-    col = body * (1 - rim) + rimcol * rim
-    col = col * (1 - inner_edge * 0.45) + np.array([120, 70, 10.]) * inner_edge * 0.45
-    a = np.zeros((n, n, 4))
-    a[..., :3] = col
-    a[..., 3] = np.clip((1 - dd) * n / 2 / 1.5, 0, 1) * 255
-    b = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
-    gl = Image.new("RGBA", (n, n), (0, 0, 0, 0))
-    ImageDraw.Draw(gl).ellipse((int(n * .24), int(n * .08), int(n * .76), int(n * .34)), fill=(255, 255, 255, 50))
-    b.alpha_composite(gl.filter(ImageFilter.GaussianBlur(5 * k)))
-    img.alpha_composite(b, (pad, pad))
-    img = img.resize((W // k, W // k), Image.LANCZOS)
-    return img
-
+    ImageDraw.Draw(g).ellipse((c - R - 22 * k, c - R - 22 * k, c + R + 22 * k, c + R + 22 * k), fill=(255, 196, 80, 140))
+    img.alpha_composite(g.filter(ImageFilter.GaussianBlur(24 * k)))
+    yy, xx = np.mgrid[0:W, 0:W].astype(float)
+    d = np.hypot(xx - c, yy - c) / R
+    ang = np.arctan2(yy - c, xx - c)
+    t = ((yy - (c - R)) / (2 * R)).clip(0, 1)[..., None]
+    face = np.array([255, 222, 120.]) * (1 - t) + np.array([226, 150, 40.]) * t
+    # border band: brushed metal (light-dark sweep around the circle), bright edges
+    sweep = (0.5 + 0.5 * np.cos(ang * 2 + 0.8))[..., None]
+    band = np.array([255, 236, 170.]) * sweep + np.array([196, 120, 30.]) * (1 - sweep)
+    col = np.where((d > 0.84)[..., None], band, face)
+    for rr, w, cc, a in ((0.84, 0.012, (110, 60, 10), 0.85), (0.995, 0.01, (120, 70, 15), 0.9), (0.865, 0.008, (255, 250, 220), 0.8)):
+        m = np.clip(1 - np.abs(d - rr) / w, 0, 1)[..., None] * a
+        col = col * (1 - m) + np.array(cc, float) * m
+    # a thin sharp shine arc on the face (top-left), not a patch
+    arc = np.clip(1 - np.abs(d - 0.72) / 0.012, 0, 1) * ((ang > -2.7) & (ang < -1.6))
+    col = col * (1 - arc[..., None] * 0.7) + 255 * arc[..., None] * 0.7
+    al = np.clip((1.0 - d) * R / 1.5, 0, 1) * 255
+    disc = Image.fromarray(np.dstack([np.clip(col, 0, 255), al]).astype(np.uint8))
+    img.alpha_composite(disc)
+    # four cyan gems on the border (top, right, bottom, left)
+    dr = ImageDraw.Draw(img)
+    gr = 0.925 * R
+    for a in (-np.pi / 2, 0, np.pi / 2, np.pi):
+        gx, gy = c + np.cos(a) * gr, c + np.sin(a) * gr
+        sz = 15 * k
+        pts = [(gx, gy - sz), (gx + sz * 0.75, gy), (gx, gy + sz), (gx - sz * 0.75, gy)]
+        dr.polygon([(x + 3 * k, y + 3 * k) for x, y in pts], fill=(90, 50, 10, 160))
+        dr.polygon(pts, fill=(70, 220, 230, 255), outline=(255, 245, 210, 255))
+        dr.polygon([(gx, gy - sz), (gx + sz * 0.75, gy), (gx, gy)], fill=(190, 255, 255, 255))
+    return img.resize((W // k, W // k), Image.LANCZOS)
 
 def main():
     os.makedirs(OUT, exist_ok=True)

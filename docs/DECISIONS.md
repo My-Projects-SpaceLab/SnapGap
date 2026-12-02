@@ -490,3 +490,10 @@ Master    from  7000 m  [29, 53, 77, 94]
 - **Store v2:** Magnet, Double Score (open), Auto Hole (opens at 1,000 m), Shield (after 15 games, +3% shield chance per cell), Lucky Coins (2,000 m, +4% coins per cell). 12 cells each in 4 steps of 3; prices 1k/2k/3k/5k per cell (Auto 1.5k/3k/5k/7.5k); timed power-ups 7 s + 1 s per cell. The next cell glows (preview); no seconds shown.
 - Menu fixes: bigger icons in the pause buttons, game over (Play Again + Extra Life inside the frame, Home = big icon top right, Gappi lower), gold PLAY disc without the play symbol.
 - Glass: `docs/glass_options_2.png` (5 new styles, preview only, owner picks).
+
+## D100 — Owner's test of badges / home (2026-12-03)
+- Snap Chain levels 10 · 25 · 40 · 70 (was 1/5/10/15/20: too many in one game); Pocketful of Comets 100 · 200 · 350 · 500. Saved levels above what the stats reach are lowered (no free badges after a change). Chain challenge 5 + 2 x level (max 40).
+- Trophy cards: text shrinks / wraps to fit its box on any screen; a "3/5 >" chip shows there are more badges inside; "Tap a badge to see all its levels" line.
+- Home: Challenges button on the right under the coins, softer brightness. Panels are ONE box: the dark glass fills exactly the frame's opening.
+- PLAY: shining gold, brushed gold border with 4 cyan gems, a thin shine line (no shine patch).
+- Shield store box opens after 10 games or one 2,000 m run. Glass walls: owner's pick "diamond facets" (`diamond_glass()` in `tools/make_world.py`, 160x2000 px, drawn 3x and shrunk: sharp).

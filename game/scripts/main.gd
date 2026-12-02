@@ -969,7 +969,7 @@ func ui_buttons() -> Array:
 			out.append({"id": "pause", "rect": Rect2(size.x - 78, 18, 58, 58), "label": ""})
 		"ready":
 			var hx := home_x()
-			out.append({"id": "challenges", "rect": Rect2(30, 84, 92, 92), "label": "Challenges"})
+			out.append({"id": "challenges", "rect": Rect2(size.x - 112, 82, 82, 82), "label": "Challenges"})   # D100: right, under the coins
 			out.append({"id": "play", "rect": Rect2(hx - 88, size.y * 0.548 - 88, 176, 176), "label": "PLAY"})
 			var names := [["shop", "Shop"], ["skins", "Skins"], ["settings", "Settings"], ["trophies", "Trophies"]]
 			for k in names.size():

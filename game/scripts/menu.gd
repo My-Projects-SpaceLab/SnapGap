@@ -79,12 +79,15 @@ func sbox(bg: Color, border: Color, bw: int, r: int, shadow := 0) -> StyleBoxFla
 
 func panel(r: Rect2, rad := 32, dark := false) -> void:
 	## D98: the owner's ornate frame around a soft dark glass inside
-	draw_style_box(sbox(Color(0.06, 0.07, 0.2, 0.78 if dark else 0.62), Color(0, 0, 0, 0), 0, rad, 26), r.grow(-6))
 	var f = kit.get("frame")
 	if f == null:
-		draw_style_box(sbox(Color(0, 0, 0, 0), Color(1, 1, 1, 0.3), 1, rad), r)
+		draw_style_box(sbox(Color(0.06, 0.07, 0.2, 0.78 if dark else 0.62), Color(1, 1, 1, 0.3), 1, rad, 26), r)
 		return
-	nine(f, r.grow(18), Vector2(200, 235), minf(1.0, minf(r.size.x / 520.0, r.size.y / 560.0)) * 0.62)
+	# D100 owner: ONE box: the dark glass fills exactly the frame's opening (no second box inside)
+	var k = minf(1.0, minf(r.size.x / 520.0, r.size.y / 560.0)) * 0.62
+	var inner = Rect2(r.position + Vector2(76, 66) * k - Vector2(18, 18), r.size - Vector2(76 + 82, 66 + 70) * k + Vector2(36, 36))
+	draw_style_box(sbox(Color(0.06, 0.07, 0.2, 0.82 if dark else 0.66), Color(0, 0, 0, 0), 0, int(clampf(14.0 * k, 4.0, 10.0)), 22), inner.grow(4))
+	nine(f, r.grow(18), Vector2(200, 235), k)
 
 
 func nine(t: Texture2D, r: Rect2, corner: Vector2, k: float) -> void:
@@ -134,6 +137,31 @@ func txt(s: String, pos: Vector2, size: int, w := 6, col := Color.WHITE, align :
 	if shadow:
 		draw_string(f, Vector2(x, y + 2), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, SHADOW_COL)
 	draw_string(f, Vector2(x, y), s, HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+
+
+func txt_fit(s: String, pos: Vector2, max_w: float, size: int, w := 6, col := Color.WHITE, align := "l", shadow := false) -> void:
+	## D100: text that always fits its box: the size shrinks until it fits (on any screen)
+	var fs = size
+	while fs > 10 and text_w(s, fs, w) > max_w:
+		fs -= 1
+	txt(s, pos, fs, w, col, align, shadow)
+
+
+func txt_wrap(s: String, pos: Vector2, max_w: float, size: int, w := 5, col := Color.WHITE, line_h := 0.0) -> void:
+	## D100: text over two lines when it is too long for one (left aligned)
+	if text_w(s, size, w) <= max_w:
+		txt(s, pos, size, w, col, "l", false)
+		return
+	var words = s.split(" ")
+	var a = ""
+	var i = 0
+	while i < words.size() and text_w((a + " " + words[i]).strip_edges(), size, w) <= max_w:
+		a = (a + " " + words[i]).strip_edges()
+		i += 1
+	var rest = " ".join(words.slice(i))
+	var lh = line_h if line_h > 0.0 else size * 1.25
+	txt_fit(a, pos, max_w, size, w, col)
+	txt_fit(rest, pos + Vector2(0, lh), max_w, size, w, col)
 
 
 func text_w(s: String, size: int, w := 6) -> float:
@@ -402,7 +430,10 @@ func draw_home() -> void:
 	txt("PLAY", pc + Vector2(0, 2), 50, 7, Color(0.28, 0.12, 0.36), "c", false)
 	# D99: challenges (the owner's scroll badge) with today's count
 	var cr = btn("challenges")
-	draw_badge("challenges", cr.get_center(), cr.size.x * 1.15)
+	var ct = badge_tex("challenges")
+	if ct != null:
+		var cs = cr.size.x * 1.12
+		draw_texture_rect(ct, Rect2(cr.get_center() - Vector2(cs, cs) * 0.5, Vector2(cs, cs)), false, Color(0.78, 0.76, 0.86))   # D100: softer, fits home
 	var done = 0
 	for c in m.prog.challenges:
 		if c["done"]:
@@ -786,6 +817,7 @@ func draw_trophies() -> void:
 		pill(r, "primary" if m.trophy_tab == tb[0] else "dark", tb[1], 22)
 	for b in m.trophy_cards():
 		draw_badge_card(btn("badge_" + b["id"]), b)
+	txt("Tap a badge to see all its levels", Vector2(s.x * 0.5, s.y - 12), 15, 5, SOFT, "c", false)
 
 
 func draw_badge_card(r: Rect2, b: Dictionary) -> void:
@@ -803,15 +835,22 @@ func draw_badge_card(r: Rect2, b: Dictionary) -> void:
 	if not shown:
 		draw_badge("frame_soon", bc, 132, "dim")
 		txt("?", bc + Vector2(0, 2), 54, 7, Color(1, 1, 1, 0.75), "c", false)
-		txt("Secret" if secret else "Keep playing", Vector2(r.position.x + 152, r.position.y + 52), 22, 6, SOFT, "l", false)
+		txt_fit("Secret" if secret else "Keep playing", Vector2(r.position.x + 152, r.position.y + 52), r.end.x - r.position.x - 166, 22, 6, SOFT)
 		var hint: String = b.get("hint", "to discover it") if secret else "to discover it"
-		txt(hint, Vector2(r.position.x + 152, r.position.y + 84), 15, 5, SOFT, "l", false)
+		txt_wrap(hint, Vector2(r.position.x + 152, r.position.y + 84), r.end.x - r.position.x - 166, 15, 5, SOFT)
 		return
 	var art_i = clampi(lv - 1 if lv > 0 else 0, 0, n - 1)
 	draw_badge(p.art(b, art_i), bc, 136, "full" if lv > 0 else "dim")
 	var tx = r.position.x + 152
-	txt(String(b["name"]), Vector2(tx, r.position.y + 36), 21, 7, Color.WHITE, "l")
-	txt(String(b["names"][art_i]) if lv > 0 else "Not yet", Vector2(tx, r.position.y + 62), 15, 5, GOLD if lv > 0 else SOFT, "l", false)
+	var tw = r.end.x - tx - 14
+	txt_fit(String(b["name"]), Vector2(tx, r.position.y + 36), tw - (58 if n > 1 else 0), 21, 7, Color.WHITE, "l", true)
+	txt_fit(String(b["names"][art_i]) if lv > 0 else "Not yet", Vector2(tx, r.position.y + 62), tw, 15, 5, GOLD if lv > 0 else SOFT)
+	if n > 1:
+		# D100: shows there are more badges inside: "3/5 >" (tap the card)
+		var ch = Rect2(r.end.x - 66, r.position.y + 20, 52, 28)
+		draw_style_box(sbox(Color(1.0, 0.86, 0.5, 0.14), Color(1.0, 0.86, 0.5, 0.55), 1, 14), ch)
+		txt("%d/%d" % [lv, n], Vector2(ch.position.x + 8, ch.get_center().y), 14, 6, GOLD, "l", false)
+		draw_polyline(PackedVector2Array([ch.end - Vector2(13, 20), ch.end - Vector2(8, 14), ch.end - Vector2(13, 8)]), GOLD, 2.0, true)
 	if n > 1:
 		for k in n:
 			star5(Vector2(tx + 8 + k * 13.0, r.position.y + 90), 6, GOLD if k < lv else Color(1, 1, 1, 0.2))
@@ -823,7 +862,7 @@ func draw_badge_card(r: Rect2, b: Dictionary) -> void:
 		draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 5), br)
 		if fr > 0.0:
 			draw_style_box(sbox(SKY.lerp(VIOLET, 0.4), Color(0, 0, 0, 0), 0, 5), Rect2(br.position, Vector2(maxf(br.size.x * fr, 10.0), br.size.y)))
-		txt("Next: %s %s" % [_num(int(need)), b.get("what", "")], Vector2(tx, r.position.y + 140), 14, 5, SOFT, "l", false)
+		txt_wrap("Next: %s %s" % [_num(int(need)), b.get("what", "")], Vector2(tx, r.position.y + 134), tw, 14, 5, SOFT, 17.0)
 	else:
 		txt("Complete!", Vector2(tx, r.position.y + 124), 18, 6, GOLD, "l", false)
 

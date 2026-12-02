@@ -30,9 +30,9 @@ const BADGES = [
 		"names": ["Gapster: Awakened", "Rising Crystal", "Gaplord: Crowned in Light"],
 		"art": "crown_", "what": "crystals"},
 	{"id": "snapchain", "name": "Snap Chain", "tab": "skill", "stat": "best_chain", "reveal": 0,
-		"levels": [1, 5, 10, 15, 20],
-		"names": ["Spark!", "In the Zone", "Flow State", "Snapstorm", "Pure Rhythm"],
-		"art": "snapchain_", "what": "Perfects in a row"},
+		"levels": [10, 25, 40, 70],
+		"names": ["In the Zone", "Flow State", "Snapstorm", "Pure Rhythm"],
+		"art": ["snapchain_1", "snapchain_2", "snapchain_3", "snapchain_4"], "what": "Perfects in a row"},
 	{"id": "gapwalker", "name": "Gapwalker", "tab": "skill", "stat": "holes", "reveal": 0,
 		"levels": [25, 100, 250, 500, 1000, 2000, 3500, 5000, 7500, 10000],
 		"names": ["First Doorway", "Gap Explorer", "Wall Breaker", "Portal Runner", "Thousand Doors", "Rift Rider", "Gapmaster", "Wallsplitter", "Portal Legend", "Keeper of Gaps"],
@@ -74,7 +74,7 @@ const BADGES = [
 		"names": ["Lucky Paws", "Shimmer Saver", "Star Hoarder", "Comet Banker", "Galaxy Tycoon", "Golden Orbit"],
 		"art": "treasury_", "what": "coins in total"},
 	{"id": "pocket", "name": "Pocketful of Comets", "tab": "collector", "stat": "best_run_coins", "reveal": 15,
-		"levels": [50, 100, 200, 300],
+		"levels": [100, 200, 350, 500],
 		"names": ["Jingle Dash", "Gold Rush", "Treasure Storm", "Coin Comet"],
 		"art": "pocket_", "what": "coins in one run"},
 	# secret, one time
@@ -160,6 +160,14 @@ func from_dict(d) -> void:
 	bonus_claimed = d.get("bonus_claimed", false)
 	crashes_since_best = d.get("crashes_since_best", 0)
 	revealed_games = d.get("revealed_games", 0)
+	# D100: if a badge's numbers changed, a saved level never stays above what the stats really reach
+	for b in BADGES:
+		var met := 0
+		for v in b["levels"]:
+			if stat(b["stat"]) >= float(v):
+				met += 1
+		if level_of(b["id"]) > met:
+			levels[b["id"]] = met
 
 
 func stat(n: String) -> float:
@@ -294,7 +302,7 @@ func make_challenges(best_m: float) -> void:
 		var target := 0
 		if c.get("one_run", false):
 			if c["id"] == "chain":
-				target = mini(3 + int(lv), 20)
+				target = mini(5 + 2 * int(lv), 40)
 			else:
 				target = nice(maxf(300.0, best_m * (0.55 + 0.05 * i)))
 		else:
