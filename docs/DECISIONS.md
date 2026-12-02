@@ -517,3 +517,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D108 — Ads (2026-12-03, owner)
 - One ad system `game/scripts/ads.gd` with MODE dev / test / live (see `docs/ADS_SETUP.md`). Dev: a fake test ad inside the game. Providers by device: AdMob on phones (plugin to be installed; fake ad until then), CrazyGames / Poki SDK on the web, none on PC / Steam.
 - Rewarded: Extra Life (the run goes on: nearby obstacles and gaps cleared, 2 s safe, speed eases back; the crash is not counted) and x2 Coins, each once per run. Between-runs ad: not in the first 4 runs, then at most every 4 crashes, on Play Again.
+
+## D109 — Gapster skin clean-up (2026-12-03, owner)
+- Only Gapster pictures changed (Gaplord untouched). Standing Gapster: the legs and the floor shadow are no longer coloured, and the galaxy belly is kept as drawn (an oval with a margin, so there's no skin colour at its edge).
+- Dizzy Gapster: the galaxy's white-blue centre stays as drawn (it was coloured before). The left paw's pale edge is no longer cut out as floor shadow (no notch). Pink pads are kept as drawn.

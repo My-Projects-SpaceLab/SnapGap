@@ -53,7 +53,7 @@ def clean(im, bgc=(217.0, 217.0, 217.0)):
     return res
 
 
-def skin_pic(im, col, cyan_crown=False):
+def skin_pic(im, col, cyan_crown=False, galaxy_fix=False, core_fix=False):
     """the fur takes the skin colour (light and shadow kept). Kept as drawn: the crown / wings
     (a soft band at the top, no hard line), the galaxy, dark ear linings, pink pads and cheeks."""
     a = np.asarray(im).astype(float)
@@ -96,6 +96,36 @@ def skin_pic(im, col, cyan_crown=False):
             mint = (g > b - 3) & (g > r + 5)        # mint-white fur shine: stays fur
             big |= (lab2 == k2) & ~mint             # small closed holes (the diamond's bright centre): crystal
     keep = big.astype(float) * topw
+    # D109: the galaxy belly: the biggest deep-blue blob, filled as an oval with a margin (its bright
+    # centre and cyan rim stay as drawn)
+    W = a.shape[1]
+    cols = np.arange(W)[None, :]
+    gal = (b > g + 25) & (v < 0.75) & (rows > h * 0.35) & (np.abs(cols - W / 2) < W * 0.22)   # the middle only (not the ear linings)
+    labg, szg = components(gal)
+    if szg and galaxy_fix:              # D109: Gapster standing only (others were already right; not touched)
+        kk = max(szg, key=szg.get)
+        ys, xs = np.nonzero(labg == kk)
+        cy, cx = ys.mean(), xs.mean()
+        ry = (ys.max() - ys.min()) / 2 * 1.04 + 2
+        rx = (xs.max() - xs.min()) / 2 * 1.04 + 2
+        yy, xx = np.mgrid[0:h, 0:W]
+        oval = (((yy - cy) / ry) ** 2 + ((xx - cx) / rx) ** 2) < 1
+        # inside the oval: the galaxy's blue / white pixels stay; mint fur (paws over it) is fur
+        rr = np.sqrt(((yy - cy) / ry) ** 2 + ((xx - cx) / rx) ** 2)
+        galpx = oval & ((b >= g - 4) | ((v > 0.9) & (rr < 0.55)))   # galaxy blue / white, bright core
+        keep = np.maximum(keep, galpx.astype(float))
+    if szg and core_fix:                # D109: Gapster dizzy: the galaxy's white-blue centre glow stays as drawn
+        # the centre = the biggest pure white spot in the middle of the body (paws are mint, not white)
+        white = (rgb.min(2) > 225) & (rows > h * 0.4) & (np.abs(cols - W / 2) < W * 0.22)
+        labw, szw = components(white)
+        if szw:
+            kk = max(szw, key=szw.get)
+            ys, xs = np.nonzero(labw == kk)
+            cy, cx = ys.mean(), xs.mean()
+            rad = max(ys.max() - ys.min(), xs.max() - xs.min()) * 0.5 + 22
+            yy, xx = np.mgrid[0:h, 0:W]
+            core = (((yy - cy) ** 2 + (xx - cx) ** 2) < rad ** 2) & (b >= g - 3) & (v > 0.5)
+            keep = np.maximum(keep, core.astype(float))
     keep = np.maximum(keep, (((v < 0.5) & (b > g + 25)) | (v < 0.22) | ((sat > 0.42) & (b > g + 25)) | (r > g + 10)).astype(float))
     keep = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.0))).astype(float) / 255
     # D107: the soft outer edge (half see-through) next to crystal is not coloured
@@ -129,10 +159,16 @@ def cut(name, n=1):
     # the floor shadow and the AI mark are part of the background
     rows = np.arange(h)[:, None]
     dark_shadow = (np.abs(a - bgc).max(2) < 90) & ((a.max(2) - a.min(2)) < 30) & (rows > h * 0.72)
+    if name == "gapster_dizzy":         # D109: the paw edges are pale mint, not shadow
+        dark_shadow &= ~((a[..., 1] > a[..., 2] + 2) & (a[..., 1] > a[..., 0] + 15))
+        dark_shadow &= ~((a[..., 1] > a[..., 0] + 6) & (a[..., 2] > a[..., 0] + 6))   # pale blue-mint paw edge
     # the crown's soft grey glow on the sheet (top of the picture): background too
     satg = (a.max(2) - a.min(2)) / np.maximum(a.max(2), 1)
     glow = (np.abs(a - bgc).max(2) < 28) & (satg < 0.08) & (a.max(2) < 232) & (rows < h * 0.32) & name.startswith("gapster")
-    bgm = soft | dark_shadow | glow
+    # D109: the floor shadow between / under the feet (bluish grey; the fur is greener or brighter)
+    ga, ba = a[..., 1], a[..., 2]
+    floor = (rows > h * 0.78) & (ba >= ga - 4) & (satg < 0.3) & (a.max(2) < 225) & (name in ("gapster_stand", "gapster_turn"))   # only where that shadow is
+    bgm = soft | dark_shadow | glow | floor
     lab, sz = components(bgm)
     outside = np.zeros_like(bgm)
     for k, cnt in sz.items():
@@ -172,7 +208,7 @@ def main():
         # D105 owner: Gapster and Gaplord have their OWN skins (bright, not like Gappi's, not violet)
         for skin, col in FORM_SKINS[form].items():
             for k in ("stand", "dizzy"):
-                skin_pic(pics[k], col, form == "gapster").save(os.path.join(OUT, "%s_%s_%s.png" % (form, k, skin)))
+                skin_pic(pics[k], col, form == "gapster", form == "gapster" and k == "stand", form == "gapster" and k == "dizzy").save(os.path.join(OUT, "%s_%s_%s.png" % (form, k, skin)))
     print("form pictures:", len(os.listdir(OUT)))
 
 
