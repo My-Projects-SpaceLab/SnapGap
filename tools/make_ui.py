@@ -731,6 +731,14 @@ def main():
     design_system(OUT)
     ui_kit(OUT)
     gold_play().save(os.path.join(OUT, "btn_play_gold.png"))
+    # D101 owner: PLAY = the owner's glass ring with gems (kit), enlarged 3x and sharpened
+    rg = Image.open(os.path.join(OUT, "kit", "round_gem.png"))
+    big = rg.resize((rg.width * 3, rg.height * 3), Image.LANCZOS)
+    rgb = big.convert("RGB").filter(ImageFilter.UnsharpMask(radius=2.5, percent=150, threshold=1))
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.08)
+    hd = rgb.convert("RGBA")
+    hd.putalpha(big.getchannel("A"))
+    hd.save(os.path.join(OUT, "btn_play_glass.png"))
     print("ui pictures:", len(os.listdir(OUT)))
 
 

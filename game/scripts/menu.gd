@@ -26,7 +26,7 @@ func _ready() -> void:
 	m = get_parent()
 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
 			"switch_on", "switch_off", "tile", "tile_strong",
-			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold"]:
+			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold", "btn_play_glass"]:
 		var t = load("res://art/ui/%s.png" % n)
 		if t is Texture2D:
 			tex[n] = m.smooth_tex(t)
@@ -421,13 +421,14 @@ func draw_home() -> void:
 	var pr = btn("play")
 	var pc = pr.get_center()
 	var pulse = 0.5 + 0.5 * sin(t * 3.0)
-	var gt = tex.get("btn_play_gold")
+	# D101 owner: the glass ring with gems (as before), no play symbol, sharper
+	var gt = tex.get("btn_play_glass")
 	if gt != null:
-		var gk = pr.size.x / 300.0 * (1.0 + 0.025 * pulse)
-		draw_texture_rect(gt, Rect2(pc - gt.get_size() * gk * 0.5, gt.get_size() * gk), false)
+		var gs2 = pr.size.x * 1.18 * 124.0 / 98.0 * (1.0 + 0.02 * pulse)
+		draw_texture_rect(gt, Rect2(pc - Vector2(gs2, gs2) * 0.5, Vector2(gs2, gs2)), false)
 	else:
-		draw_circle(pc, pr.size.x * 0.5, GOLD)
-	txt("PLAY", pc + Vector2(0, 2), 50, 7, Color(0.28, 0.12, 0.36), "c", false)
+		round_btn(pr, "", true)
+	txt("PLAY", pc + Vector2(0, 2), 46, 7)
 	# D99: challenges (the owner's scroll badge) with today's count
 	var cr = btn("challenges")
 	var ct = badge_tex("challenges")
