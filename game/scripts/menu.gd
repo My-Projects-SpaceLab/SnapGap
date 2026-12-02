@@ -44,7 +44,7 @@ func _ready() -> void:
 		var t = load("res://art/ui/%s.png" % n)
 		if t is Texture2D:
 			tex[n] = m.smooth_tex(t)
-	for k in ["magnet", "double", "auto"]:
+	for k in ["magnet", "double", "auto", "shield"]:
 		if m.wtex.has("power_" + k):
 			tex["power_" + k] = m.wtex["power_" + k]
 	f5 = _font(500)
@@ -308,7 +308,8 @@ func form_tex(kind: String, skin: String):
 	var f: int = m.gappi_form()
 	if f <= 0:
 		return null
-	var n = "%s_%s%s" % [["", "gapster", "gaplord"][mini(f, 2)], kind, "" if skin == "normal" else "_" + skin]
+	# D103 owner: Gapster and Gaplord always wear their own colours (skins are for Gappi)
+	var n = "%s_%s" % [["", "gapster", "gaplord"][mini(f, 2)], kind]
 	if not forms.has(n):
 		var t = load("res://art/forms/%s.png" % n)
 		forms[n] = m.smooth_tex(t) if t is Texture2D else null
@@ -779,7 +780,7 @@ func draw_shop() -> void:
 	panel(sp, 32, true)
 	var names = {"magnet": "Magnet", "double": "Double Score", "auto": "Auto Hole", "shield": "Shield", "coins": "Lucky Coins"}
 	var info = {"magnet": "Pulls coins to you, for longer", "double": "Score and coins x2, for longer",
-		"auto": "Perfect holes by themselves, for longer", "shield": "Shields come more often", "coins": "Every run pays more coins"}
+		"auto": "Perfect holes by themselves, for longer", "shield": "Gentler saves, then a bubble that can hold", "coins": "Every run pays more coins"}
 	var total = Tuning.UPGRADE_CELLS
 	for k in Tuning.UPGRADABLE.size():
 		var id: String = Tuning.UPGRADABLE[k]
@@ -852,42 +853,56 @@ func draw_badge_card(r: Rect2, b: Dictionary) -> void:
 	var shown: bool = p.visible(b) and (not secret or lv > 0)
 	var t = float(Time.get_ticks_msec()) / 1000.0
 	draw_style_box(sbox(Color(0.06, 0.07, 0.2, 0.72), Color(1.0, 0.86, 0.5, 0.55) if lv >= n else Color(1, 1, 1, 0.16), 1, 20, 10), r)
-	var bc = Vector2(r.position.x + 78, r.get_center().y)
+	var bc = Vector2(r.position.x + 64, r.position.y + 70)
 	if lv > 0:
-		draw_circle(bc, 62, Color(1.0, 0.85, 0.45, 0.08 + 0.04 * sin(t * 2.0)))
+		draw_circle(bc, 54, Color(1.0, 0.85, 0.45, 0.08 + 0.04 * sin(t * 2.0)))
 	if not shown:
-		draw_badge("frame_soon", bc, 132, "dim")
-		txt("?", bc + Vector2(0, 2), 54, 7, Color(1, 1, 1, 0.75), "c", false)
-		txt_fit("Secret" if secret else "Keep playing", Vector2(r.position.x + 152, r.position.y + 52), r.end.x - r.position.x - 166, 22, 6, SOFT)
+		bc = Vector2(r.position.x + 64, r.get_center().y)
+		draw_badge("frame_soon", bc, 112, "dim")
+		txt("?", bc + Vector2(0, 2), 46, 7, Color(1, 1, 1, 0.75), "c", false)
+		var tw0 = r.end.x - r.position.x - 140
+		txt_fit("Secret" if secret else "Keep playing", Vector2(r.position.x + 128, r.position.y + 56), tw0, 21, 6, SOFT)
 		var hint: String = b.get("hint", "to discover it") if secret else "to discover it"
-		txt_wrap(hint, Vector2(r.position.x + 152, r.position.y + 84), r.end.x - r.position.x - 166, 15, 5, SOFT)
+		txt_wrap(hint, Vector2(r.position.x + 128, r.position.y + 88), tw0, 15, 5, SOFT, 18.0)
 		return
+	# D103: badge on the left with its level chip under it; text column on the right, every line
+	# fitted (shrinks, or wraps to two lines) so nothing overlaps on any screen
 	var art_i = clampi(lv - 1 if lv > 0 else 0, 0, n - 1)
-	draw_badge(p.art(b, art_i), bc, 136, "full" if lv > 0 else "dim")
-	var tx = r.position.x + 152
-	var tw = r.end.x - tx - 14
-	txt_fit(String(b["name"]), Vector2(tx, r.position.y + 36), tw - (58 if n > 1 else 0), 21, 7, Color.WHITE, "l", true)
-	txt_fit(String(b["names"][art_i]) if lv > 0 else "Not yet", Vector2(tx, r.position.y + 62), tw, 15, 5, GOLD if lv > 0 else SOFT)
+	var bc2 = Vector2(r.position.x + 64, r.position.y + 70)
+	draw_badge(p.art(b, art_i), bc2, 112, "full" if lv > 0 else "dim")
 	if n > 1:
-		# D100: shows there are more badges inside: "3/5 >" (tap the card)
-		var ch = Rect2(r.end.x - 66, r.position.y + 20, 52, 28)
-		draw_style_box(sbox(Color(1.0, 0.86, 0.5, 0.14), Color(1.0, 0.86, 0.5, 0.55), 1, 14), ch)
-		txt("%d/%d" % [lv, n], Vector2(ch.position.x + 8, ch.get_center().y), 14, 6, GOLD, "l", false)
-		draw_polyline(PackedVector2Array([ch.end - Vector2(13, 20), ch.end - Vector2(8, 14), ch.end - Vector2(13, 8)]), GOLD, 2.0, true)
+		var ch = Rect2(bc2.x - 32, r.end.y - 34, 64, 24)
+		draw_style_box(sbox(Color(1.0, 0.86, 0.5, 0.16), Color(1.0, 0.86, 0.5, 0.6), 1, 12), ch)
+		txt("%d/%d" % [lv, n], Vector2(ch.position.x + 10, ch.get_center().y), 13, 6, GOLD, "l", false)
+		draw_polyline(PackedVector2Array([Vector2(ch.end.x - 15, ch.position.y + 7), Vector2(ch.end.x - 10, ch.get_center().y), Vector2(ch.end.x - 15, ch.end.y - 7)]), GOLD, 2.0, true)
+	var tx = r.position.x + 128
+	var tw = r.end.x - tx - 12
+	var y = r.position.y + 26
+	var title = String(b["name"])
+	if text_w(title, 16, 7) <= tw:
+		txt_fit(title, Vector2(tx, y), tw, 20, 7, Color.WHITE, "l", true)
+		y += 26
+	else:
+		txt_wrap(title, Vector2(tx, y), tw, 16, 7, Color.WHITE, 19.0)
+		y += 42
+	txt_fit(String(b["names"][art_i]) if lv > 0 else "Not yet", Vector2(tx, y), tw, 15, 5, GOLD if lv > 0 else SOFT)
+	y += 22
 	if n > 1:
+		var step = minf(13.0, tw / float(n))
 		for k in n:
-			star5(Vector2(tx + 8 + k * 13.0, r.position.y + 90), 6, GOLD if k < lv else Color(1, 1, 1, 0.2))
+			star5(Vector2(tx + 6 + k * step, y), minf(6.0, step * 0.45), GOLD if k < lv else Color(1, 1, 1, 0.2))
+		y += 16
 	if lv < n:
 		var need = float(b["levels"][lv])
 		var have = p.stat(b["stat"])
 		var fr = clampf(have / maxf(need, 1.0), 0.0, 1.0)
-		var br = Rect2(tx, r.position.y + 110, r.end.x - tx - 18, 10)
+		var br = Rect2(tx, y, tw, 9)
 		draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 5), br)
 		if fr > 0.0:
-			draw_style_box(sbox(SKY.lerp(VIOLET, 0.4), Color(0, 0, 0, 0), 0, 5), Rect2(br.position, Vector2(maxf(br.size.x * fr, 10.0), br.size.y)))
-		txt_wrap("Next: %s %s" % [_num(int(need)), b.get("what", "")], Vector2(tx, r.position.y + 134), tw, 14, 5, SOFT, 17.0)
+			draw_style_box(sbox(SKY.lerp(VIOLET, 0.4), Color(0, 0, 0, 0), 0, 5), Rect2(br.position, Vector2(maxf(br.size.x * fr, 9.0), br.size.y)))
+		txt_wrap("Next: %s %s" % [_num(int(need)), b.get("what", "")], Vector2(tx, y + 24), tw, 14, 5, SOFT, 16.0)
 	else:
-		txt("Complete!", Vector2(tx, r.position.y + 124), 18, 6, GOLD, "l", false)
+		txt("Complete!", Vector2(tx, y + 12), 18, 6, GOLD, "l", false)
 
 
 func draw_trophy_detail() -> void:

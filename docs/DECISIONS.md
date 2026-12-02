@@ -501,3 +501,10 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D102 — Gapster and Gaplord pictures (2026-12-03, owner)
 - `tools/make_forms.py` cuts the owner's Gapster / Gaplord pictures (`art_source/forms/`) from the grey background: standing, left side, back, right side, dizzy (mirrored to look left like the other game-over pose), no floor shadow or AI mark, no grey fringe, sharpened, 720 px tall → `game/art/forms/`. Every skin colour too: only the fur changes; crown, wings, galaxy, ear linings and pink pads stay.
 - Used when that form is chosen: the home island (breathing), the big picture on the Gappi screen, and the game-over panel (dizzy, the turning stars stay). Running / in-game poses: later (owner).
+
+## D103 — Owner's review: clean form cut-outs, own colours, cards, shield rules (2026-12-03)
+- Gapster / Gaplord cut by the exact flat grey of the sheet (not "any light colour"): the light crystal crown, silver wings, diamond and ear/wing edges stay; grey seen through gaps (ear / arm / shoulder) goes; floor shadow gone. Checked zoomed in.
+- Skins colour only Gappi. Gapster and Gaplord always show their own colours (no skin versions).
+- Trophy cards: badge left with the "1/4 >" chip under it, text column on the right; every line shrinks or wraps (long names on two lines), nothing overlaps.
+- The crystals circling Gappi in a run (evolution marker): dev mode only.
+- Shield upgrade (not "more often" any more): cells 1–6 = gentler save (speed comes back 8%/cell faster, +0.1 s safe time/cell); cells 7–12 = +8%/cell chance the bubble holds one more hit (up to 48%). Shield icon shown in the store.

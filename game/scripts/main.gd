@@ -143,6 +143,7 @@ var forms_bought: Array = []     # D98: forms bought with coins (the king)
 const Progress = preload("res://scripts/progress.gd")
 var prog = Progress.new()        # D99: stats, badges, daily challenges, rewards (saved)
 var run_used_power := false      # D99: for "Free Paws"
+var shield_held := false         # D103: the shield already held one extra hit
 var trophy_tab := "journey"      # D99: Trophies screen tab
 var trophy_sel := ""             # D99: the badge opened on the Trophies screen
 var reward_t := 0.0              # D99: seconds the current reward popup has been open
@@ -392,6 +393,7 @@ func reset_world() -> void:
 	bot_hold = false
 	next_power_m = Tuning.POWER_FIRST_M
 	power_t = {}
+	shield_held = false
 	shield_on = false
 	invuln_t = 0.0
 	rescue_t = 0.0
@@ -1854,6 +1856,7 @@ func activate_power(k: String) -> void:
 	var col: Color = Tuning.POWERS[k]["color"]
 	if k == "shield":
 		shield_on = true
+		shield_held = false
 	else:
 		power_t[k] = power_time(k)
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, col, 18, 4.0)
@@ -1927,8 +1930,7 @@ func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 		kind = keys[rng.randi() % keys.size()]
 		if m >= Tuning.HARD_FROM_M and rng.randf() < Tuning.HARD_SHIELD_P:
 			kind = "shield"
-		if rng.randf() < Tuning.SHIELD_PER_LEVEL * int(upgrades.get("shield", 0)):
-			kind = "shield"                  # D99 store: shield upgrade
+
 	c2["t"] = "power"
 	c2["k"] = kind
 	c2["taken"] = false
@@ -2268,9 +2270,18 @@ func die(cause: String, o) -> void:
 		return
 	if shield_on and not tutorial:
 		# D74: the shield takes the hit (any kind), once. Then speed drops and eases back.
-		shield_on = false
-		invuln_t = Tuning.SHIELD_INVULN_S
-		slow_t = Tuning.SHIELD_RECOVER_S
+		# D103 shield upgrade: cells 1-6 = a gentler save (less speed lost, a longer safe moment);
+		# cells 7-12 = a chance the bubble holds for one more hit
+		var sl := int(upgrades.get("shield", 0))
+		var hold: float = Tuning.SHIELD_HOLD_PER_CELL * float(maxi(sl - 6, 0))
+		if randf() >= hold or shield_held:
+			shield_on = false
+			shield_held = false
+		else:
+			shield_held = true
+			say("SHIELD HELD!", Color(0.5, 1.0, 0.7))
+		invuln_t = Tuning.SHIELD_INVULN_S + Tuning.SHIELD_SAFE_PER_CELL * float(mini(sl, 6))
+		slow_t = Tuning.SHIELD_RECOVER_S * (1.0 - Tuning.SHIELD_GENTLE_PER_CELL * float(mini(sl, 6)))
 		if counting():
 			prog.add("shield_saves")
 		if o != null:
@@ -3508,7 +3519,7 @@ func draw_runner_art(v: Dictionary) -> void:
 	if flash_t > 0.0:
 		mod = Color(1.25, 1.25, 1.25)
 	# evolution: Gapster / Gaplord get crystals circling them (until they have their own pictures)
-	var form := gappi_form()
+	var form := gappi_form() if show_debug else 0   # D103 owner: the turning crystals only in dev mode
 	if form > 0:
 		var now := Time.get_ticks_msec() / 1000.0
 		var c0 := w2s(v, cx, ry + 0.75)

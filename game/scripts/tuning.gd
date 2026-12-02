@@ -411,7 +411,11 @@ const UPGRADE_CELLS := 12
 const UPGRADE_BASE_S := 7.0
 const UPGRADE_STEP_PRICES := {"default": [1000, 2000, 3000, 5000], "auto": [1500, 3000, 5000, 7500]}
 const STORE_OPEN := {"auto": {"best_m": 1000}, "shield": {"games": 10, "best_m": 2000}, "coins": {"best_m": 2000}}   # any one is enough
-const SHIELD_PER_LEVEL := 0.03        # shield upgrade: +3% chance per cell that a power-up is a shield
+# D103 shield upgrade (owner: not more often): cells 1-6: a gentler save (the speed comes back 8% faster
+# per cell, +0.1 s safe time per cell); cells 7-12: +8% per cell that the bubble holds one more hit (48%)
+const SHIELD_GENTLE_PER_CELL := 0.08
+const SHIELD_SAFE_PER_CELL := 0.1
+const SHIELD_HOLD_PER_CELL := 0.08
 const LUCKY_PER_LEVEL := 0.04         # Lucky Coins: +4% coins per cell (+48% full)
 
 

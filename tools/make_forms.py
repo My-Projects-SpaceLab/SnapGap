@@ -23,15 +23,13 @@ OUT = os.path.join(HERE, "..", "game", "art", "forms")
 HEIGHT = 720            # stored height (px): big and sharp for the home screen
 
 
-def clean(im):
+def clean(im, bgc=(217.0, 217.0, 217.0)):
     """no floor shadow (colourless pixels in the lowest part), one piece, no white fringe, sharp"""
     a = np.asarray(im).astype(float)
     h = a.shape[0]
     rgb = a[..., :3]
     ch = rgb.max(2) - rgb.min(2)
     rows = np.arange(h)[:, None]
-    shadow = (ch < 22) & (rgb.max(2) < 215) & (rows > h * 0.9)
-    a[..., 3] = np.where(shadow, 0, a[..., 3])
     lab, sz = components(a[..., 3] > 60)
     if sz:
         k = max(sz, key=sz.get)
@@ -39,7 +37,7 @@ def clean(im):
     # un-mix the light grey background from the soft edge
     al = a[..., 3:4] / 255.0
     edge = (al > 0.02) & (al < 0.98)
-    bg = np.array([217.0, 217.0, 217.0])
+    bg = np.array(bgc, float)
     a[..., :3] = np.clip(np.where(edge, (a[..., :3] - (1 - al) * bg) / np.maximum(al, 0.05), a[..., :3]), 0, 255)
     out = Image.fromarray(a.astype(np.uint8))
     out = out.crop(out.getbbox())
@@ -75,10 +73,49 @@ def skin_pic(im, col):
     return Image.fromarray(a.astype(np.uint8))
 
 
+def bg_mask(a, tol):
+    """pixels that are the sheet's flat grey: close to the colour of the corners (all 3 channels)"""
+    h, w = a.shape[:2]
+    corners = np.concatenate([a[:20, :20].reshape(-1, 3), a[:20, -20:].reshape(-1, 3), a[-20:, :20].reshape(-1, 3), a[-20:, -20:].reshape(-1, 3)])
+    bg = np.median(corners, 0)
+    d = np.abs(a - bg).max(2)
+    return d < tol, bg
+
+
 def cut(name, n=1):
-    obs = objects(os.path.join(SRC, name + ".webp"), min_size=20000, light=190, chroma=14)
-    obs.sort(key=lambda o: o[0][0])            # left to right
-    return [clean(o[1]) for o in obs[:n]]
+    """D103: background = the exact flat grey (not 'any light colour': silver and crystal stay).
+    Grey connected to the edge goes; grey holes inside (between ear, arm, body) go too."""
+    im = Image.open(os.path.join(SRC, name + ".webp")).convert("RGB")
+    a = np.asarray(im).astype(float)
+    h, w = a.shape[:2]
+    soft, bgc = bg_mask(a, 9)
+    # the floor shadow and the AI mark are part of the background
+    rows = np.arange(h)[:, None]
+    dark_shadow = (np.abs(a - bgc).max(2) < 90) & ((a.max(2) - a.min(2)) < 30) & (rows > h * 0.72)
+    bgm = soft | dark_shadow
+    lab, sz = components(bgm)
+    outside = np.zeros_like(bgm)
+    for k, cnt in sz.items():
+        m = lab == k
+        ys, xs = np.nonzero(m)
+        touches = ys.min() == 0 or xs.min() == 0 or ys.max() == h - 1 or xs.max() == w - 1
+        if touches:
+            outside |= m
+        elif cnt > 600 and np.abs(a[m] - bgc).max(1).mean() < 4.0:   # a real gap: big and exactly grey
+            outside |= m
+    fg = ~outside
+    lab, sz = components(fg)
+    pieces = sorted([(cnt, k) for k, cnt in sz.items() if cnt > 20000], reverse=True)[:n]
+    out = []
+    for _, k in pieces:
+        m = lab == k
+        al = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.9))
+        rgba = im.convert("RGBA")
+        rgba.putalpha(al)
+        ys, xs = np.nonzero(m)
+        out.append((xs.min(), rgba.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))))
+    out.sort(key=lambda t: t[0])                # left to right
+    return [clean(o[1], bgc) for o in out]
 
 
 def main():
@@ -90,9 +127,7 @@ def main():
         pics = {"stand": stand, "side_l": side_l, "back": back, "side_r": side_r, "dizzy": dizzy}
         for k, im in pics.items():
             im.save(os.path.join(OUT, "%s_%s.png" % (form, k)))
-        for skin, col in SKINS.items():
-            for k in ("stand", "dizzy"):
-                skin_pic(pics[k], col).save(os.path.join(OUT, "%s_%s_%s.png" % (form, k, skin)))
+        # D103 owner: no skin colours for Gapster / Gaplord (their own look)
     print("form pictures:", len(os.listdir(OUT)))
 
 
