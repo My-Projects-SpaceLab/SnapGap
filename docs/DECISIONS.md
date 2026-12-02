@@ -511,3 +511,4 @@ Master    from  7000 m  [29, 53, 77, 94]
 - D104: shield upgrade also makes a power-up a shield a little more often: +2% per cell (+24% full).
 - D105: skins (gold at 5 crystals, the others with coins) are only for Gappi; when Gapster or Gaplord is played, the skin is not used anywhere (home, game over, in the run).
 - D105: Gapster and Gaplord have their own skins (own look free; Gapster Coral 2,500 / Lime 3,000 / Sky 3,500, Gaplord Ruby 4,000 / Emerald 4,500 / Sapphire 5,000). Fur only; crown / wings / galaxy stay. The Gappi screen shows the skins of the chosen form.
+- D106: form skin colouring checked zoomed in: crown / wings / diamond = connected crystal pieces (violet, Gapster's cyan, silver only beside crystal), teal shadow and fur highlights are fur; the grey glow behind Gapster's crown is removed.

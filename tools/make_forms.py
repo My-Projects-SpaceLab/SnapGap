@@ -10,7 +10,7 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -53,7 +53,7 @@ def clean(im, bgc=(217.0, 217.0, 217.0)):
     return res
 
 
-def skin_pic(im, col):
+def skin_pic(im, col, cyan_crown=False):
     """the fur takes the skin colour (light and shadow kept). Kept as drawn: the crown / wings
     (a soft band at the top, no hard line), the galaxy, dark ear linings, pink pads and cheeks."""
     a = np.asarray(im).astype(float)
@@ -64,8 +64,28 @@ def skin_pic(im, col):
     h = a.shape[0]
     rows = np.arange(h)[:, None]
     topw = np.clip((h * 0.42 - rows) / (h * 0.1), 0, 1)                 # soft, no line
-    crystal = ((b >= g - 8) & (v > 0.6)) | ((sat < 0.12) & (v > 0.82))   # cyan / violet crystal, silver
-    keep = np.maximum(topw * crystal, 0.0)
+    # D106: crown / wings = clearly blue-violet crystal or bright silver, in big connected pieces;
+    # loose fur highlights (small specks) are fur
+    violet = (b > g + 12) & (v > 0.45) & ((r > g - 10) | (v > 0.8))   # violet crystal or light glass, not teal shadow
+    cyan = (((b > g - 2) & (v > 0.62) & (sat > 0.35)) | ((b > g - 8) & (v > 0.88) & (rows < h * 0.24))) & (rows < h * 0.3) if cyan_crown else np.zeros_like(violet)   # Gapster crown (teal fur is greener, darker)
+    seed = violet | cyan
+    near = np.asarray(Image.fromarray((seed * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(11))) > 0
+    # silver / white / pink glints only right next to the crystal (white fur highlights are fur)
+    crystal = seed | (near & (((sat < 0.13) & (v > 0.7)) | ((r > g) & (v > 0.78))))
+    crystal &= topw > 0
+    lab, sz = components(crystal)
+    big = np.zeros_like(crystal)
+    for k, cnt in sz.items():
+        if cnt > 400:
+            big |= lab == k
+    # fill the holes inside the pieces (the gem's bright centre, glass highlights)
+    hole = Image.fromarray(((~big) * 255).astype(np.uint8))
+    pad = Image.new("L", (hole.width + 2, hole.height + 2), 255)
+    pad.paste(hole, (1, 1))
+    ImageDraw.floodfill(pad, (0, 0), 128)
+    inner = np.asarray(pad)[1:-1, 1:-1] == 255
+    big |= inner & ((sat < 0.12) | (b >= g - 2))
+    keep = big.astype(float) * topw
     keep = np.maximum(keep, (((v < 0.5) & (b > g + 25)) | (v < 0.22) | ((sat > 0.42) & (b > g + 25)) | (r > g + 10)).astype(float))
     keep = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.0))).astype(float) / 255
     fur = (1 - keep) * (a[..., 3] > 0)
@@ -96,7 +116,10 @@ def cut(name, n=1):
     # the floor shadow and the AI mark are part of the background
     rows = np.arange(h)[:, None]
     dark_shadow = (np.abs(a - bgc).max(2) < 90) & ((a.max(2) - a.min(2)) < 30) & (rows > h * 0.72)
-    bgm = soft | dark_shadow
+    # the crown's soft grey glow on the sheet (top of the picture): background too
+    satg = (a.max(2) - a.min(2)) / np.maximum(a.max(2), 1)
+    glow = (np.abs(a - bgc).max(2) < 28) & (satg < 0.08) & (a.max(2) < 232) & (rows < h * 0.32) & name.startswith("gapster")
+    bgm = soft | dark_shadow | glow
     lab, sz = components(bgm)
     outside = np.zeros_like(bgm)
     for k, cnt in sz.items():
@@ -106,6 +129,8 @@ def cut(name, n=1):
         if touches:
             outside |= m
         elif cnt > 600 and np.abs(a[m] - bgc).max(1).mean() < 4.0:   # a real gap: big and exactly grey
+            outside |= m
+        elif cnt > 40 and ys.max() < h * 0.35 and np.abs(a[m] - bgc).max(1).mean() < 5.0:   # grey between crown points
             outside |= m
     fg = ~outside
     lab, sz = components(fg)
@@ -134,7 +159,7 @@ def main():
         # D105 owner: Gapster and Gaplord have their OWN skins (bright, not like Gappi's, not violet)
         for skin, col in FORM_SKINS[form].items():
             for k in ("stand", "dizzy"):
-                skin_pic(pics[k], col).save(os.path.join(OUT, "%s_%s_%s.png" % (form, k, skin)))
+                skin_pic(pics[k], col, form == "gapster").save(os.path.join(OUT, "%s_%s_%s.png" % (form, k, skin)))
     print("form pictures:", len(os.listdir(OUT)))
 
 
