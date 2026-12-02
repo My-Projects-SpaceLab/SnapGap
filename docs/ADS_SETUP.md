@@ -31,6 +31,12 @@ The game has ONE ad system: `game/scripts/ads.gd`. Change `MODE` at the top of t
 ### Steam / PC
 - No ads (people buy the game, or extras).
 
+## Your real IDs (Android, in `ads.gd` LIVE_IDS)
+- App ID: `ca-app-pub-1522963200705787~9083529858` (goes in the AdMob plugin's Android settings)
+- Rewarded: `ca-app-pub-1522963200705787/2814469123`
+- Interstitial: `ca-app-pub-1522963200705787/8210266032`
+- `MODE` stays `"test"` until release; then set it to `"live"`.
+
 ## Google's test IDs (already in `ads.gd`, public, safe)
 - Android rewarded `ca-app-pub-3940256099942544/5224354917`, interstitial `ca-app-pub-3940256099942544/1033173712`
 - iOS rewarded `ca-app-pub-3940256099942544/1712485313`, interstitial `ca-app-pub-3940256099942544/4411468910`

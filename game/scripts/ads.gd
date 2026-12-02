@@ -22,10 +22,10 @@ const TEST_IDS := {
 	"Android": {"rewarded": "ca-app-pub-3940256099942544/5224354917", "interstitial": "ca-app-pub-3940256099942544/1033173712"},
 	"iOS": {"rewarded": "ca-app-pub-3940256099942544/1712485313", "interstitial": "ca-app-pub-3940256099942544/4411468910"},
 }
-# YOUR real ad unit IDs go here when the AdMob account exists (owner). The App ID goes in the
-# plugin's export settings, not here (docs/ADS_SETUP.md).
+# YOUR real ad unit IDs (owner's AdMob account). The App ID goes in the plugin's export settings,
+# not here (docs/ADS_SETUP.md). Android App ID: ca-app-pub-1522963200705787~9083529858
 const LIVE_IDS := {
-	"Android": {"rewarded": "", "interstitial": ""},
+	"Android": {"rewarded": "ca-app-pub-1522963200705787/2814469123", "interstitial": "ca-app-pub-1522963200705787/8210266032"},
 	"iOS": {"rewarded": "", "interstitial": ""},
 }
 # D110 owner: between-runs ad on the 4th game, only if no ad at all was watched in the last 3 games
