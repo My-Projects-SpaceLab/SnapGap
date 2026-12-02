@@ -60,6 +60,7 @@ var run_time := 0.0
 var origin := 0.0                # px where this run started (tutorial flows into the run)
 var tscale := 1.0                # game time scale, eased (near-miss slow-mo)
 var coins_run := 0
+var run_ad_bonus := 0           # D113: Extra Life coins in this run (no Lucky Coins on them)
 var coins_total := 0
 var air_learned := 0             # air holes passed ever; coach shows until 3
 var last_pattern := ""
@@ -401,6 +402,7 @@ func reset_world() -> void:
 	origin = 0.0
 	tscale = 1.0
 	coins_run = 0
+	run_ad_bonus = 0
 	last_pattern = ""
 	wall_streak = 0
 	rest_short = true
@@ -462,6 +464,7 @@ func continue_into_run() -> void:
 	last_pattern = ""
 	wall_streak = 0
 	coins_run = 0
+	run_ad_bonus = 0
 	next_breather_m = Tuning.BREATHER_FIRST_M
 	next_power_m = Tuning.POWER_FIRST_M
 	next_spawn_x = px + 20.0
@@ -1384,7 +1387,8 @@ func revive() -> void:
 	slow_t = Tuning.SHIELD_RECOVER_S * 0.5
 	state = "play"
 	if bonus > 0:
-		coins_total += bonus                 # D110: the 2nd / 3rd extra life also gives coins
+		coins_run += bonus                   # D113: into this run's coins (seen while playing and on the card)
+		run_ad_bonus += bonus
 		say("EXTRA LIFE!  +%d COINS" % bonus, Color(0.5, 1.0, 0.7))
 	else:
 		say("EXTRA LIFE!", Color(0.5, 1.0, 0.7))
@@ -2545,7 +2549,7 @@ func die(cause: String, o) -> void:
 		coins_raw = coins_run
 		var lucky := int(upgrades.get("coins", 0))
 		if lucky > 0:
-			coins_run += int(round(coins_run * Tuning.LUCKY_PER_LEVEL * lucky))   # D99 store: Lucky Coins
+			coins_run += int(round((coins_run - run_ad_bonus) * Tuning.LUCKY_PER_LEVEL * lucky))   # D99 store: Lucky Coins
 		coins_total += prog.end_run(rm, coins_run, rm > best_m, items)
 		reward_t = 0.0
 		best_m = maxf(best_m, rm)

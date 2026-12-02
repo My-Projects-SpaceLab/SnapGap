@@ -539,3 +539,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Challenges: the scroll is the size of the bottom buttons (70), under the ad line (it moves up when the line is gone).
 - Coins count up when they increase: the home and menu coin chip pops and shows "+N" rising, and the game-over card's coins count up from 0 (and again after x2 Coins). Spending shows at once.
 - Skins screen: the skin boxes are smaller (130 high, 142 apart) so both rows sit inside the frame. Wide pictures (Gapster) are cut to the middle in the small box.
+
+## D113 — Extra Life coins go into the run (2026-12-03, owner)
+- The +50 / +100 from the 2nd and 3rd Extra Life are added to this run's coins: you see them while playing and they count up on the next game-over card, then go home with the run. Before, they were added straight to the total (seen only at home). Lucky Coins doesn't multiply them.
