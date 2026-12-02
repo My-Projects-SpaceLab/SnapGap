@@ -180,10 +180,10 @@ const DIFF_RHYTHMS := [
 const POWER_ABOVE_COINS := 0.25
 const POWER_R := 0.35
 const POWERS := {
-	"magnet": {"time": 8.0, "color": Color(1.0, 0.4, 0.8)},     # pulls coins in
+	"magnet": {"time": 7.0, "color": Color(1.0, 0.4, 0.8)},     # pulls coins in
 	"shield": {"time": -1.0, "color": Color(0.4, 1.0, 0.6)},    # protects you until you get hit once
 	"auto": {"time": 7.0, "color": Color(0.75, 0.5, 1.0), "from_m": 1000.0, "from_m_later": 500.0},   # first game: 1,000 m; every game after: 500 m   # Perfect holes by themselves, on the ground or in a jump (you still jump)
-	"double": {"time": 10.0, "color": Color(1.0, 0.85, 0.2)},   # score x2 (and coins x2)
+	"double": {"time": 7.0, "color": Color(1.0, 0.85, 0.2)},   # score x2 (and coins x2)
 }
 const POWER_LABELS := {"magnet": "M", "shield": "S", "auto": "A", "double": "x2"}
 const POWER_NAMES := {"magnet": "MAGNET", "shield": "SHIELD", "auto": "AUTO HOLE", "double": "DOUBLE SCORE"}
@@ -392,12 +392,22 @@ const LAND_LOOP_M := 7000.0
 const GOLD_SKIN_ITEMS := 5           # D89 owner: 5 crystals unlock gold Gappi
 # D94 menus
 const LOADING_S := 1.8               # the loading picture shows at least this long (tap skips)
-const SKINS := [                     # look only (no power). Gold: 5 crystals; the others cost coins
+const SKINS := [                     # D98: look only (no power). Gold: 5 crystals; the others cost coins
 	{"id": "normal", "name": "Gappi", "accent": Color(0.45, 0.85, 0.8)},
 	{"id": "gold", "name": "Gold", "crystals": 5, "accent": Color(1.0, 0.78, 0.35)},
-	{"id": "pink", "name": "Pink", "coins": 500, "accent": Color(1.0, 0.6, 0.75)},
-	{"id": "lilac", "name": "Lilac", "coins": 800, "accent": Color(0.75, 0.62, 1.0)},
+	{"id": "pink", "name": "Pink", "coins": 1000, "accent": Color(1.0, 0.6, 0.75)},
+	{"id": "lilac", "name": "Lilac", "coins": 1500, "accent": Color(0.75, 0.62, 1.0)},
+	{"id": "cream", "name": "Cream", "coins": 1800, "accent": Color(1.0, 0.92, 0.78)},
+	{"id": "peach", "name": "Peach", "coins": 2000, "accent": Color(1.0, 0.72, 0.55)},
 ]
+# D98 evolution forms: crystals unlock them (FORMS); the king (Gaplord) can also be bought, at a high
+# price (hard to earn). Unlocked forms can be switched freely on the Gappi screen.
+const FORM_COINS := {2: 6000}
+# D98 store: magnet, double score and auto hole last 7 s; each upgrade level makes them last longer.
+# The player sees only the level bar (not the seconds).
+const UPGRADABLE := ["magnet", "double", "auto"]
+const UPGRADE_TIMES := [7.0, 10.0, 14.0, 15.0, 19.0]      # level 0 (start) .. 4
+const UPGRADE_PRICES := [500, 1000, 1500, 2500]          # price of level 1 .. 4
 
 
 static func land_at(m: float) -> String:

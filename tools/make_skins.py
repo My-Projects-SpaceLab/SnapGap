@@ -14,7 +14,7 @@ from cutout import components  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "game", "art", "gappi")
-SKINS = {"gold": (255, 208, 130), "pink": (255, 196, 214), "lilac": (214, 192, 255)}   # skin -> fur colour (D94)
+SKINS = {"gold": (255, 208, 130), "pink": (255, 196, 214), "lilac": (214, 192, 255), "cream": (255, 238, 212), "peach": (255, 190, 150)}   # skin -> fur colour (D94)
 SKIP = ("shield.png",)
 
 

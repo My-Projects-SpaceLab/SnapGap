@@ -137,6 +137,9 @@ var music_vol := 0.7
 var vib_on := true
 var settings_back := "ready"     # D94: where the settings screen returns to
 var skin_sel := "normal"         # D96: the skin shown big on the Gappi screen
+var upgrades := {}               # D98: power-up -> store level (saved)
+var form_sel := -1               # D98: the evolution form the player picked (-1 = highest)
+var forms_bought: Array = []     # D98: forms bought with coins (the king)
 var unlock_pending := ""         # D96: a skin unlocked this run: shown as a popup at game over
 var last_ui_pos := Vector2.ZERO
 var new_best_run := false        # D94: this run beat the best distance (game over panel)
@@ -191,7 +194,7 @@ func setup_menu_layer() -> void:
 
 func menu_covers() -> bool:
 	## the home picture covers the whole screen: no need to draw the game under it
-	return state in ["loading", "ready", "skins"] or (state == "settings" and settings_back == "ready")
+	return state in ["loading", "ready", "skins", "shop"] or (state == "settings" and settings_back == "ready")
 
 
 func blur_on() -> bool:
@@ -249,7 +252,7 @@ func load_sprites() -> void:
 		var tex = load("res://art/gappi/%s.png" % n)
 		if tex is Texture2D:
 			spr[n] = smooth_tex(tex)
-		for sk in ["gold", "pink", "lilac"]:
+		for sk in ["gold", "pink", "lilac", "cream", "peach"]:
 			if ResourceLoader.exists("res://art/gappi/%s/%s.png" % [sk, n]):
 				var gt = load("res://art/gappi/%s/%s.png" % [sk, n])
 				if gt is Texture2D:
@@ -283,6 +286,9 @@ func load_save() -> void:
 	sound_on = cf.get_value("p", "sound_on", true)
 	music_vol = cf.get_value("p", "music_vol", 0.7)
 	vib_on = cf.get_value("p", "vib_on", true)
+	upgrades = cf.get_value("p", "upgrades", {})
+	form_sel = cf.get_value("p", "form_sel", -1)
+	forms_bought = cf.get_value("p", "forms_bought", [])
 	runs_done = cf.get_value("p", "runs_done", 0)
 	section_deaths = cf.get_value("p", "section_deaths", {})
 	intros_seen = cf.get_value("p", "intros_seen", [])
@@ -307,6 +313,9 @@ func write_save() -> void:
 	cf.set_value("p", "sound_on", sound_on)
 	cf.set_value("p", "music_vol", music_vol)
 	cf.set_value("p", "vib_on", vib_on)
+	cf.set_value("p", "upgrades", upgrades)
+	cf.set_value("p", "form_sel", form_sel)
+	cf.set_value("p", "forms_bought", forms_bought)
 	cf.set_value("p", "runs_done", runs_done)
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
@@ -970,12 +979,27 @@ func ui_buttons() -> Array:
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			var gp := gappi_panel()
 			out.append({"id": "skin_action", "rect": Rect2(gp.position.x * 0.5 - 150, gp.end.y - 70, 300, 64), "label": ""})
+			for k in Tuning.FORMS.size():
+				var fx := lerpf(gp.position.x + 120, gp.end.x - 120, float(k) / float(Tuning.FORMS.size() - 1))
+				out.append({"id": "form_%d" % k, "rect": Rect2(fx - 42, gp.position.y + 78, 84, 84), "label": ""})
 			for k in Tuning.SKINS.size():
-				out.append({"id": "skin_" + Tuning.SKINS[k]["id"], "rect": Rect2(gp.position.x + 30 + k * 168.0, gp.position.y + 250, 152, 300), "label": Tuning.SKINS[k]["name"]})
+				var col := k % 3
+				var row := k / 3
+				out.append({"id": "skin_" + Tuning.SKINS[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 262 + row * 160.0, 200, 148), "label": Tuning.SKINS[k]["name"]})
+		"shop":
+			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
+			var sp := shop_panel()
+			for k in Tuning.UPGRADABLE.size():
+				out.append({"id": "up_" + Tuning.UPGRADABLE[k], "rect": Rect2(sp.end.x - 270, sp.position.y + 70 + k * 150.0 + 40, 230, 66), "label": ""})
 		"edit":
 			out.append({"id": "edit_done", "rect": Rect2(cx - 110, 20, 220, 56), "label": "DONE"})
 			out.append({"id": "edit_reset", "rect": Rect2(cx - 110, 86, 220, 46), "label": "RESET"})
 	return out
+
+
+func shop_panel() -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x * 0.5 - 470, 110, 940, 540)
 
 
 func gappi_panel() -> Rect2:
@@ -1033,6 +1057,12 @@ func ui_press(id: String) -> void:
 	if id == "skin_action":
 		press_skin(skin_sel)
 		return
+	if id.begins_with("form_"):
+		press_form(int(id.substr(5)))
+		return
+	if id.begins_with("up_"):
+		press_upgrade(id.substr(3))
+		return
 	if id.begins_with("skin_"):
 		skin_sel = id.substr(5)              # D96: a tile shows that skin big; the button acts
 		return
@@ -1048,7 +1078,7 @@ func ui_press(id: String) -> void:
 			reset_world()
 			state = "ready"
 		"shop":
-			say("The shop is coming soon", Color(0.8, 0.9, 1.0))
+			state = "shop"
 		"trophies":
 			say("Trophies are coming soon", Color(0.8, 0.9, 1.0))
 		"second_life":
@@ -1113,6 +1143,41 @@ func ui_press(id: String) -> void:
 		"edit_reset":
 			btn_jump = Rect2(0.03, 0.60, 0.17, 0.32)
 			btn_throw = Rect2(0.80, 0.60, 0.17, 0.32)
+
+
+func press_form(i: int) -> void:
+	## D98: an unlocked form becomes the one you play with; the king can be bought (hard)
+	if form_unlocked(i):
+		form_sel = i
+		write_save()
+		return
+	if Tuning.FORM_COINS.has(i):
+		var price: int = Tuning.FORM_COINS[i]
+		if coins_total >= price:
+			coins_total -= price
+			forms_bought.append(i)
+			form_sel = i
+			write_save()
+			say("%s IS YOURS!" % String(Tuning.FORMS[i]["name"]), Color(1.0, 0.85, 0.45))
+		else:
+			say("%d crystals, or %d coins" % [int(Tuning.FORMS[i]["items"]), price], Color(1.0, 0.8, 0.8))
+	else:
+		say("Collect %d crystals" % int(Tuning.FORMS[i]["items"]), Color(0.8, 0.75, 1.0))
+
+
+func press_upgrade(k: String) -> void:
+	## D98: next level of a power-up (lasts longer)
+	var lvl := int(upgrades.get(k, 0))
+	if lvl >= Tuning.UPGRADE_PRICES.size():
+		return
+	var price: int = Tuning.UPGRADE_PRICES[lvl]
+	if coins_total >= price:
+		coins_total -= price
+		upgrades[k] = lvl + 1
+		write_save()
+		play("bullseye", 1.4)
+	else:
+		say("You need %d more coins" % (price - coins_total), Color(1.0, 0.7, 0.7))
 
 
 func press_skin(id: String) -> void:
@@ -1669,12 +1734,19 @@ func block_landing(prev_y: float) -> float:
 	return best
 
 
+func power_time(k: String) -> float:
+	## D98: how long a power-up lasts, with the store upgrade level
+	if Tuning.UPGRADABLE.has(k):
+		return Tuning.UPGRADE_TIMES[clampi(int(upgrades.get(k, 0)), 0, Tuning.UPGRADE_TIMES.size() - 1)]
+	return float(Tuning.POWERS[k]["time"])
+
+
 func activate_power(k: String) -> void:
 	var col: Color = Tuning.POWERS[k]["color"]
 	if k == "shield":
 		shield_on = true
 	else:
-		power_t[k] = Tuning.POWERS[k]["time"]
+		power_t[k] = power_time(k)
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, col, 18, 4.0)
 	play("bullseye", 1.3)
 
@@ -3121,12 +3193,18 @@ func draw_wall_drawn(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
 
 
+func form_unlocked(i: int) -> bool:
+	return items >= int(Tuning.FORMS[i]["items"]) or forms_bought.has(i)
+
+
 func gappi_form() -> int:
-	## D67: which form to draw, from the crystal shards collected
+	## D67: which form to draw. D98: the player may pick any unlocked form (form_sel); -1 = the highest
 	var f := 0
 	for i in Tuning.FORMS.size():
-		if items >= int(Tuning.FORMS[i]["items"]):
+		if form_unlocked(i):
 			f = i
+	if form_sel >= 0 and form_sel <= f and form_unlocked(form_sel):
+		return form_sel
 	return f
 
 
@@ -3463,7 +3541,7 @@ func draw_hud(v: Dictionary) -> void:
 		draw_circle(c2, 18, Color(col.r, col.g, col.b, 0.35))
 		var frac := 1.0
 		if power_t.has(k):
-			frac = clampf(power_t[k] / Tuning.POWERS[k]["time"], 0.0, 1.0)
+			frac = clampf(power_t[k] / power_time(k), 0.0, 1.0)
 		draw_arc(c2, 20, -PI / 2, -PI / 2 + TAU * frac, 32, col, 4)
 		text(Tuning.POWER_LABELS[k], c2, 16, Color.WHITE)
 		# D66: a depleting bar with the name (the shield has no timer: it lasts until it saves you)

@@ -10,6 +10,7 @@ const Tuning = preload("res://scripts/tuning.gd")
 var m                              # the game (main.gd)
 var tex = {}
 var icons = {}
+var kit = {}
 var f5: Font
 var f6: Font
 var f7: Font
@@ -24,15 +25,27 @@ func _ready() -> void:
 	m = get_parent()
 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
 			"switch_on", "switch_off", "tile", "tile_strong",
-			"stand_normal", "stand_gold", "stand_pink", "stand_lilac"]:
+			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach"]:
 		var t = load("res://art/ui/%s.png" % n)
 		if t is Texture2D:
 			tex[n] = m.smooth_tex(t)
-	for n in ["back", "bag", "bunny", "check", "close", "code", "controls", "gap", "gear", "globe", "home",
+	# D98: the owner's HD kit (art/ui/kit): round icons, frame, pills, switches, segments, bar
+	for n in ["back", "shop", "skins", "check", "close", "code", "controls", "gap", "gear", "globe", "home",
 			"lock", "move", "music", "pause", "play", "replay", "sound", "trophy", "vibrate"]:
-		var t = load("res://art/ui/icons/%s.png" % n)
+		var t = load("res://art/ui/kit/%s.png" % n)
 		if t is Texture2D:
 			icons[n] = m.smooth_tex(t)
+	for n in ["frame", "pill_dark", "pill_light", "switch_on", "switch_off", "round", "round_gem", "seg_on", "seg_off", "bar"]:
+		var t = load("res://art/ui/kit/%s.png" % n)
+		if t is Texture2D:
+			kit[n] = m.smooth_tex(t)
+	for n in ["stand_cream", "stand_peach"]:
+		var t = load("res://art/ui/%s.png" % n)
+		if t is Texture2D:
+			tex[n] = m.smooth_tex(t)
+	for k in ["magnet", "double", "auto"]:
+		if m.wtex.has("power_" + k):
+			tex["power_" + k] = m.wtex["power_" + k]
 	f5 = _font(500)
 	f6 = _font(600)
 	f7 = _font(700)
@@ -64,9 +77,40 @@ func sbox(bg: Color, border: Color, bw: int, r: int, shadow := 0) -> StyleBoxFla
 
 
 func panel(r: Rect2, rad := 32, dark := false) -> void:
-	## glass panel: a soft veil, a fine light rim, a soft shadow. No shine bar.
-	var veil = Color(0.07, 0.08, 0.22, 0.62) if dark else Color(0.72, 0.78, 1.0, 0.12)
-	draw_style_box(sbox(veil, Color(1, 1, 1, 0.3), 1, rad, 26), r)
+	## D98: the owner's ornate frame around a soft dark glass inside
+	draw_style_box(sbox(Color(0.06, 0.07, 0.2, 0.78 if dark else 0.62), Color(0, 0, 0, 0), 0, rad, 26), r.grow(-6))
+	var f = kit.get("frame")
+	if f == null:
+		draw_style_box(sbox(Color(0, 0, 0, 0), Color(1, 1, 1, 0.3), 1, rad), r)
+		return
+	nine(f, r.grow(18), Vector2(200, 235), minf(1.0, minf(r.size.x / 520.0, r.size.y / 560.0)) * 0.62)
+
+
+func nine(t: Texture2D, r: Rect2, corner: Vector2, k: float) -> void:
+	## nine-slice: the four corners keep their shape (scaled by k), the edges stretch, no middle
+	var ts = t.get_size()
+	var c = corner
+	var ck = c * k
+	var midw = maxf(r.size.x - 2 * ck.x, 0.0)
+	var midh = maxf(r.size.y - 2 * ck.y, 0.0)
+	var sx = [0.0, c.x, ts.x - c.x]
+	var sw = [c.x, ts.x - 2 * c.x, c.x]
+	var sy = [0.0, c.y, ts.y - c.y]
+	var sh = [c.y, ts.y - 2 * c.y, c.y]
+	var dx = [r.position.x, r.position.x + ck.x, r.end.x - ck.x]
+	var dw = [ck.x, midw, ck.x]
+	var dy = [r.position.y, r.position.y + ck.y, r.end.y - ck.y]
+	var dh = [ck.y, midh, ck.y]
+	for j in 3:
+		for i in 3:
+			if i == 1 and j == 1:
+				continue
+			var src = Rect2(sx[i], sy[j], sw[i], sh[j])
+			if i == 1:
+				src = Rect2(c.x, sy[j], 2, sh[j])          # a plain bit of the edge, stretched
+			if j == 1:
+				src = Rect2(sx[i], c.y, sw[i], 2)
+			draw_texture_rect_region(t, Rect2(dx[i], dy[j], dw[i], dh[j]), src)
 
 
 func chip(r: Rect2) -> void:
@@ -104,14 +148,14 @@ func cover(t: Texture2D) -> Rect2:
 
 func pill(r: Rect2, kind: String, label: String, fs := 26, glyph := "") -> void:
 	## kind "primary" (gradient) or "glass"; the round ends stay round at any width
-	var t = tex.get("btn_" + kind)
+	var t = kit.get("pill_light" if kind == "primary" else "pill_dark")
 	if t == null:
 		draw_style_box(sbox(VIOLET if kind == "primary" else Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.3), 1, int(r.size.y * 0.5)), r)
 	else:
 		var ts = t.get_size()
-		var k = r.size.y / 112.0
-		var pad = 30.0
-		var cap = pad + 56.0
+		var k = r.size.y / 100.0                   # the pill body is 100 px tall in the kit picture
+		var pad = 18.0
+		var cap = 120.0
 		var top = r.position.y - pad * k
 		var hh = ts.y * k
 		var lw = cap * k
@@ -133,20 +177,26 @@ func pill(r: Rect2, kind: String, label: String, fs := 26, glyph := "") -> void:
 		txt(label, c, fs, 6)
 
 
+const ALIAS = {"bag": "shop", "bunny": "skins"}
+
+
 func icon(glyph_name: String, c: Vector2, s: float, col := Color.WHITE) -> void:
-	var t = icons.get(glyph_name)
+	var t = icons.get(ALIAS.get(glyph_name, glyph_name))
 	if t != null:
 		draw_texture_rect(t, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, col)
 
 
-func round_btn(r: Rect2, glyph: String, strong := false, gs := 0.5) -> void:
-	var t = tex.get("tile_strong" if strong else "tile")
+func round_btn(r: Rect2, glyph: String, strong := false, _gs := 0.5) -> void:
+	## D98: the owner's round icons are whole buttons; an empty one is the plain (or gem) ring
+	var s = r.size.x * 1.18
+	if glyph != "" and icons.has(ALIAS.get(glyph, glyph)):
+		icon(glyph, r.get_center(), s)
+		return
+	var t = kit.get("round_gem" if strong else "round")
 	if t != null:
-		var k = r.size.x / 112.0
-		draw_texture_rect(t, Rect2(r.position - Vector2(24, 24) * k, t.get_size() * k), false)
+		draw_texture_rect(t, Rect2(r.get_center() - Vector2(s, s) * 0.5 * 124.0 / 98.0, Vector2(s, s) * 124.0 / 98.0), false)
 	else:
 		draw_circle(r.get_center(), r.size.x * 0.5, Color(0.1, 0.1, 0.3, 0.6))
-	icon(glyph, r.get_center(), r.size.x * gs)
 
 
 func coin(c: Vector2, s: float) -> void:
@@ -189,14 +239,11 @@ func sparkle(c: Vector2, s: float, a: float) -> void:
 
 
 func switch_at(row: Rect2, on: bool) -> void:
-	var t = tex.get("switch_on" if on else "switch_off")
+	var t = kit.get("switch_on" if on else "switch_off")
 	if t == null:
 		return
-	var k = 1.0
-	var w = 68.0
-	var h = 38.0
-	var pos = Vector2(row.end.x - 10 - w, row.get_center().y - h * 0.5) - Vector2(30, 30) * k
-	draw_texture_rect(t, Rect2(pos, t.get_size() * k), false)
+	var sz = t.get_size() * 0.58
+	draw_texture_rect(t, Rect2(Vector2(row.end.x - 10 - sz.x, row.get_center().y - sz.y * 0.5), sz), false)
 
 
 func gappi_tex(skin: String):
@@ -241,6 +288,8 @@ func _draw() -> void:
 			draw_settings()
 		"skins":
 			draw_gappi()
+		"shop":
+			draw_shop()
 	if m.state != "play" and m.msg_t > 0.0:
 		var s: Vector2 = get_viewport_rect().size
 		var c: Color = m.msg_col
@@ -435,7 +484,7 @@ func draw_settings() -> void:
 		if not first:
 			draw_line(Vector2(r.position.x + 52, r.position.y), Vector2(r.end.x, r.position.y), Color(1, 1, 1, 0.1), 1)
 		first = false
-		icon(settings_icon(id), Vector2(r.position.x + 22, r.get_center().y), 26, SOFT)
+		icon(settings_icon(id), Vector2(r.position.x + 22, r.get_center().y), 46)
 		txt(b["label"], Vector2(r.position.x + 52, r.get_center().y), 24, 5, Color.WHITE, "l", false)
 		var vx = r.end.x - 12
 		match id:
@@ -474,12 +523,12 @@ func _value(vx: float, r: Rect2, s: String) -> void:
 
 
 func draw_gappi() -> void:
-	## D96: one page: Gappi big (left) with the action under it; evolution path + skins (right)
-	var s: Vector2 = get_viewport_rect().size
+	## D96 / D98: one page. Left: the chosen skin big + one action. Right: evolution (tap an unlocked
+	## form to play with it; locks show what is left) and the skins (tap one to see it big).
 	var t = float(Time.get_ticks_msec()) / 1000.0
 	if tex.has("bg_home_blur"):
 		draw_texture_rect(tex["bg_home_blur"], cover(tex["bg_home_blur"]), false)
-	round_btn(btn("back"), "back", false, 0.42)
+	round_btn(btn("back"), "back")
 	txt("Gappi", Vector2(110, 50), 36, 7, Color.WHITE, "l")
 	top_chips(26)
 	var gp: Rect2 = m.gappi_panel()
@@ -487,12 +536,11 @@ func draw_gappi() -> void:
 	var d = m.skin_def(sel)
 	var acc: Color = d.get("accent", Color.WHITE)
 	var owned: bool = m.skins_owned.has(sel)
-	# --- left: the selected skin, big ---
-	var lc = Vector2((gp.position.x) * 0.5, 0)
-	var foot = Vector2(lc.x, 500)
+	# --- left ---
+	var foot = Vector2(gp.position.x * 0.5, 500)
 	draw_set_transform(foot, 0.0, Vector2(1.0, 0.22))
-	draw_circle(Vector2.ZERO, 150, Color(acc.r, acc.g, acc.b, 0.16))
-	draw_circle(Vector2.ZERO, 95, Color(acc.r, acc.g, acc.b, 0.18))
+	draw_circle(Vector2.ZERO, 150, Color(acc.r, acc.g, acc.b, 0.14))
+	draw_circle(Vector2.ZERO, 95, Color(acc.r, acc.g, acc.b, 0.16))
 	draw_set_transform(Vector2.ZERO)
 	var g = gappi_tex(sel)
 	if g != null:
@@ -500,81 +548,159 @@ func draw_gappi() -> void:
 		var w = h * g.get_size().x / g.get_size().y
 		draw_texture_rect(g, Rect2(foot.x - w * 0.5, foot.y + 18 - h, w, h), false, Color.WHITE if owned else Color(0.45, 0.45, 0.58))
 		if not owned:
-			icon("lock", Vector2(foot.x, foot.y - 160), 64, Color(1, 1, 1, 0.92))
+			icon("lock", Vector2(foot.x, foot.y - 160), 76)
 	txt(String(d.get("name", "")), Vector2(foot.x, 556), 34, 7)
-	var status = "Equipped" if m.skin == sel else ("Owned" if owned else ("%d coins" % int(d["coins"]) if d.has("coins") else "Collect %d crystals" % int(d.get("crystals", 0))))
-	txt(status, Vector2(foot.x, 590), 18, 5, SOFT, "c", false)
 	var ar = btn("skin_action")
 	if m.skin == sel:
-		pill(ar, "glass", "Equipped", 24, "check")
+		pill(ar, "dark", "Equipped", 24)
 	elif owned:
-		pill(ar, "primary", "Use", 26, "check")
+		pill(ar, "primary", "Use", 26)
 	elif d.has("coins"):
 		pill(ar, "primary", "", 26)
-		coin(ar.get_center() + Vector2(-56, 0), 30)
-		txt("Buy  %d" % int(d["coins"]), ar.get_center() + Vector2(14, 0), 26, 6)
+		coin(ar.get_center() + Vector2(-50, 0), 30)
+		txt(_num(int(d["coins"])), ar.get_center() + Vector2(14, 0), 26, 7)
 	else:
-		pill(ar, "glass", "%d / %d" % [mini(m.items, int(d.get("crystals", 0))), int(d.get("crystals", 0))], 24)
-		crystal(ar.get_center() + Vector2(-62, 0), 24)
-	# --- right: evolution + skins ---
+		pill(ar, "dark", "", 24)
+		crystal(ar.get_center() + Vector2(-44, 0), 24)
+		txt("%d / %d" % [mini(m.items, int(d.get("crystals", 0))), int(d.get("crystals", 0))], ar.get_center() + Vector2(14, 0), 24, 6)
+	# --- right ---
 	panel(gp, 32, true)
-	txt("EVOLUTION", Vector2(gp.position.x + 30, gp.position.y + 36), 16, 6, SOFT, "l", false)
+	txt("EVOLUTION", Vector2(gp.position.x + 40, gp.position.y + 40), 16, 6, SOFT, "l", false)
 	var forms = Tuning.FORMS
-	var nx0 = gp.position.x + 110
-	var nx1 = gp.end.x - 110
-	var ny = gp.position.y + 120
-	var items: int = m.items
-	draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 3), Rect2(nx0, ny - 3, nx1 - nx0, 6))
-	var segs = forms.size() - 1
-	for i in segs:
-		var a0 = int(forms[i]["items"])
-		var a1 = int(forms[i + 1]["items"])
-		var f = clampf(float(items - a0) / float(maxi(a1 - a0, 1)), 0.0, 1.0)
-		var xa = lerpf(nx0, nx1, float(i) / segs)
-		var xb = lerpf(nx0, nx1, float(i + 1) / segs)
-		if f > 0.0:
-			draw_style_box(sbox(SKY.lerp(VIOLET, 0.35), Color(0, 0, 0, 0), 0, 3), Rect2(xa, ny - 3, (xb - xa) * f, 6))
-	for i in forms.size():
-		var x = lerpf(nx0, nx1, float(i) / segs)
-		var need = int(forms[i]["items"])
-		var got = items >= need
-		var nr = Rect2(x - 40, ny - 40, 80, 80)
-		round_btn(nr, "", got)
+	var n = forms.size()
+	var x0 = gp.position.x + 120
+	var x1 = gp.end.x - 120
+	var by = gp.position.y + 120
+	# progress bar (owner's kit) under the three forms
+	progress_bar(Rect2(x0, by - 14, x1 - x0, 28), _evo_fill(x0, x1))
+	var cur: int = m.gappi_form()
+	for i in n:
+		var r = btn("form_%d" % i)
+		var got: bool = m.form_unlocked(i)
+		var gx = r.get_center()
+		if i == cur:
+			draw_circle(gx, 56, Color(1.0, 0.85, 0.5, 0.18))
+		round_btn(r, "", got)
 		if got:
 			for k in i + 1:
-				crystal(Vector2(x + (k - i * 0.5) * 16.0, ny), 22)
+				crystal(gx + Vector2((k - i * 0.5) * 16.0, 0), 24)
 		else:
-			icon("lock", Vector2(x, ny), 30, Color(1, 1, 1, 0.85))
-		var nm = String(forms[i]["name"]).capitalize()
-		txt(nm, Vector2(x, ny + 62), 22, 6, Color.WHITE if got else SOFT, "c", false)
-		txt("start" if need == 0 else ("%d / %d" % [mini(items, need), need] if not got else "%d crystals" % need), Vector2(x, ny + 88), 16, 5, SOFT, "c", false)
-	txt("SKINS", Vector2(gp.position.x + 30, gp.position.y + 230), 16, 6, SOFT, "l", false)
+			icon("lock", gx, 62)
+		txt(String(forms[i]["name"]).capitalize(), Vector2(gx.x, gx.y + 64), 21, 6, Color.WHITE if got else SOFT, "c", false)
+		var sub = "playing" if i == cur else ("tap to play" if got else "%d crystals" % int(forms[i]["items"]))
+		if not got and Tuning.FORM_COINS.has(i):
+			sub = "%d crystals or %s coins" % [int(forms[i]["items"]), _num(int(Tuning.FORM_COINS[i]))]
+		txt(sub, Vector2(gx.x, gx.y + 88), 15, 5, GOLD if i == cur else SOFT, "c", false)
+	txt("SKINS", Vector2(gp.position.x + 40, gp.position.y + 236), 16, 6, SOFT, "l", false)
 	for sd in Tuning.SKINS:
 		var id: String = sd["id"]
 		var r = btn("skin_" + id)
 		var a: Color = sd["accent"]
 		var own: bool = m.skins_owned.has(id)
 		var chosen = sel == id
-		draw_style_box(sbox(Color(1, 1, 1, 0.06 if chosen else 0.03), Color(a.r, a.g, a.b, 0.95) if chosen else Color(1, 1, 1, 0.16), 2 if chosen else 1, 22), r)
+		draw_style_box(sbox(Color(1, 1, 1, 0.07 if chosen else 0.03), Color(a.r, a.g, a.b, 0.95) if chosen else Color(1, 1, 1, 0.14), 2 if chosen else 1, 18), r)
 		var gt = gappi_tex(id)
 		if gt != null:
 			var ts = gt.get_size()
-			var src = Rect2(0, 0, ts.x, ts.y * 0.86)
-			var h = 190.0
+			var src = Rect2(0, 0, ts.x, ts.y * 0.62)
+			var h = 96.0
 			var w = h * src.size.x / src.size.y
-			draw_texture_rect_region(gt, Rect2(r.get_center().x - w * 0.5, r.position.y + 16, w, h), src, Color.WHITE if own else Color(0.42, 0.42, 0.55))
-		if not own:
-			icon("lock", Vector2(r.get_center().x, r.position.y + 110), 38, Color(1, 1, 1, 0.9))
-		txt(String(sd["name"]), Vector2(r.get_center().x, r.end.y - 72), 22, 6, Color.WHITE, "c", false)
-		var ly = r.end.y - 38
+			draw_texture_rect_region(gt, Rect2(r.position.x + 14, r.position.y + 14, w, h), src, Color.WHITE if own else Color(0.42, 0.42, 0.55))
+			if not own:
+				icon("lock", Vector2(r.position.x + 14 + w * 0.5, r.position.y + 62), 44)
+		var tx = r.position.x + 108
+		txt(String(sd["name"]), Vector2(tx, r.position.y + 40), 22, 6, Color.WHITE, "l", false)
+		var ly = r.position.y + 76
 		if m.skin == id:
-			icon("check", Vector2(r.get_center().x - 34, ly), 18, Color(0.55, 0.95, 0.75))
-			txt("Equipped", Vector2(r.get_center().x + 8, ly), 16, 5, Color(0.55, 0.95, 0.75), "c", false)
+			icon("check", Vector2(tx + 12, ly), 26)
+			txt("On", Vector2(tx + 32, ly), 17, 5, Color(0.6, 0.95, 0.75), "l", false)
 		elif own:
-			txt("Owned", Vector2(r.get_center().x, ly), 16, 5, SOFT, "c", false)
+			txt("Owned", Vector2(tx, ly), 17, 5, SOFT, "l", false)
 		elif sd.has("coins"):
-			coin(Vector2(r.get_center().x - 26, ly), 20)
-			txt(str(sd["coins"]), Vector2(r.get_center().x + 10, ly), 17, 6, GOLD, "c", false)
+			coin(Vector2(tx + 11, ly), 22)
+			txt(_num(int(sd["coins"])), Vector2(tx + 28, ly), 18, 6, GOLD, "l", false)
 		else:
-			crystal(Vector2(r.get_center().x - 22, ly), 16)
-			txt("%d" % int(sd.get("crystals", 0)), Vector2(r.get_center().x + 6, ly), 17, 6, Color.WHITE, "c", false)
+			crystal(Vector2(tx + 10, ly), 18)
+			txt("%d" % int(sd.get("crystals", 0)), Vector2(tx + 26, ly), 18, 6, Color.WHITE, "l", false)
+
+
+func _evo_fill(x0: float, x1: float) -> float:
+	## how far along the evolution bar you are (0..1, with the forms evenly spaced)
+	var forms = Tuning.FORMS
+	var segs = forms.size() - 1
+	var f = 0.0
+	for i in segs:
+		var a0 = int(forms[i]["items"])
+		var a1 = int(forms[i + 1]["items"])
+		f += clampf(float(m.items - a0) / float(maxi(a1 - a0, 1)), 0.0, 1.0)
+	return f / segs
+
+
+func progress_bar(r: Rect2, frac: float) -> void:
+	## D98: the owner's bar (gold ends), filled with the sky -> violet glow
+	var t = kit.get("bar")
+	var inner = Rect2(r.position.x + r.size.y * 0.9, r.position.y + r.size.y * 0.3, r.size.x - r.size.y * 1.8, r.size.y * 0.4)
+	if t != null:
+		var ts = t.get_size()
+		var k = r.size.y / ts.y
+		var cap = 62.0
+		draw_texture_rect_region(t, Rect2(r.position.x, r.position.y, cap * k, r.size.y), Rect2(0, 0, cap, ts.y))
+		draw_texture_rect_region(t, Rect2(r.end.x - cap * k, r.position.y, cap * k, r.size.y), Rect2(ts.x - cap, 0, cap, ts.y))
+		draw_texture_rect_region(t, Rect2(r.position.x + cap * k, r.position.y, r.size.x - 2 * cap * k, r.size.y), Rect2(cap, 0, 2, ts.y))
+	if frac > 0.0:
+		var fw = inner.size.x * clampf(frac, 0.0, 1.0)
+		var steps = 24
+		for i in steps:
+			var a = float(i) / steps
+			var col = SKY.lerp(Color(0.85, 0.45, 1.0), a)
+			draw_rect(Rect2(inner.position.x + fw * a, inner.position.y, fw / steps + 1, inner.size.y), col)
+		draw_circle(Vector2(inner.position.x + fw, inner.get_center().y), inner.size.y * 1.1, Color(1, 1, 1, 0.5))
+
+
+func segments(pos: Vector2, level: int, total: int, w := 46.0, h := 30.0) -> void:
+	## D98: upgrade level as the owner's segment cells (filled / empty)
+	for i in total:
+		var t = kit.get("seg_on" if i < level else "seg_off")
+		var r = Rect2(pos.x + i * (w + 6), pos.y, w, h)
+		if t != null:
+			draw_texture_rect(t, r, false)
+		else:
+			draw_rect(r, SKY if i < level else Color(0.1, 0.1, 0.25))
+
+
+func draw_shop() -> void:
+	## D98: power-up upgrades: a longer power-up each level. Only the level bar is shown, not seconds.
+	if tex.has("bg_home_blur"):
+		draw_texture_rect(tex["bg_home_blur"], cover(tex["bg_home_blur"]), false)
+	round_btn(btn("back"), "back")
+	txt("Store", Vector2(110, 50), 36, 7, Color.WHITE, "l")
+	top_chips(26)
+	var sp: Rect2 = m.shop_panel()
+	panel(sp, 32, true)
+	txt("POWER-UPS", Vector2(sp.position.x + 50, sp.position.y + 46), 16, 6, SOFT, "l", false)
+	var names = {"magnet": "Magnet", "double": "Double Score", "auto": "Auto Hole"}
+	var info = {"magnet": "Pulls the coins to you", "double": "Score and coins x2", "auto": "Perfect holes by themselves"}
+	var total = Tuning.UPGRADE_PRICES.size()
+	for k in Tuning.UPGRADABLE.size():
+		var id: String = Tuning.UPGRADABLE[k]
+		var y = sp.position.y + 78 + k * 150.0
+		var row = Rect2(sp.position.x + 30, y, sp.size.x - 60, 136)
+		draw_style_box(sbox(Color(1, 1, 1, 0.04), Color(1, 1, 1, 0.12), 1, 18), row)
+		var ic = tex.get("power_" + id)
+		if ic != null:
+			draw_texture_rect(ic, Rect2(row.position.x + 18, row.position.y + 20, 96, 96), false)
+		txt(names[id], Vector2(row.position.x + 136, row.position.y + 40), 28, 7, Color.WHITE, "l")
+		txt(info[id], Vector2(row.position.x + 136, row.position.y + 72), 17, 5, SOFT, "l", false)
+		var lvl = int(m.upgrades.get(id, 0))
+		segments(Vector2(row.position.x + 136, row.position.y + 92), lvl, total)
+		var b = btn("up_" + id)
+		if lvl >= total:
+			pill(b, "dark", "MAX", 24)
+		else:
+			var price = int(Tuning.UPGRADE_PRICES[lvl])
+			var can = m.coins_total >= price
+			pill(b, "primary" if can else "dark", "", 24)
+			coin(b.get_center() + Vector2(-48, 0), 30)
+			txt(_num(price), b.get_center() + Vector2(14, 0), 26, 7, Color.WHITE if can else SOFT)
+			if not can:
+				icon("lock", Vector2(b.position.x - 30, b.get_center().y), 46)

@@ -474,3 +474,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D97 — Standing Gappi without the ice block (2026-12-02, owner)
 - The standing Gappi (home, Gappi screen, unlock popup) no longer carries the ice block from the owner's picture: below the belly the cut follows an outline of the lower body and feet traced on the picture (`STAND_LOWER` in `tools/make_ui.py`); checked zoomed in, all four skins. A soft shadow under the feet on the home island.
+
+## D98 — Owner's HD UI kit, store upgrades, skin prices, evolution switching (2026-12-02)
+- Kit from the owner's sheets (`tools/make_ui.py ui_kit()` → `game/art/ui/kit/`): 20 round icons (cut one by one, labels and AI mark left out, soft edge, sharpened), the ornate frame (nine-slice: corners keep their shape, edges stretch, middle ornaments painted out), dark / light pills (plain stretchable middle, right end = mirrored left end), switches, round rings, upgrade segment cells, progress bar with gold ends. Every panel, button, switch and icon uses them.
+- Skins (look only): Gappi, Gold (5 crystals), Pink 1,000, Lilac 1,500, Cream 1,800, Peach 2,000 coins.
+- Evolution: Gappi → Gapster (30 crystals) → Gaplord the king (70 crystals, or 6,000 coins: hard to earn). Any unlocked form can be picked on the Gappi screen ("playing" / "tap to play"); locked ones show a lock and what they need. Progress bar under the forms.
+- Store (home → Shop): magnet, double score, auto hole. All three last 7 s at the start; upgrade levels 1–4 make them last 10 / 14 / 15 / 19 s, costing 500 / 1,000 / 1,500 / 2,500 coins. The player sees only the level cells and the price (lock when they can't afford it), never the seconds. Saved: `upgrades`, `form_sel`, `forms_bought`.
