@@ -200,6 +200,13 @@ func _ready() -> void:
 		write_save()
 
 
+func dev_ok() -> bool:
+	## D117: test keys, F3 dev mode and "Dev numbers" work only when run from the Godot editor (your PC).
+	## Exported builds (CrazyGames, Poki, Android) hide them. Nothing is removed: set
+	## Tuning.DEV_TOOLS_IN_EXPORT = true to have them in an exported build again.
+	return OS.has_feature("editor") or Tuning.DEV_TOOLS_IN_EXPORT
+
+
 func setup_ads() -> void:
 	ads = Node.new()
 	ads.set_script(load("res://scripts/ads.gd"))
@@ -308,7 +315,7 @@ func load_save(text := "") -> void:
 	dead_zone = cf.get_value("p", "dead_zone", 0.12)
 	btn_jump = cf.get_value("p", "btn_jump", btn_jump)
 	btn_throw = cf.get_value("p", "btn_throw", btn_throw)
-	show_debug = cf.get_value("p", "show_debug", false)
+	show_debug = cf.get_value("p", "show_debug", false) and dev_ok()
 	coins_total = cf.get_value("p", "coins_total", 0)
 	air_learned = cf.get_value("p", "air_learned", 0)
 	best_m = cf.get_value("p", "best_m", 0.0)
@@ -874,6 +881,8 @@ func _input(event: InputEvent) -> void:
 			toggle_pause()
 		elif code == KEY_R and k.pressed and state in ["dead", "play", "pause"]:
 			begin()
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T]:
+			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
 			var i := mini(int(code - KEY_1), Tuning.STAGES.size() - 1) if code != KEY_0 else Tuning.stage_index(Tuning.WATER_FROM_M)
@@ -1152,7 +1161,8 @@ func settings_rows() -> Array:
 	else:
 		rows.append(["set_layout", "Move buttons"])
 	rows.append(["set_tutorial", "Tutorial"])
-	rows.append(["set_debug", "Dev numbers"])
+	if dev_ok():
+		rows.append(["set_debug", "Dev numbers"])   # D117: hidden in exported builds
 	rows.append(["set_lang", "Language"])
 	return rows
 

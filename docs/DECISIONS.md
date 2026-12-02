@@ -556,3 +556,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D116 — Pictures compressed (2026-12-03, owner asked)
 - All pictures are imported as WebP lossy at quality 0.9 (`[importer_defaults]` in project.godot). The art goes from 44 MB to about 9 MB (measured) and looks the same at 2x zoom. Needed for CrazyGames' load-time rule (under 20 s).
 - Owner: re-import once (delete the .import files and the .godot folder, then open Godot).
+
+## D117 — Test tools off for players (2026-12-03, owner)
+- Exported builds (CrazyGames, Poki, Android) ignore the test keys 0-9, Z, B, N, M, F3, H J K L and G T, hide Settings "Dev numbers", and start with dev mode off. Running from the Godot editor keeps everything as before. Nothing was removed: `Tuning.DEV_TOOLS_IN_EXPORT = true` brings them back in exports. Normal keys are unchanged: Space/W/Up, D/Right/Enter, Esc, R, Y.
