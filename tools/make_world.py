@@ -93,6 +93,21 @@ def night_glow(img):
     return Image.fromarray(np.dstack([np.clip(col, 0, 255), a[..., 3]]).astype(np.uint8))
 
 
+def unmark(img):
+    """D93: paint out the AI tool's small 4-point star mark (bottom-right corner of AI pictures):
+    bright colourless pixels there are replaced by the smoothed picture around them"""
+    a = np.array(img.convert("RGBA")).astype(float)
+    h, w = a.shape[:2]
+    y0, x0 = int(h * .72), int(w * .78)
+    r = a[y0:, x0:, :3]
+    med = np.asarray(Image.fromarray(r.astype(np.uint8)).filter(ImageFilter.MedianFilter(41))).astype(float)
+    m = ((r.mean(2) - med.mean(2)) > 14) & ((r.max(2) - r.min(2)) < 45)
+    m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(11))) > 0
+    r[m] = med[m]
+    a[y0:, x0:, :3] = r
+    return Image.fromarray(a.astype(np.uint8))
+
+
 def soften(img, dark=110, lo=6.0, span=24.0):
     """D87: grey fog / shadows left from the picture's grey background become see-through: colourless
     light pixels fade out (the colourful land, glowing mushrooms and dark parts stay solid)"""
@@ -215,7 +230,7 @@ def hills_and_islands(out, H):
     Hills: everything below the hill line (per column the top of the dark land that reaches the bottom).
     Islands: each dark island (not touching the picture's sides) with its glowing mushrooms."""
     from cutout import components
-    src = np.asarray(Image.open(os.path.join(H, "hills_islands.webp")).convert("RGB")).astype(float)
+    src = np.asarray(unmark(Image.open(os.path.join(H, "hills_islands.webp"))).convert("RGB")).astype(float)
     h, w = src.shape[:2]
     val = src.max(2)
     chroma = val - src.min(2)
@@ -388,7 +403,7 @@ def hd(out):
     ground(out, {n: soften(one(n + ".webp")) for n in ("ground_mid_a", "ground_mid_b", "ground_end_right", "ground_end_left")})
     night_glow(one("sea.webp")).save(os.path.join(out, "sea.png"))
     # background: sky (as is), hills (grey removed) and the floating islands as separate pieces
-    Image.open(os.path.join(H, "sky.webp")).convert("RGBA").save(os.path.join(out, "bg_sky.png"))
+    unmark(Image.open(os.path.join(H, "sky.webp")).convert("RGBA")).save(os.path.join(out, "bg_sky.png"))
     hills_and_islands(out, H)
     lands(out, H)
     # sky effects: meteor, gold shooting star, blue comet, sparkles (left to right in the picture)

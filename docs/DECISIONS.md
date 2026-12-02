@@ -450,3 +450,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D92 — A little more zoom (2026-12-02, owner)
 - View 9.0 m tall at 8 m/s and 11.25 m at 14 m/s (was 9.5 / 12.5): everything ~10% bigger. Gappi sits at 18% of the screen width (was 22%), so the look-ahead stays almost the same: 1.64 s at 8 m/s (was 1.65), 1.17 s at 14 m/s (was 1.24). Looks only: physics, sections and tests use metres and are unchanged.
+
+## D93 — AI mark removed, background no longer slides back (2026-12-02, owner)
+- The AI tool's small star mark (bottom-right of AI pictures) is painted out of the sky and the hills (`unmark()` in `tools/make_world.py`); it showed in gaps. Pictures cut from a white background lose it with the background. The menu pictures are cleaned the same way when they are built.
+- Background "moving back for half a second": it scrolled by distance x zoom, so each small zoom change after a speed-up (thousands of metres x a tiny zoom step) slid it backwards. Now it scrolls by the distance run each frame (`bg_px`).

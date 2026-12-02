@@ -2376,7 +2376,7 @@ func draw_tiled_layer(v: Dictionary, tex: Texture2D, factor: float, y_top: float
 	## joins never show
 	var size: Vector2 = v["size"]
 	var w := h * tex.get_size().x / tex.get_size().y
-	var off := fposmod(float(v["cam"]) * float(v["ppm"]) * factor, w * 2.0)
+	var off := fposmod(bg_px * factor, w * 2.0)
 	var x := -off
 	var i := 0
 	while x < size.x:
@@ -2390,9 +2390,20 @@ func draw_tiled_layer(v: Dictionary, tex: Texture2D, factor: float, y_top: float
 		i += 1
 
 
+var bg_px := 0.0                 # D93: how far the background has scrolled (screen pixels)
+var bg_last_cam := 0.0
+
+
 func draw_background(v: Dictionary) -> void:
 	## D87: far sky (5% of your speed), shooting stars in the upper sky only, floating islands that
 	## bob (30%), hills (20%) just behind the ground line
+	## D93: the background moves by how far you ran THIS frame (at today's zoom). It used to be
+	## distance x zoom, so a zoom change after a speed-up slid the whole background back.
+	var cam := float(v["cam"])
+	var dcam := cam - bg_last_cam
+	if absf(dcam) < 5.0:                 # a new run / jump to a zone: no slide
+		bg_px += dcam * float(v["ppm"])
+	bg_last_cam = cam
 	var size: Vector2 = v["size"]
 	var gy: float = v["gy"]
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.06, 0.16))
@@ -2401,8 +2412,8 @@ func draw_background(v: Dictionary) -> void:
 	# floating islands
 	var now := Time.get_ticks_msec() / 1000.0
 	var spacing := size.x * 0.42
-	var off := fposmod(float(v["cam"]) * float(v["ppm"]) * 0.3, spacing)
-	var base_i := int(floorf(float(v["cam"]) * float(v["ppm"]) * 0.3 / spacing))
+	var off := fposmod(bg_px * 0.3, spacing)
+	var base_i := int(floorf(bg_px * 0.3 / spacing))
 	for k in range(-1, int(size.x / spacing) + 2):
 		var idx := base_i + k
 		var key := "bg_island_%d" % (absi(idx * 7 + 3) % 4)
