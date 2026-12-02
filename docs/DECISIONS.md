@@ -552,3 +552,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D115 — CrazyGames Basic launch: no ads (2026-12-03, owner)
 - CrazyGames Basic launch does not allow ads, so `adsAllowed: false` is set in `game/web/crazygames_head.html`. The game then hides Extra Life, x2 Coins and the home "+50 Coins" line, and shows no between-games ads. For Full launch: set it to true, run `tools/make_web_presets.py`, and export again.
 - Picture compression and leaving the sound lab out of the export were undone (the owner didn't ask for them). Pictures stay as they were.
+
+## D116 — Pictures compressed (2026-12-03, owner asked)
+- All pictures are imported as WebP lossy at quality 0.9 (`[importer_defaults]` in project.godot). The art goes from 44 MB to about 9 MB (measured) and looks the same at 2x zoom. Needed for CrazyGames' load-time rule (under 20 s).
+- Owner: re-import once (delete the .import files and the .godot folder, then open Godot).
