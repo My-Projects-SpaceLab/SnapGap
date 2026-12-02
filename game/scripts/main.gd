@@ -137,6 +137,7 @@ var music_vol := 0.7
 var vib_on := true
 var settings_back := "ready"     # D94: where the settings screen returns to
 var skin_sel := "normal"         # D96: the skin shown big on the Gappi screen
+var form_skins := {}             # D105: form -> its chosen own skin id (saved)
 var upgrades := {}               # D98: power-up -> store level (saved)
 var form_sel := -1               # D98: the evolution form the player picked (-1 = highest)
 var forms_bought: Array = []     # D98: forms bought with coins (the king)
@@ -302,6 +303,7 @@ func load_save() -> void:
 	upgrades = cf.get_value("p", "upgrades", {})
 	form_sel = cf.get_value("p", "form_sel", -1)
 	forms_bought = cf.get_value("p", "forms_bought", [])
+	form_skins = cf.get_value("p", "form_skins", {})
 	prog.from_dict(cf.get_value("p", "progress", {}))
 	runs_done = cf.get_value("p", "runs_done", 0)
 	section_deaths = cf.get_value("p", "section_deaths", {})
@@ -330,6 +332,7 @@ func write_save() -> void:
 	cf.set_value("p", "upgrades", upgrades)
 	cf.set_value("p", "form_sel", form_sel)
 	cf.set_value("p", "forms_bought", forms_bought)
+	cf.set_value("p", "form_skins", form_skins)
 	cf.set_value("p", "progress", prog.to_dict())
 	cf.set_value("p", "runs_done", runs_done)
 	cf.set_value("p", "section_deaths", section_deaths)
@@ -1009,10 +1012,11 @@ func ui_buttons() -> Array:
 			for k in Tuning.FORMS.size():
 				var fx := lerpf(gp.position.x + 120, gp.end.x - 120, float(k) / float(Tuning.FORMS.size() - 1))
 				out.append({"id": "form_%d" % k, "rect": Rect2(fx - 42, gp.position.y + 78, 84, 84), "label": ""})
-			for k in Tuning.SKINS.size():
+			var sl := skin_list()
+			for k in sl.size():
 				var col := k % 3
 				var row := k / 3
-				out.append({"id": "skin_" + Tuning.SKINS[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 262 + row * 160.0, 200, 148), "label": Tuning.SKINS[k]["name"]})
+				out.append({"id": "skin_" + sl[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 262 + row * 160.0, 200, 148), "label": sl[k]["name"]})
 		"shop":
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			var sp := shop_panel()
@@ -1099,7 +1103,35 @@ func music_slider(row: Rect2) -> Rect2:
 	return Rect2(row.end.x - 270, row.get_center().y - 6, 250, 12)
 
 
+func skin_list() -> Array:
+	## D105: the skins shown on the Gappi screen: Gappi's, or the chosen form's own
+	var f := gappi_form()
+	return Tuning.SKINS if f == 0 else Tuning.FORM_SKINS[mini(f, 2)]
+
+
+func current_skin() -> String:
+	var f := gappi_form()
+	if f == 0:
+		return skin
+	return String(form_skins.get(str(f), Tuning.FORM_SKINS[mini(f, 2)][0]["id"]))
+
+
+func skin_owned(id: String) -> bool:
+	return skins_owned.has(id) or id == "gapster" or id == "gaplord"
+
+
+func wear_skin(id: String) -> void:
+	if id.begins_with("gapster") or id.begins_with("gaplord"):
+		form_skins[str(gappi_form())] = id
+	else:
+		skin = id
+
+
 func skin_def(id: String) -> Dictionary:
+	for f in Tuning.FORM_SKINS:
+		for d in Tuning.FORM_SKINS[f]:
+			if d["id"] == id:
+				return d
 	for d in Tuning.SKINS:
 		if d["id"] == id:
 			return d
@@ -1156,7 +1188,7 @@ func ui_press(id: String) -> void:
 		"second_life":
 			say("Second life (watch an ad): coming soon", Color(0.8, 0.9, 1.0))
 		"skins":
-			skin_sel = skin
+			skin_sel = current_skin()
 			state = "skins"
 		"unlock_use":
 			skin = unlock_pending
@@ -1221,6 +1253,7 @@ func press_form(i: int) -> void:
 	## D98: an unlocked form becomes the one you play with; the king can be bought (hard)
 	if form_unlocked(i):
 		form_sel = i
+		skin_sel = current_skin()
 		write_save()
 		return
 	if Tuning.FORM_COINS.has(i):
@@ -1287,8 +1320,8 @@ func press_skin(id: String) -> void:
 	var d := skin_def(id)
 	if d.is_empty():
 		return
-	if skins_owned.has(id):
-		skin = id
+	if skin_owned(id):
+		wear_skin(id)
 		write_save()
 		return
 	if d.has("coins"):
@@ -1296,9 +1329,9 @@ func press_skin(id: String) -> void:
 		if coins_total >= price:
 			coins_total -= price
 			skins_owned.append(id)
-			skin = id
+			wear_skin(id)
 			write_save()
-			say("%s GAPPI IS YOURS!" % String(d["name"]).to_upper(), Color(1.0, 0.85, 0.45))
+			say("%s IS YOURS!" % String(d["name"]).to_upper(), Color(1.0, 0.85, 0.45))
 		else:
 			say("You need %d more coins" % (price - coins_total), Color(1.0, 0.7, 0.7))
 	elif d.has("crystals"):

@@ -510,3 +510,4 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Shield upgrade (not "more often" any more): cells 1–6 = gentler save (speed comes back 8%/cell faster, +0.1 s safe time/cell); cells 7–12 = +8%/cell chance the bubble holds one more hit (up to 48%). Shield icon shown in the store.
 - D104: shield upgrade also makes a power-up a shield a little more often: +2% per cell (+24% full).
 - D105: skins (gold at 5 crystals, the others with coins) are only for Gappi; when Gapster or Gaplord is played, the skin is not used anywhere (home, game over, in the run).
+- D105: Gapster and Gaplord have their own skins (own look free; Gapster Coral 2,500 / Lime 3,000 / Sky 3,500, Gaplord Ruby 4,000 / Emerald 4,500 / Sapphire 5,000). Fur only; crown / wings / galaxy stay. The Gappi screen shows the skins of the chosen form.

@@ -20,6 +20,8 @@ from make_skins import SKINS  # noqa: E402
 
 SRC = os.path.join(HERE, "..", "art_source", "forms")
 OUT = os.path.join(HERE, "..", "game", "art", "forms")
+FORM_SKINS = {"gapster": {"coral": (255, 165, 140), "lime": (200, 245, 140), "sky": (150, 210, 255)},
+              "gaplord": {"ruby": (250, 130, 150), "emerald": (120, 230, 170), "sapphire": (140, 180, 255)}}
 HEIGHT = 720            # stored height (px): big and sharp for the home screen
 
 
@@ -52,8 +54,8 @@ def clean(im, bgc=(217.0, 217.0, 217.0)):
 
 
 def skin_pic(im, col):
-    """the fur takes the skin colour (light and shadow kept). Kept as drawn: the crown / wings at the
-    top (bluer than the mint head fur), the galaxy and the dark ear linings, pink pads and cheeks."""
+    """the fur takes the skin colour (light and shadow kept). Kept as drawn: the crown / wings
+    (a soft band at the top, no hard line), the galaxy, dark ear linings, pink pads and cheeks."""
     a = np.asarray(im).astype(float)
     rgb = a[..., :3]
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
@@ -61,15 +63,17 @@ def skin_pic(im, col):
     sat = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 1)
     h = a.shape[0]
     rows = np.arange(h)[:, None]
-    top = rows < h * 0.33
-    keep = (top & (b > g + 3)) | ((v < 0.5) & (b > g + 25)) | (v < 0.22) | ((sat > 0.42) & (b > g + 25)) | (r > g + 10)
-    fur = (~keep) & (a[..., 3] > 0)
+    topw = np.clip((h * 0.42 - rows) / (h * 0.1), 0, 1)                 # soft, no line
+    crystal = ((b >= g - 8) & (v > 0.6)) | ((sat < 0.12) & (v > 0.82))   # cyan / violet crystal, silver
+    keep = np.maximum(topw * crystal, 0.0)
+    keep = np.maximum(keep, (((v < 0.5) & (b > g + 25)) | (v < 0.22) | ((sat > 0.42) & (b > g + 25)) | (r > g + 10)).astype(float))
+    keep = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.0))).astype(float) / 255
+    fur = (1 - keep) * (a[..., 3] > 0)
     lum = rgb @ [0.3, 0.59, 0.11]
-    ref = np.percentile(lum[fur], 95) if fur.any() else 255.0
+    ref = np.percentile(lum[fur > 0.5], 95) if (fur > 0.5).any() else 255.0
     n = np.clip(lum / ref, 0, 1.15)
-    tint = np.clip(np.array(col, float) * n[..., None] ** 0.9 + np.clip(n - 1, 0, 1)[..., None] * 255, 0, 255)
-    m = np.asarray(Image.fromarray((fur * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))).astype(float)[..., None] / 255
-    a[..., :3] = tint * m + rgb * (1 - m)
+    tint = np.clip(np.array(col, float) * (0.25 + 0.8 * n[..., None]) + np.clip(n - 1, 0, 1)[..., None] * 255, 0, 255)
+    a[..., :3] = tint * fur[..., None] + rgb * (1 - fur[..., None])
     return Image.fromarray(a.astype(np.uint8))
 
 
@@ -127,7 +131,10 @@ def main():
         pics = {"stand": stand, "side_l": side_l, "back": back, "side_r": side_r, "dizzy": dizzy}
         for k, im in pics.items():
             im.save(os.path.join(OUT, "%s_%s.png" % (form, k)))
-        # D103 owner: no skin colours for Gapster / Gaplord (their own look)
+        # D105 owner: Gapster and Gaplord have their OWN skins (bright, not like Gappi's, not violet)
+        for skin, col in FORM_SKINS[form].items():
+            for k in ("stand", "dizzy"):
+                skin_pic(pics[k], col).save(os.path.join(OUT, "%s_%s_%s.png" % (form, k, skin)))
     print("form pictures:", len(os.listdir(OUT)))
 
 

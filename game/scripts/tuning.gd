@@ -400,6 +400,18 @@ const SKINS := [                     # D98: look only (no power). Gold: 5 crysta
 	{"id": "cream", "name": "Cream", "coins": 1800, "accent": Color(1.0, 0.92, 0.78)},
 	{"id": "peach", "name": "Peach", "coins": 2000, "accent": Color(1.0, 0.72, 0.55)},
 ]
+# D105 owner: Gapster and Gaplord have their OWN skins (Gappi's skins are only for Gappi). The first
+# one is the form's own look (free); the others cost coins.
+const FORM_SKINS := {
+	1: [{"id": "gapster", "name": "Gapster", "accent": Color(0.45, 0.85, 0.8)},
+		{"id": "gapster_coral", "name": "Coral", "coins": 2500, "accent": Color(1.0, 0.65, 0.55)},
+		{"id": "gapster_lime", "name": "Lime", "coins": 3000, "accent": Color(0.78, 0.96, 0.55)},
+		{"id": "gapster_sky", "name": "Sky", "coins": 3500, "accent": Color(0.6, 0.82, 1.0)}],
+	2: [{"id": "gaplord", "name": "Gaplord", "accent": Color(0.8, 0.75, 1.0)},
+		{"id": "gaplord_ruby", "name": "Ruby", "coins": 4000, "accent": Color(0.98, 0.5, 0.6)},
+		{"id": "gaplord_emerald", "name": "Emerald", "coins": 4500, "accent": Color(0.47, 0.9, 0.67)},
+		{"id": "gaplord_sapphire", "name": "Sapphire", "coins": 5000, "accent": Color(0.55, 0.7, 1.0)}],
+}
 # D98 evolution forms: crystals unlock them (FORMS); the king (Gaplord) can also be bought, at a high
 # price (hard to earn). Unlocked forms can be switched freely on the Gappi screen.
 const FORM_COINS := {2: 6000}

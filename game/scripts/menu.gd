@@ -308,8 +308,10 @@ func form_tex(kind: String, skin: String):
 	var f: int = m.gappi_form()
 	if f <= 0:
 		return null
-	# D103 owner: Gapster and Gaplord always wear their own colours (skins are for Gappi)
-	var n = "%s_%s" % [["", "gapster", "gaplord"][mini(f, 2)], kind]
+	# D105: the form's own skin (its own colours; Gappi's skins are only for Gappi)
+	var base = ["", "gapster", "gaplord"][mini(f, 2)]
+	var sid = skin if skin.begins_with(base) else m.current_skin()
+	var n = "%s_%s" % [base, kind] if sid == base or not sid.begins_with(base) else "%s_%s_%s" % [base, kind, sid.substr(base.length() + 1)]
 	if not forms.has(n):
 		var t = load("res://art/forms/%s.png" % n)
 		forms[n] = m.smooth_tex(t) if t is Texture2D else null
@@ -317,6 +319,8 @@ func form_tex(kind: String, skin: String):
 
 
 func gappi_tex(skin: String):
+	if skin.begins_with("gapster") or skin.begins_with("gaplord"):
+		return form_tex("stand", skin)
 	return tex.get("stand_" + skin, tex.get("stand_normal"))
 
 
@@ -632,7 +636,7 @@ func draw_gappi() -> void:
 	var sel: String = m.skin_sel
 	var d = m.skin_def(sel)
 	var acc: Color = d.get("accent", Color.WHITE)
-	var owned: bool = m.skins_owned.has(sel)
+	var owned: bool = m.skin_owned(sel)
 	# --- left ---
 	var foot = Vector2(gp.position.x * 0.5, 500)
 	draw_set_transform(foot, 0.0, Vector2(1.0, 0.22))
@@ -650,7 +654,7 @@ func draw_gappi() -> void:
 			icon("lock", Vector2(foot.x, foot.y - 160), 76)
 	txt(String(d.get("name", "")), Vector2(foot.x, 556), 34, 7)
 	var ar = btn("skin_action")
-	if m.skin == sel:
+	if m.current_skin() == sel:
 		pill(ar, "dark", "Equipped", 24)
 	elif owned:
 		pill(ar, "primary", "Use", 26)
@@ -691,11 +695,11 @@ func draw_gappi() -> void:
 			sub = "%d crystals or %s coins" % [int(forms[i]["items"]), _num(int(Tuning.FORM_COINS[i]))]
 		txt(sub, Vector2(gx.x, gx.y + 88), 15, 5, GOLD if i == cur else SOFT, "c", false)
 	txt("SKINS", Vector2(gp.position.x + 40, gp.position.y + 236), 16, 6, SOFT, "l", false)
-	for sd in Tuning.SKINS:
+	for sd in m.skin_list():
 		var id: String = sd["id"]
 		var r = btn("skin_" + id)
 		var a: Color = sd["accent"]
-		var own: bool = m.skins_owned.has(id)
+		var own: bool = m.skin_owned(id)
 		var chosen = sel == id
 		draw_style_box(sbox(Color(1, 1, 1, 0.07 if chosen else 0.03), Color(a.r, a.g, a.b, 0.95) if chosen else Color(1, 1, 1, 0.14), 2 if chosen else 1, 18), r)
 		var gt = gappi_tex(id)
@@ -710,7 +714,7 @@ func draw_gappi() -> void:
 		var tx = r.position.x + 108
 		txt(String(sd["name"]), Vector2(tx, r.position.y + 40), 22, 6, Color.WHITE, "l", false)
 		var ly = r.position.y + 76
-		if m.skin == id:
+		if m.current_skin() == id:
 			icon("check", Vector2(tx + 12, ly), 26)
 			txt("On", Vector2(tx + 32, ly), 17, 5, Color(0.6, 0.95, 0.75), "l", false)
 		elif own:
