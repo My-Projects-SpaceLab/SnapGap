@@ -3478,8 +3478,8 @@ func draw_runner_art(v: Dictionary) -> void:
 	if not spr.has(fr):
 		fr = "run_1"
 	var tex: Texture2D = spr[fr]
-	if spr_skins.has(skin) and spr_skins[skin].has(fr):
-		tex = spr_skins[skin][fr]
+	if gappi_form() == 0 and spr_skins.has(skin) and spr_skins[skin].has(fr):
+		tex = spr_skins[skin][fr]        # D105: skins are only for Gappi (not Gapster / Gaplord)
 	var m: Dictionary = spr_meta["sprites"][fr]
 	var art_ppm: float = spr_meta["art_ppm"]
 	var k: float = float(v["ppm"]) / art_ppm
