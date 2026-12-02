@@ -71,7 +71,11 @@ def skin_pic(im, col, cyan_crown=False):
     seed = violet | cyan
     near = np.asarray(Image.fromarray((seed * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(11))) > 0
     # silver / white / pink glints only right next to the crystal (white fur highlights are fur)
-    crystal = seed | (near & (((sat < 0.13) & (v > 0.7)) | ((r > g) & (v > 0.78))))
+    mintish = (g > b - 3) & (g > r + 5)                                   # mint / mint-white fur shine
+    tight = np.asarray(Image.fromarray((seed * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5))) > 0
+    light = ((sat < 0.13) & (v > 0.7)) | ((r > g) & (v > 0.78)) | (mintish & (v > 0.6))
+    # light glass: anywhere next to crystal if not mint; mint-tinted glass only right inside the leaves
+    crystal = seed | (near & ~mintish & light) | (tight & light)
     crystal &= topw > 0
     lab, sz = components(crystal)
     big = np.zeros_like(crystal)
@@ -84,15 +88,24 @@ def skin_pic(im, col, cyan_crown=False):
     pad.paste(hole, (1, 1))
     ImageDraw.floodfill(pad, (0, 0), 128)
     inner = np.asarray(pad)[1:-1, 1:-1] == 255
-    big |= inner & ((sat < 0.12) | (b >= g - 2))
+    lab2, sz2 = components(inner)
+    for k2, cnt2 in sz2.items():
+        if cnt2 < 2500:
+            big |= (lab2 == k2) & (b > g + 2)        # D107: holes in crystal = crystal; not the white fur between pieces
+        if cnt2 < 260:
+            mint = (g > b - 3) & (g > r + 5)        # mint-white fur shine: stays fur
+            big |= (lab2 == k2) & ~mint             # small closed holes (the diamond's bright centre): crystal
     keep = big.astype(float) * topw
     keep = np.maximum(keep, (((v < 0.5) & (b > g + 25)) | (v < 0.22) | ((sat > 0.42) & (b > g + 25)) | (r > g + 10)).astype(float))
     keep = np.asarray(Image.fromarray((keep * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.0))).astype(float) / 255
+    # D107: the soft outer edge (half see-through) next to crystal is not coloured
+    edge = (a[..., 3] < 235) & (np.asarray(Image.fromarray((big * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(9))) > 0)
+    keep = np.maximum(keep, edge.astype(float))
     fur = (1 - keep) * (a[..., 3] > 0)
     lum = rgb @ [0.3, 0.59, 0.11]
     ref = np.percentile(lum[fur > 0.5], 95) if (fur > 0.5).any() else 255.0
     n = np.clip(lum / ref, 0, 1.15)
-    tint = np.clip(np.array(col, float) * (0.25 + 0.8 * n[..., None]) + np.clip(n - 1, 0, 1)[..., None] * 255, 0, 255)
+    tint = np.clip(np.array(col, float) * (0.25 + 0.8 * np.minimum(n, 1.08)[..., None]) + np.clip(n - 1.08, 0, 1)[..., None] * 120, 0, 255)   # D107: shine stays in the skin colour (no white patches)
     a[..., :3] = tint * fur[..., None] + rgb * (1 - fur[..., None])
     return Image.fromarray(a.astype(np.uint8))
 
