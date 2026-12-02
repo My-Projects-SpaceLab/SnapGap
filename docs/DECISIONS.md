@@ -521,3 +521,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D109 — Gapster skin clean-up (2026-12-03, owner)
 - Only Gapster pictures changed (Gaplord untouched). Standing Gapster: the legs and the floor shadow are no longer coloured, and the galaxy belly is kept as drawn (an oval with a margin, so there's no skin colour at its edge).
 - Dizzy Gapster: the galaxy's white-blue centre stays as drawn (it was coloured before). The left paw's pale edge is no longer cut out as floor shadow (no notch). Pink pads are kept as drawn.
+
+## D110 — Ad flow per run, home coins ad, real AdMob calls (2026-12-03, owner)
+- Game over: 1st crash: Extra Life (1 ad) and x2 Coins side by side; x2 Coins ends the offers. 2nd crash: Extra Life +50 coins (2 ads). 3rd crash: Extra Life +100 coins (2 ads), the last one. The tag under the button shows the number of ads.
+- Between-runs ad: when a game starts (Play Again or Play), only if 3 games in a row had no ad of any kind, and never in the first 4 games. It is not forced at the 5th game (players who choose rewarded ads never get forced ads).
+- Home: "+50 coins" for an ad, 5 a day, under the crystals, showing "N left today".
+- ads.gd MODE is now "test". AdMob calls follow the Poing Studios plugin (load / show / reward / UMP consent), looked up by class name so there's no error without the plugin. The fake ad is used on PC and whenever no real ad is available. Web uses the CrazyGames / Poki SDK only when the page has it. Saved: games since the last ad, and today's home ads.

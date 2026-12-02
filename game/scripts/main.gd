@@ -146,8 +146,12 @@ var prog = Progress.new()        # D99: stats, badges, daily challenges, rewards
 var run_used_power := false      # D99: for "Free Paws"
 var shield_held := false         # D103: the shield already held one extra hit
 var ads: Node                    # D108: scripts/ads.gd
-var extra_life_used := false     # D108: one extra life per run
-var coins_doubled := false       # D108: double coins once per run
+var lives_used := 0              # D110: extra lives taken this run (max Tuning.EXTRA_LIVES.size())
+var life_ads_left := 0           # D110: ads still to watch for the extra life being earned
+var coins_doubled := false       # D108: double coins once per run (D110: then no more offers)
+var home_ad_day := ""            # D110: the day of the home "+50 coins" ads, and how many today
+var home_ad_count := 0
+var ad_games_saved := 0          # D110: games since the last ad (kept in ads.gd while playing)
 var coins_raw := 0               # coins picked up this run before Lucky Coins
 var trophy_tab := "journey"      # D99: Trophies screen tab
 var trophy_sel := ""             # D99: the badge opened on the Trophies screen
@@ -199,6 +203,7 @@ func setup_ads() -> void:
 	ads = Node.new()
 	ads.set_script(load("res://scripts/ads.gd"))
 	add_child(ads)
+	ads.games_since_ad = ad_games_saved
 
 
 func setup_menu_layer() -> void:
@@ -317,6 +322,9 @@ func load_save() -> void:
 	form_skins = cf.get_value("p", "form_skins", {})
 	prog.from_dict(cf.get_value("p", "progress", {}))
 	runs_done = cf.get_value("p", "runs_done", 0)
+	ad_games_saved = cf.get_value("p", "ad_games", 0)
+	home_ad_day = cf.get_value("p", "home_ad_day", "")
+	home_ad_count = cf.get_value("p", "home_ad_count", 0)
 	section_deaths = cf.get_value("p", "section_deaths", {})
 	intros_seen = cf.get_value("p", "intros_seen", [])
 
@@ -346,6 +354,9 @@ func write_save() -> void:
 	cf.set_value("p", "form_skins", form_skins)
 	cf.set_value("p", "progress", prog.to_dict())
 	cf.set_value("p", "runs_done", runs_done)
+	cf.set_value("p", "ad_games", ads.games_since_ad if ads != null else ad_games_saved)
+	cf.set_value("p", "home_ad_day", home_ad_day)
+	cf.set_value("p", "home_ad_count", home_ad_count)
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
 	cf.save(Tuning.SAVE_PATH)
@@ -425,7 +436,8 @@ func start_run() -> void:
 	rng.seed = randi()             # D13: every normal run starts on a random seed
 	state = "play"
 	run_used_power = false
-	extra_life_used = false
+	lives_used = 0
+	life_ads_left = 0
 	coins_doubled = false
 	prog.queue.clear()                 # rewards not looked at were already paid
 	if test_tpl.is_empty():
@@ -991,6 +1003,8 @@ func ui_buttons() -> Array:
 		"ready":
 			var hx := home_x()
 			out.append({"id": "challenges", "rect": Rect2(size.x - 112, 82, 82, 82), "label": "Challenges"})   # D100: right, under the coins
+			if home_ads_left() > 0:
+				out.append({"id": "home_ad", "rect": Rect2(size.x - 356, 76, 150, 50), "label": "+%d" % Tuning.HOME_AD_COINS})   # D110: under the crystals
 			out.append({"id": "play", "rect": Rect2(hx - 88, size.y * 0.548 - 88, 176, 176), "label": "PLAY"})
 			var names := [["shop", "Shop"], ["skins", "Skins"], ["settings", "Settings"], ["trophies", "Trophies"]]
 			for k in names.size():
@@ -1011,9 +1025,12 @@ func ui_buttons() -> Array:
 			elif dead_t > 0.6 and not tutorial:
 				var dp := dead_panel()
 				out.append({"id": "play_again", "rect": Rect2(cx - 200, dp.position.y + 330, 400, 80), "label": "Play Again"})
-				if not extra_life_used:
-					out.append({"id": "second_life", "rect": Rect2(cx - 205, dp.position.y + 428, 200, 58), "label": "Extra Life"})
-				if not coins_doubled and coins_run > 0:
+				# D110: 1st crash: Extra Life + x2 Coins side by side; 2nd / 3rd: Extra Life (+coins) alone
+				var two := lives_used == 0 and coins_run > 0
+				if life_offer():
+					var lr := Rect2(cx - 205, dp.position.y + 428, 200, 58) if two else Rect2(cx - 160, dp.position.y + 428, 320, 58)
+					out.append({"id": "second_life", "rect": lr, "label": "Extra Life"})
+				if two and not coins_doubled:
 					out.append({"id": "double_coins", "rect": Rect2(cx + 5, dp.position.y + 428, 200, 58), "label": "Coins x2"})
 				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 112, dp.position.y + 34, 72, 72), "label": ""})
 		"settings":
@@ -1185,13 +1202,21 @@ func ui_press(id: String) -> void:
 			jump_fingers.clear()
 		"resume":
 			state = "play"
-		"play", "restart":
+		"play":
+			if ads != null and ads.interstitial_due(runs_done):   # D110: the 4th-game rule counts from home too
+				ads.show_interstitial(_after_break_ad)
+			else:
+				begin()
+		"restart":
 			begin()
 		"play_again":
 			if ads != null and ads.interstitial_due(runs_done):
 				ads.show_interstitial(_after_break_ad)
 			else:
 				begin()
+		"home_ad":
+			if home_ads_left() > 0:
+				ads.show_rewarded("home_coins", _after_home_ad)
 		"home", "dead_home":
 			reset_world()
 			state = "ready"
@@ -1210,10 +1235,11 @@ func ui_press(id: String) -> void:
 				reward_t = 0.0
 				write_save()
 		"second_life":
-			if not extra_life_used:
-				ads.show_rewarded("extra_life", _after_life_ad)
+			if life_offer():
+				life_ads_left = int(Tuning.EXTRA_LIVES[lives_used]["ads"])
+				ads.show_rewarded("extra_life", _after_life_ad, life_ad_part())
 		"double_coins":
-			if not coins_doubled and coins_run > 0:
+			if not coins_doubled and lives_used == 0 and coins_run > 0:
 				ads.show_rewarded("double_coins", _after_coins_ad)
 		"skins":
 			skin_sel = current_skin()
@@ -1277,9 +1303,45 @@ func ui_press(id: String) -> void:
 			btn_throw = Rect2(0.80, 0.60, 0.17, 0.32)
 
 
+func life_offer() -> bool:
+	## D110: an Extra Life can be offered (not after x2 Coins, at most 3 in a run)
+	return not coins_doubled and lives_used < Tuning.EXTRA_LIVES.size()
+
+
+func life_ad_part() -> String:
+	var n := int(Tuning.EXTRA_LIVES[lives_used]["ads"])
+	return "" if n < 2 else "%d / %d" % [n - life_ads_left + 1, n]
+
+
 func _after_life_ad(ok: bool) -> void:
-	if ok:
+	if not ok:
+		life_ads_left = 0
+		say("No ad right now, try again", Color(0.8, 0.9, 1.0))
+		return
+	life_ads_left -= 1
+	if life_ads_left > 0:
+		ads.show_rewarded("extra_life", _after_life_ad, life_ad_part())   # the second ad
+	else:
 		revive()
+
+
+func home_ads_left() -> int:
+	if home_ad_day != Time.get_date_string_from_system():
+		return Tuning.HOME_AD_PER_DAY
+	return maxi(Tuning.HOME_AD_PER_DAY - home_ad_count, 0)
+
+
+func _after_home_ad(ok: bool) -> void:
+	if not ok:
+		return
+	var today := Time.get_date_string_from_system()
+	if home_ad_day != today:
+		home_ad_day = today
+		home_ad_count = 0
+	home_ad_count += 1
+	coins_total += Tuning.HOME_AD_COINS
+	say("+%d COINS" % Tuning.HOME_AD_COINS, Color(1.0, 0.85, 0.45))
+	write_save()
 
 
 func _after_coins_ad(ok: bool) -> void:
@@ -1294,9 +1356,10 @@ func _after_break_ad(_ok: bool) -> void:
 func revive() -> void:
 	## D108 extra life (after an ad): the run goes on from here. The crash is not counted; nearby
 	## obstacles and gaps are cleared, a short safe time, the speed eases back like after a shield.
-	if state != "dead" or extra_life_used:
+	if state != "dead" or not life_offer():
 		return
-	extra_life_used = true
+	var bonus := int(Tuning.EXTRA_LIVES[lives_used]["bonus"])
+	lives_used += 1
 	var rm := run_m()
 	if counting():
 		prog.undo_run(rm, coins_run)
@@ -1317,7 +1380,11 @@ func revive() -> void:
 	invuln_t = 2.0
 	slow_t = Tuning.SHIELD_RECOVER_S * 0.5
 	state = "play"
-	say("EXTRA LIFE!", Color(0.5, 1.0, 0.7))
+	if bonus > 0:
+		coins_total += bonus                 # D110: the 2nd / 3rd extra life also gives coins
+		say("EXTRA LIFE!  +%d COINS" % bonus, Color(0.5, 1.0, 0.7))
+	else:
+		say("EXTRA LIFE!", Color(0.5, 1.0, 0.7))
 	write_save()
 
 
@@ -2484,7 +2551,7 @@ func die(cause: String, o) -> void:
 		runs_done += 1
 		note_death()
 		if ads != null:
-			ads.on_crash()
+			ads.on_game_end()
 	write_save()
 	if batch_on:
 		batch_record()

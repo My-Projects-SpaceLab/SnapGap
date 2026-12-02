@@ -4,23 +4,26 @@ The game has ONE ad system: `game/scripts/ads.gd`. Change `MODE` at the top of t
 
 | MODE | What happens | When |
 |---|---|---|
-| `dev` | A fake "TEST AD" screen inside the game (countdown, then tap to close). No internet, no account. | Now, testing on the PC |
-| `test` | The real ad networks with their official TEST ads. Safe: no money, no ban risk. | Testing on a phone / web page |
+| `dev` | A fake "TEST AD" screen inside the game (countdown, then tap to close). No internet, no account. | Testing the flow anywhere |
+| `test` (set now) | Phone with the AdMob plugin: Google's real TEST ads. PC: the fake ad. Safe: no money, no ban risk. | Now, until release |
 | `live` | Your real ad IDs. Never tap your own live ads (Google can ban the account). | Only in the released game |
 
 ## Where ads appear
-- **Extra Life** (game over, rewarded): watch an ad, the run goes on from where you crashed (once per run).
-- **x2 Coins** (game over, rewarded): watch an ad, this run's coins count twice (once per run).
-- **Between runs** (interstitial): never in the first 4 runs, then at most once every 4 crashes, shown when you press Play Again. "Remove ads" (to buy later) turns these off.
+- **Game over, 1st crash:** Extra Life (1 ad) and x2 Coins (1 ad), side by side. Taking x2 Coins ends the run's offers.
+- **2nd crash:** Extra Life +50 coins (2 ads). **3rd crash:** Extra Life +100 coins (2 ads), the last one. The numbers are in `tuning.gd` (`EXTRA_LIVES`).
+- **Home screen:** "+50 coins" for an ad, under the crystals, 5 a day (`HOME_AD_COINS`, `HOME_AD_PER_DAY`).
+- **Between runs** (interstitial): on the 4th game, only if no ad at all (rewarded or not) was watched in the last 3 games, and never in the player's first 4 games. It shows when a game starts (Play Again or Play). "No Ads" (to buy) turns these off; rewarded ads stay because they are the player's choice.
 
 ## What you need to do (owner)
 
 ### Android / iPhone: Google AdMob
 1. Create an AdMob account (admob.google.com). Add the app (Android and iOS separately).
 2. Create two ad units for each: **Rewarded** and **Interstitial**. Copy their IDs into `LIVE_IDS` in `ads.gd`.
-3. Install the AdMob plugin for Godot 4 in the project (from the Godot Asset Library: search "AdMob"), and enable it for the Android / iOS export. Tell Claude which plugin and version: the plugin calls in `ads.gd` (`_admob`) are then written for it and tested on a phone. Until then the phone build shows the fake ad.
-4. Later (more money): turn on **mediation** in AdMob (or use AppLovin MAX): every ad request asks many networks and shows the best-paying one.
-5. Privacy: AdMob's consent form (GDPR / EU users) must be shown on first start. Claude adds it with the plugin.
+3. In Godot: AssetLib tab, search **AdMob** by **Poing Studios**, Download, Install. Then Project, Project Settings, Plugins: enable it. Then Project, Tools, AdMob Manager, Android (and iOS), Download & Install. Put your **App ID** (`ca-app-pub-...~...`) in the plugin's settings (Android export).
+   `ads.gd` already has the calls for this plugin (load, show, reward, consent). They are found by name, so the game still runs without the plugin (fake ad).
+4. Test on a phone with `MODE = "test"`: you should see Google's "Test Ad" banners. Then fill `LIVE_IDS`, set `MODE = "live"`, and release.
+5. Privacy: the consent form (EU / UK) is asked for at start (`_ask_consent`). Make the message in AdMob: Privacy & messaging, GDPR.
+6. Later (more money): turn on **mediation** in AdMob: every ad request asks many networks and shows the best-paying one.
 
 ### Web: CrazyGames / Poki
 - Make an account on the portal, upload the web build. Their SDK script is added to the page; `ads.gd` finds it by itself and uses it.

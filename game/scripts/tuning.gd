@@ -429,6 +429,12 @@ const SHIELD_GENTLE_PER_CELL := 0.08
 const SHIELD_SAFE_PER_CELL := 0.1
 const SHIELD_HOLD_PER_CELL := 0.08
 const SHIELD_MORE_PER_CELL := 0.02     # D104 owner: a little more often: +2% per cell (+24% full)
+# D110 owner: Extra Life offers in one run (1st crash: 1 ad, also x2 Coins; 2nd: 2 ads +50 coins;
+# 3rd: 2 ads +100 coins, the last). Taking x2 Coins ends the offers for that run.
+const EXTRA_LIVES := [{"ads": 1, "bonus": 0}, {"ads": 2, "bonus": 50}, {"ads": 2, "bonus": 100}]
+# D110 owner: home screen "+50 coins" for an ad, a few times a day
+const HOME_AD_COINS := 50
+const HOME_AD_PER_DAY := 5
 const LUCKY_PER_LEVEL := 0.04         # Lucky Coins: +4% coins per cell (+48% full)
 
 
