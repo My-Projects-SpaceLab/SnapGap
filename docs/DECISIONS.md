@@ -497,3 +497,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Home: Challenges button on the right under the coins, softer brightness. Panels are ONE box: the dark glass fills exactly the frame's opening.
 - PLAY: shining gold, brushed gold border with 4 cyan gems, a thin shine line (no shine patch).
 - Shield store box opens after 10 games or one 2,000 m run. Glass walls: owner's pick "diamond facets" (`diamond_glass()` in `tools/make_world.py`, 160x2000 px, drawn 3x and shrunk: sharp).
+
+## D102 — Gapster and Gaplord pictures (2026-12-03, owner)
+- `tools/make_forms.py` cuts the owner's Gapster / Gaplord pictures (`art_source/forms/`) from the grey background: standing, left side, back, right side, dizzy (mirrored to look left like the other game-over pose), no floor shadow or AI mark, no grey fringe, sharpened, 720 px tall → `game/art/forms/`. Every skin colour too: only the fur changes; crown, wings, galaxy, ear linings and pink pads stay.
+- Used when that form is chosen: the home island (breathing), the big picture on the Gappi screen, and the game-over panel (dizzy, the turning stars stay). Running / in-game poses: later (owner).

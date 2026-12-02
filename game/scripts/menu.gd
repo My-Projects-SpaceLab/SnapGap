@@ -300,6 +300,21 @@ func draw_badge(n: String, c: Vector2, s: float, mode := "full") -> void:
 	draw_texture_rect(t, Rect2(c - Vector2(s, s) * 0.5, Vector2(s, s)), false, col)
 
 
+var forms = {}
+
+
+func form_tex(kind: String, skin: String):
+	## D102: Gapster / Gaplord pictures (art/forms) for the chosen evolution form; null for Gappi
+	var f: int = m.gappi_form()
+	if f <= 0:
+		return null
+	var n = "%s_%s%s" % [["", "gapster", "gaplord"][mini(f, 2)], kind, "" if skin == "normal" else "_" + skin]
+	if not forms.has(n):
+		var t = load("res://art/forms/%s.png" % n)
+		forms[n] = m.smooth_tex(t) if t is Texture2D else null
+	return forms[n]
+
+
 func gappi_tex(skin: String):
 	return tex.get("stand_" + skin, tex.get("stand_normal"))
 
@@ -402,7 +417,9 @@ func draw_home() -> void:
 		draw_texture_rect(tex["bg_home"], cr, false)
 		var k = cr.size.x / tex["bg_home"].get_size().x
 		var foot = cr.position + Vector2(235, 493) * k
-		var g = gappi_tex(m.skin)
+		var g = form_tex("stand", m.skin)
+		if g == null:
+			g = gappi_tex(m.skin)
 		draw_set_transform(foot + Vector2(0, -4), 0.0, Vector2(1.0, 0.2))   # soft shadow under the feet
 		draw_circle(Vector2.ZERO, 70.0 * k, Color(0.02, 0.04, 0.12, 0.28))
 		draw_circle(Vector2.ZERO, 48.0 * k, Color(0.02, 0.04, 0.12, 0.22))
@@ -488,8 +505,11 @@ func draw_game_over() -> void:
 		txt(rows[i][1], Vector2(vx, y), 28, 7, GOLD, "r")
 	coin(Vector2(vx - 112, dp.position.y + 216), 28)
 	crystal(Vector2(vx - 104, dp.position.y + 272), 24)
-	if tex.has("dizzy"):
-		var dt: Texture2D = tex["dizzy"]
+	var dzt = form_tex("dizzy", m.skin)
+	if dzt == null:
+		dzt = tex.get("dizzy")
+	if dzt != null:
+		var dt: Texture2D = dzt
 		var h = 225.0
 		var w = h * dt.get_size().x / dt.get_size().y
 		var gx = dp.end.x - 200
@@ -618,7 +638,9 @@ func draw_gappi() -> void:
 	draw_circle(Vector2.ZERO, 150, Color(acc.r, acc.g, acc.b, 0.14))
 	draw_circle(Vector2.ZERO, 95, Color(acc.r, acc.g, acc.b, 0.16))
 	draw_set_transform(Vector2.ZERO)
-	var g = gappi_tex(sel)
+	var g = form_tex("stand", sel)
+	if g == null:
+		g = gappi_tex(sel)
 	if g != null:
 		var h = 340.0 * (1.0 + 0.01 * sin(t * 2.2))
 		var w = h * g.get_size().x / g.get_size().y
