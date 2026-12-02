@@ -527,3 +527,8 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Between-runs ad: when a game starts (Play Again or Play), only if 3 games in a row had no ad of any kind, and never in the first 4 games. It is not forced at the 5th game (players who choose rewarded ads never get forced ads).
 - Home: "+50 coins" for an ad, 5 a day, under the crystals, showing "N left today".
 - ads.gd MODE is now "test". AdMob calls follow the Poing Studios plugin (load / show / reward / UMP consent), looked up by class name so there's no error without the plugin. The fake ad is used on PC and whenever no real ad is available. Web uses the CrazyGames / Poki SDK only when the page has it. Saved: games since the last ad, and today's home ads.
+
+## D111 — CrazyGames and Poki ads (2026-12-03, owner)
+- Two web export presets (`game/export_presets.cfg`, made by `tools/make_web_presets.py` from `game/web/*_head.html`) put the portal's SDK (CrazyGames SDK v3 / Poki SDK v2) and a helper `window.snapPortal` into the page. ads.gd only talks to the helper.
+- Portal rules followed: SDK init, loading done, gameplay start/stop (state "play" vs everything else), sound muted during ads, rewarded through the portal (no reward if the ad fails), midgame / commercial break asked at every new game with the portal deciding. Thread support off.
+- The helpers were tested with mocked SDKs in node. They still need a real check on the portals (CrazyGames preview, Poki Inspector).

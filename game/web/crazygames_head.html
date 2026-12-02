@@ -1,0 +1,33 @@
+<!-- D111 SnapGap: CrazyGames SDK v3 + the helper the game talks to (window.snapPortal) -->
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+<script>
+(function () {
+  var sdk = null, playing = false, loaded = false;
+  var p = window.snapPortal = {
+    name: "crazygames",
+    loadingDone: function () { loaded = true; if (sdk) sdk.game.loadingStop(); },
+    gameplay: function (on) {
+      if (on === playing) return;
+      playing = on;
+      if (sdk) { if (on) sdk.game.gameplayStart(); else sdk.game.gameplayStop(); }
+    },
+    ad: function (kind, onStart, onDone) {
+      var done = false;
+      function fin(ok) { if (!done) { done = true; onDone(ok); } }
+      if (!sdk) { fin(false); return; }
+      sdk.ad.requestAd(kind === "rewarded" ? "rewarded" : "midgame", {
+        adStarted: function () { onStart(true); },
+        adFinished: function () { fin(true); },
+        adError: function () { fin(false); }
+      });
+    }
+  };
+  try {
+    window.CrazyGames.SDK.init().then(function () {
+      sdk = window.CrazyGames.SDK;
+      if (loaded) sdk.game.loadingStop(); else sdk.game.loadingStart();
+      if (playing) sdk.game.gameplayStart();
+    }).catch(function () {});
+  } catch (e) {}
+})();
+</script>

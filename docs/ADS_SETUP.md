@@ -25,8 +25,29 @@ The game has ONE ad system: `game/scripts/ads.gd`. Change `MODE` at the top of t
 5. Privacy: the consent form (EU / UK) is asked for at start (`_ask_consent`). Make the message in AdMob: Privacy & messaging, GDPR.
 6. Later (more money): turn on **mediation** in AdMob: every ad request asks many networks and shows the best-paying one.
 
-### Web: CrazyGames / Poki
-- Make an account on the portal, upload the web build. Their SDK script is added to the page; `ads.gd` finds it by itself and uses it.
+### Web: CrazyGames / Poki (D111)
+Two web export presets are ready in `game/export_presets.cfg`: **Web CrazyGames** and **Web Poki**.
+Each one puts that portal's SDK and a small helper (`game/web/*_head.html`) into the web page. The game
+finds the helper by itself and follows the portal's rules:
+- loading done, gameplay start / stop (playing vs pause, game over, menus),
+- sound muted while an ad plays,
+- rewarded ads (Extra Life, x2 Coins, +50) through the portal,
+- a between-games ad is *asked for* at every new game; the portal decides if one shows (they limit it
+  themselves; our own 4th-game rule is for the phone only).
+On any other web page (itch.io, your own site) there are no portal ads: the fake ad shows.
+If you change a `*_head.html` file, run `python3 tools/make_web_presets.py`.
+
+**Export (owner, in Godot):** Editor, Manage Export Templates, Download (once). Then Project, Export,
+choose **Web CrazyGames** (or **Web Poki**), Export Project. Keep "Thread Support" off: the
+portals need that. Zip *everything inside* the `export/crazygames` (or `export/poki`) folder (not
+the folder itself) and upload the zip.
+
+**CrazyGames:** sign up at developer.crazygames.com, Submit game, upload the zip. Their page has a
+preview where you see their test ads. They ask for cover pictures (landscape 1920x1080, portrait
+800x1200, square 800x800) and a short gameplay video helps.
+**Poki:** apply at developers.poki.com (they choose games). Test locally with their **Poki Inspector**
+(inspector.poki.dev): drop the zip in and it checks the SDK events. Read their contract: they may
+ask for web exclusivity (then the game is not also on CrazyGames).
 
 ### Steam / PC
 - No ads (people buy the game, or extras).

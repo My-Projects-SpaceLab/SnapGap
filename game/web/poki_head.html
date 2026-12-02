@@ -1,0 +1,35 @@
+<!-- D111 SnapGap: Poki SDK v2 + the helper the game talks to (window.snapPortal) -->
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
+<script>
+(function () {
+  var ready = false, playing = false, loaded = false;
+  var p = window.snapPortal = {
+    name: "poki",
+    loadingDone: function () { loaded = true; if (ready) PokiSDK.gameLoadingFinished(); },
+    gameplay: function (on) {
+      if (on === playing) return;
+      playing = on;
+      if (ready) { if (on) PokiSDK.gameplayStart(); else PokiSDK.gameplayStop(); }
+    },
+    ad: function (kind, onStart, onDone) {
+      var done = false;
+      function fin(ok) { if (!done) { done = true; onDone(ok); } }
+      if (!ready) { fin(kind !== "rewarded"); return; }
+      if (kind === "rewarded") {
+        PokiSDK.rewardedBreak(function () { onStart(true); }).then(function (ok) { fin(!!ok); }).catch(function () { fin(false); });
+      } else {
+        PokiSDK.commercialBreak(function () { onStart(true); }).then(function () { fin(true); }).catch(function () { fin(true); });
+      }
+    }
+  };
+  function start() {
+    ready = true;
+    if (loaded) PokiSDK.gameLoadingFinished();
+    if (playing) PokiSDK.gameplayStart();
+  }
+  try {
+    if (location.hostname === "localhost" || location.hostname === "127.0.0.1") PokiSDK.setDebug(true);
+    PokiSDK.init().then(start).catch(start);   // ad blocker: the game still works
+  } catch (e) {}
+})();
+</script>

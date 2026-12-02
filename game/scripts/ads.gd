@@ -12,7 +12,8 @@ extends Node
 ## PROVIDERS (chosen by the device)
 ##   Android / iOS : Google AdMob through the Poing Studios AdMob plugin (Godot Asset Library).
 ##                   Without the plugin: the fake ad. See docs/ADS_SETUP.md.
-##   Web           : CrazyGames or Poki SDK (whichever page the game runs on), via JavaScript.
+##   Web           : CrazyGames or Poki SDK, put in the page by the "Web CrazyGames" / "Web Poki"
+##                   export presets (game/web/). Any other web page: the fake ad.
 ##   Steam / PC    : no ads (the fake ad only appears while testing).
 
 const MODE := "test"
@@ -48,12 +49,12 @@ func platform() -> String:
 
 func provider() -> String:
 	var p := platform()
+	if portal() != "":
+		return "web"              # D111: on CrazyGames / Poki the portal shows its own test or real ads
 	if MODE == "dev":
 		return "dev"
 	if (p == "Android" or p == "iOS") and _has_admob() and ad_id("rewarded") != "":
 		return "admob"
-	if p == "Web" and _web_sdk():
-		return "web"
 	return "dev"
 
 
@@ -82,6 +83,8 @@ func on_game_end() -> void:
 
 func interstitial_due(runs_done: int) -> bool:
 	## asked when a new game starts (Play Again / Play)
+	if portal() != "":
+		return runs_done >= 1     # D111 portal rule: ask at every new game, the portal decides (it limits them itself)
 	return not remove_ads and runs_done >= INTERSTITIAL_FROM_RUN and games_since_ad >= NO_AD_GAMES
 
 
@@ -107,6 +110,8 @@ func _start(kind: String, cb: Callable) -> void:
 func _process(delta: float) -> void:
 	if showing:
 		show_t += delta
+	if portal() != "":
+		_web_events()
 
 
 func can_close() -> bool:
@@ -131,41 +136,59 @@ func _finish(ok: bool) -> void:
 		c.call(ok)
 
 
-# ---------------- web: CrazyGames / Poki ----------------
-var _js_ok
-var _js_fail
+# ---------------- web: CrazyGames / Poki (D111) ----------------
+## The portal's SDK and a small helper (window.snapPortal) are put in the web page by the export
+## preset ("Web CrazyGames" / "Web Poki", files in game/web/). The game only talks to snapPortal.
+var _js_start
+var _js_done
+var _portal := ""
+var _was_muted := false
+var _sent_loading := false
+var _sent_play := false
 
 
-func _web_sdk() -> bool:
-	## the page has the CrazyGames or Poki SDK (their own test ads show while testing on their site)
-	return bool(JavaScriptBridge.eval("!!((window.CrazyGames && window.CrazyGames.SDK) || window.PokiSDK)"))
+func portal() -> String:
+	## "crazygames", "poki" or "" (not on a portal page)
+	if _portal == "" and OS.has_feature("web"):
+		var n = JavaScriptBridge.eval("window.snapPortal ? window.snapPortal.name : ''")
+		_portal = String(n) if n != null else ""
+	return _portal
 
 
-func _web_ok(_a) -> void:
-	_finish(true)
+func _web_start(_a) -> void:
+	## portal rule: the game is silent while an ad plays
+	var bus := AudioServer.get_bus_index("Master")
+	_was_muted = AudioServer.is_bus_mute(bus)
+	AudioServer.set_bus_mute(bus, true)
 
 
-func _web_fail(_a) -> void:
-	_finish(false)
+func _web_done(a) -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), _was_muted)
+	var ok := false
+	if a is Array and a.size() > 0:
+		ok = bool(a[0])
+	_finish(ok)
 
 
 func _web(kind: String) -> void:
 	show_kind = kind
-	_js_ok = JavaScriptBridge.create_callback(_web_ok)
-	_js_fail = JavaScriptBridge.create_callback(_web_fail)
-	var win = JavaScriptBridge.get_interface("window")
-	win.snapOk = _js_ok
-	win.snapFail = _js_fail
-	var t := "rewarded" if kind == "rewarded" else "midgame"
-	JavaScriptBridge.eval("""
-		(function(){
-		  if (window.CrazyGames && window.CrazyGames.SDK) {
-		    window.CrazyGames.SDK.ad.requestAd('%s', {adFinished: function(){window.snapOk()}, adError: function(){window.snapFail()}});
-		  } else if (window.PokiSDK) {
-		    var p = '%s' === 'rewarded' ? window.PokiSDK.rewardedBreak() : window.PokiSDK.commercialBreak();
-		    p.then(function(r){ (r === false) ? window.snapFail() : window.snapOk(); });
-		  } else { window.snapFail(); }
-		})();""" % [t, t])
+	_was_muted = AudioServer.is_bus_mute(AudioServer.get_bus_index("Master"))
+	_js_start = JavaScriptBridge.create_callback(_web_start)
+	_js_done = JavaScriptBridge.create_callback(_web_done)
+	var sp = JavaScriptBridge.get_interface("snapPortal")
+	sp.ad(kind, _js_start, _js_done)
+
+
+func _web_events() -> void:
+	## portal rules: say when loading is done, and when gameplay starts / stops (pause, game over, menus)
+	var st := String(get_parent().get("state"))
+	if not _sent_loading and st != "loading":
+		_sent_loading = true
+		JavaScriptBridge.eval("window.snapPortal && window.snapPortal.loadingDone()")
+	var play := st == "play"
+	if play != _sent_play:
+		_sent_play = play
+		JavaScriptBridge.eval("window.snapPortal && window.snapPortal.gameplay(%s)" % ("true" if play else "false"))
 
 
 # ---------------- phone: AdMob (Poing Studios plugin) ----------------
