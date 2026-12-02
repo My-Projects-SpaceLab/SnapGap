@@ -338,6 +338,17 @@ static func _num(n: int) -> String:
 	return s + out
 
 
+func undo_run(run_m: float, run_coins: int) -> void:
+	## D108 extra life: the run goes on, so its end is counted again at the next crash
+	stats["games"] = maxf(stat("games") - 1, 0)
+	stats["metres"] = maxf(stat("metres") - run_m, 0)
+	stats["coins_earned"] = maxf(stat("coins_earned") - run_coins, 0)
+	stats["coins"] = maxf(stat("coins") - run_coins, 0)
+	day["games"] = maxf(float(day.get("games", 0)) - 1, 0)
+	day["metres"] = maxf(float(day.get("metres", 0)) - run_m, 0)
+	day["coins"] = maxf(float(day.get("coins", 0)) - run_coins, 0)
+
+
 # ---------------- after a run ----------------
 func end_run(run_m: float, run_coins: int, was_best: bool, crystals: int) -> int:
 	## check badges and challenges; put what was reached in `queue`. Returns the coins won.

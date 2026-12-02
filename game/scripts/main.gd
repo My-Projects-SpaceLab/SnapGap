@@ -145,6 +145,10 @@ const Progress = preload("res://scripts/progress.gd")
 var prog = Progress.new()        # D99: stats, badges, daily challenges, rewards (saved)
 var run_used_power := false      # D99: for "Free Paws"
 var shield_held := false         # D103: the shield already held one extra hit
+var ads: Node                    # D108: scripts/ads.gd
+var extra_life_used := false     # D108: one extra life per run
+var coins_doubled := false       # D108: double coins once per run
+var coins_raw := 0               # coins picked up this run before Lucky Coins
 var trophy_tab := "journey"      # D99: Trophies screen tab
 var trophy_sel := ""             # D99: the badge opened on the Trophies screen
 var reward_t := 0.0              # D99: seconds the current reward popup has been open
@@ -180,6 +184,7 @@ func _ready() -> void:
 	load_sections()
 	load_sprites()
 	reset_world()
+	setup_ads()
 	setup_menu_layer()
 	state = "loading"                  # D94: loading picture, then the home screen
 	if test_tpl.is_empty():
@@ -188,6 +193,12 @@ func _ready() -> void:
 			coins_total += bonus
 			say("DAY %d IN A ROW  +%d COINS" % [int(prog.stat("streak")), bonus], Color(1.0, 0.85, 0.45))
 		write_save()
+
+
+func setup_ads() -> void:
+	ads = Node.new()
+	ads.set_script(load("res://scripts/ads.gd"))
+	add_child(ads)
 
 
 func setup_menu_layer() -> void:
@@ -414,6 +425,8 @@ func start_run() -> void:
 	rng.seed = randi()             # D13: every normal run starts on a random seed
 	state = "play"
 	run_used_power = false
+	extra_life_used = false
+	coins_doubled = false
 	prog.queue.clear()                 # rewards not looked at were already paid
 	if test_tpl.is_empty():
 		check_unlocks()                # D89: players who already have 5+ crystals get gold Gappi now
@@ -908,6 +921,9 @@ func jump_held() -> bool:
 
 func touch_down(index: int, pos: Vector2) -> void:
 	var size := get_viewport_rect().size
+	if ads != null and ads.showing:
+		ads.close_dev_ad()               # D108: the fake ad's close button (after its countdown)
+		return
 	# UI buttons first
 	last_ui_pos = pos
 	for b in ui_buttons():
@@ -995,7 +1011,10 @@ func ui_buttons() -> Array:
 			elif dead_t > 0.6 and not tutorial:
 				var dp := dead_panel()
 				out.append({"id": "play_again", "rect": Rect2(cx - 200, dp.position.y + 330, 400, 80), "label": "Play Again"})
-				out.append({"id": "second_life", "rect": Rect2(cx - 170, dp.position.y + 428, 340, 58), "label": "Extra Life (watch ad)"})
+				if not extra_life_used:
+					out.append({"id": "second_life", "rect": Rect2(cx - 205, dp.position.y + 428, 200, 58), "label": "Extra Life"})
+				if not coins_doubled and coins_run > 0:
+					out.append({"id": "double_coins", "rect": Rect2(cx + 5, dp.position.y + 428, 200, 58), "label": "Coins x2"})
 				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 112, dp.position.y + 34, 72, 72), "label": ""})
 		"settings":
 			var sp := settings_panel()
@@ -1166,8 +1185,13 @@ func ui_press(id: String) -> void:
 			jump_fingers.clear()
 		"resume":
 			state = "play"
-		"play", "restart", "play_again":
+		"play", "restart":
 			begin()
+		"play_again":
+			if ads != null and ads.interstitial_due(runs_done):
+				ads.show_interstitial(_after_break_ad)
+			else:
+				begin()
 		"home", "dead_home":
 			reset_world()
 			state = "ready"
@@ -1186,7 +1210,11 @@ func ui_press(id: String) -> void:
 				reward_t = 0.0
 				write_save()
 		"second_life":
-			say("Second life (watch an ad): coming soon", Color(0.8, 0.9, 1.0))
+			if not extra_life_used:
+				ads.show_rewarded("extra_life", _after_life_ad)
+		"double_coins":
+			if not coins_doubled and coins_run > 0:
+				ads.show_rewarded("double_coins", _after_coins_ad)
 		"skins":
 			skin_sel = current_skin()
 			state = "skins"
@@ -1247,6 +1275,64 @@ func ui_press(id: String) -> void:
 		"edit_reset":
 			btn_jump = Rect2(0.03, 0.60, 0.17, 0.32)
 			btn_throw = Rect2(0.80, 0.60, 0.17, 0.32)
+
+
+func _after_life_ad(ok: bool) -> void:
+	if ok:
+		revive()
+
+
+func _after_coins_ad(ok: bool) -> void:
+	if ok:
+		double_coins()
+
+
+func _after_break_ad(_ok: bool) -> void:
+	begin()
+
+
+func revive() -> void:
+	## D108 extra life (after an ad): the run goes on from here. The crash is not counted; nearby
+	## obstacles and gaps are cleared, a short safe time, the speed eases back like after a shield.
+	if state != "dead" or extra_life_used:
+		return
+	extra_life_used = true
+	var rm := run_m()
+	if counting():
+		prog.undo_run(rm, coins_run)
+	coins_total -= coins_run
+	coins_run = coins_raw
+	runs_done = maxi(runs_done - 1, 0)
+	prog.queue.clear()
+	var keep: Array = []
+	for o in objs:
+		var ox: float = float(o.get("x", 0.0))
+		if ox > px - 3.0 and ox < px + 18.0 and o["t"] in ["wall", "hurdle", "block", "spring", "pit"]:
+			continue
+		keep.append(o)
+	objs = keep
+	ry = 0.0
+	vy = 0.0
+	on_ground = true
+	invuln_t = 2.0
+	slow_t = Tuning.SHIELD_RECOVER_S * 0.5
+	state = "play"
+	say("EXTRA LIFE!", Color(0.5, 1.0, 0.7))
+	write_save()
+
+
+func double_coins() -> void:
+	## D108: this run's coins once more (after an ad)
+	if coins_doubled:
+		return
+	coins_doubled = true
+	coins_total += coins_run
+	if counting():
+		prog.add("coins_earned", coins_run)
+		prog.add("coins", coins_run)
+	coins_run *= 2
+	say("COINS x2!", Color(1.0, 0.85, 0.45))
+	write_save()
 
 
 func press_form(i: int) -> void:
@@ -2386,6 +2472,7 @@ func die(cause: String, o) -> void:
 			prog.flag("free_paws")
 		if speed >= Tuning.SPEED_START + Tuning.SPEED_GAIN - 0.05:
 			prog.flag("top_speed")
+		coins_raw = coins_run
 		var lucky := int(upgrades.get("coins", 0))
 		if lucky > 0:
 			coins_run += int(round(coins_run * Tuning.LUCKY_PER_LEVEL * lucky))   # D99 store: Lucky Coins
@@ -2396,6 +2483,8 @@ func die(cause: String, o) -> void:
 	if not tutorial and not batch_on and test_tpl.is_empty():
 		runs_done += 1
 		note_death()
+		if ads != null:
+			ads.on_crash()
 	write_save()
 	if batch_on:
 		batch_record()

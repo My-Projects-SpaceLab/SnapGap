@@ -513,3 +513,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 - D105: Gapster and Gaplord have their own skins (own look free; Gapster Coral 2,500 / Lime 3,000 / Sky 3,500, Gaplord Ruby 4,000 / Emerald 4,500 / Sapphire 5,000). Fur only; crown / wings / galaxy stay. The Gappi screen shows the skins of the chosen form.
 - D106: form skin colouring checked zoomed in: crown / wings / diamond = connected crystal pieces (violet, Gapster's cyan, silver only beside crystal), teal shadow and fur highlights are fur; the grey glow behind Gapster's crown is removed.
 - D107: checked at 4x: diamond centre and edges, wing tips and leaf glass protected (mint-tinted glass only right beside the violet crystal), mint fur shine around the diamond gets the skin colour, shine stays in the skin colour (no white patches).
+
+## D108 — Ads (2026-12-03, owner)
+- One ad system `game/scripts/ads.gd` with MODE dev / test / live (see `docs/ADS_SETUP.md`). Dev: a fake test ad inside the game. Providers by device: AdMob on phones (plugin to be installed; fake ad until then), CrazyGames / Poki SDK on the web, none on PC / Steam.
+- Rewarded: Extra Life (the run goes on: nearby obstacles and gaps cleared, 2 s safe, speed eases back; the crash is not counted) and x2 Coins, each once per run. Between-runs ad: not in the first 4 runs, then at most every 4 crashes, on Play Again.

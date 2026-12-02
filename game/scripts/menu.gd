@@ -370,6 +370,8 @@ func _draw() -> void:
 			draw_trophies()
 		"challenges":
 			draw_challenges()
+	if m.ads != null and m.ads.showing:
+		draw_dev_ad()
 	if m.state != "play" and m.msg_t > 0.0:
 		var s: Vector2 = get_viewport_rect().size
 		var c: Color = m.msg_col
@@ -533,7 +535,14 @@ func draw_game_over() -> void:
 			if sin(st[0]) >= 0.0:
 				star5(st[1], 12, Color(1.0, 0.88, 0.4))
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
-	pill(btn("second_life"), "glass", "Extra Life (ad)", 22, "play")
+	var sl = btn("second_life")
+	if sl.size.x > 0.0:
+		pill(sl, "glass", "Extra Life", 20, "play")
+	var dc = btn("double_coins")
+	if dc.size.x > 0.0:
+		pill(dc, "glass", "", 20)
+		coin(dc.get_center() + Vector2(-38, 0), 26)
+		txt("x2 Coins", dc.get_center() + Vector2(16, 0), 20, 6)
 	icon("home", btn("dead_home").get_center(), 84)
 
 
@@ -1031,3 +1040,22 @@ func draw_reward() -> void:
 	pill(btn("reward_ok"), "primary", "Nice!", 30)
 	if m.prog.queue.size() > 1:
 		txt("%d more" % (m.prog.queue.size() - 1), Vector2(c.x, btn("reward_ok").end.y + 22), 16, 5, SOFT, "c", false)
+
+
+func draw_dev_ad() -> void:
+	## D108: the fake ad (dev mode / before the ad plugin is installed): a countdown, then Close
+	var s: Vector2 = get_viewport_rect().size
+	var a = m.ads
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.02, 0.02, 0.06, 0.96))
+	var box = Rect2(s.x * 0.5 - 300, s.y * 0.5 - 170, 600, 340)
+	panel(box, 30, true)
+	txt("TEST AD", Vector2(s.x * 0.5, box.position.y + 70), 40, 7, GOLD)
+	txt("rewarded ad" if a.show_kind == "rewarded" else "between-runs ad", Vector2(s.x * 0.5, box.position.y + 116), 20, 5, SOFT, "c", false)
+	var left = maxf(a.show_len - a.show_t, 0.0)
+	var bar = Rect2(box.position.x + 80, box.position.y + 170, box.size.x - 160, 10)
+	draw_style_box(sbox(Color(1, 1, 1, 0.14), Color(0, 0, 0, 0), 0, 5), bar)
+	draw_style_box(sbox(SKY.lerp(VIOLET, 0.4), Color(0, 0, 0, 0), 0, 5), Rect2(bar.position, Vector2(maxf(bar.size.x * clampf(a.show_t / a.show_len, 0.0, 1.0), 10.0), bar.size.y)))
+	if a.can_close():
+		txt("Tap to close", Vector2(s.x * 0.5, box.position.y + 250), 26, 6)
+	else:
+		txt("%d" % int(ceil(left)), Vector2(s.x * 0.5, box.position.y + 250), 34, 7)
