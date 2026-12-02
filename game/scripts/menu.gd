@@ -294,6 +294,10 @@ func draw_home() -> void:
 		var k = cr.size.x / tex["bg_home"].get_size().x
 		var foot = cr.position + Vector2(235, 493) * k
 		var g = gappi_tex(m.skin)
+		draw_set_transform(foot + Vector2(0, -4), 0.0, Vector2(1.0, 0.2))   # soft shadow under the feet
+		draw_circle(Vector2.ZERO, 70.0 * k, Color(0.02, 0.04, 0.12, 0.28))
+		draw_circle(Vector2.ZERO, 48.0 * k, Color(0.02, 0.04, 0.12, 0.22))
+		draw_set_transform(Vector2.ZERO)
 		if g != null:
 			var h = 320.0 * k * (1.0 + 0.012 * sin(t * 2.2))
 			var w = h * g.get_size().x / g.get_size().y * (1.0 - 0.006 * sin(t * 2.2))

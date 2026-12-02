@@ -77,22 +77,33 @@ def rim_light(im, col=(150, 225, 255), amount=0.35):
     return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
 
 
+# D97: outline of Gappi's lower body and feet, traced on art_source/ui/gappi_stand.webp (picture
+# pixels): the ice block under the feet is not part of Gappi (owner)
+STAND_LOWER = [(318, 672), (326, 700), (342, 733), (368, 742), (398, 750), (408, 765), (415, 785), (428, 805),
+               (450, 822), (480, 826), (505, 820), (517, 805), (520, 782), (550, 778), (578, 780), (585, 796),
+               (600, 812), (630, 817), (660, 812), (673, 795), (680, 770), (690, 745), (703, 722), (715, 700),
+               (722, 672)]
+
+
 def gappi_stand():
-    """Gappi standing, cut off the ice block, with a soft patch of ice under the feet"""
+    """Gappi standing, without the ice block: above y 672 the cut-out, below it the traced outline"""
     box, o, _ = objects(os.path.join(SRC, "gappi_stand.webp"), min_size=3000)[0]
     a = np.asarray(o).astype(float)
     h, w = a.shape[:2]
-    oy = int(box[1])
-    yy = np.arange(h)[:, None] + oy + np.zeros((1, w))
-    xx = np.arange(w)[None, :] + np.zeros((h, 1))
-    cx = 525
-    d = np.sqrt(((xx - cx) / 230.0) ** 2 + ((yy - 805) / 60.0) ** 2)
-    ice = np.clip((1.2 - d) / 0.35, 0, 1)
-    body = ((np.abs(xx - cx) < 175) & (yy < 800)).astype(float)
-    a[..., 3] *= np.where(yy > 690, np.maximum(ice, body), 1.0)
-    lab, sz = components(a[..., 3] > 30)
-    k = max(sz, key=sz.get)
-    a[..., 3] = np.where(lab == k, a[..., 3], 0)
+    ox, oy = int(box[0]), int(box[1])
+    m = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(m)
+    d.rectangle((0, 0, w, 672 - oy), fill=255)
+    d.polygon([(x - ox, y - oy) for x, y in STAND_LOWER], fill=255)
+    m = np.asarray(m.filter(ImageFilter.GaussianBlur(1.6))).astype(float)
+    rgb = a[..., :3]
+    v = rgb.max(2) / 255
+    sat = (rgb.max(2) - rgb.min(2)) / np.maximum(rgb.max(2), 1)
+    yy = np.arange(h)[:, None] + oy
+    xx = np.arange(w)[None, :] + ox
+    snow = (v > 0.9) & (sat < 0.12) & (yy > 640) & ((xx < 405) | (xx > 690))   # snow between the tail tufts
+    snow = np.asarray(Image.fromarray((snow * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.2))).astype(float)
+    a[..., 3] = np.minimum(a[..., 3], m) * (1 - snow / 255 * 0.9)
     im = Image.fromarray(a.astype(np.uint8))
     return defringe(im.crop(im.getbbox()))
 
@@ -508,7 +519,7 @@ def main():
     save(rim_light(pop(st)), "stand_normal")
     tints = {"gold": (255, 220, 150), "pink": (255, 200, 225), "lilac": (220, 200, 255)}
     for name, col in SKINS.items():
-        save(rim_light(pop(recolor(st, col, keep_bottom=0.09)), tints.get(name, col)), "stand_" + name)   # D95: edge light in the skin colour
+        save(rim_light(pop(recolor(st, col)), tints.get(name, col)), "stand_" + name)   # D95: edge light in the skin colour
     # Gappi dizzy: the body only (the game turns the stars)
     dz = objects(os.path.join(SRC, "gappi_dizzy.webp"), min_size=150)
     body = max(dz, key=lambda o: o[2])[1]

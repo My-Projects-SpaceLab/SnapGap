@@ -471,3 +471,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Settings rows: icon, label, and a switch / slider / value with a small chevron. Pause: Resume (primary), Restart, Home + gear. Game over: NEW BEST badge, gold numbers, Play Again (primary), Second Life (ad), Home.
 - Gappi screen (home button "Gappi"): left = the chosen skin big on a soft glow, its name, status and ONE action (Equipped / Use / Buy N coins / n of 5 crystals); right = evolution path Gappi → Gapster (30) → Gaplord (70) with a progress line and locks, then the 4 skin tiles (tap = show it big). No circle box behind Gappi.
 - First time you reach 5 crystals: after that run's crash a popup shows Gold Gappi "NEW SKIN UNLOCKED" with Use / Play Again (it is no longer worn automatically).
+
+## D97 — Standing Gappi without the ice block (2026-12-02, owner)
+- The standing Gappi (home, Gappi screen, unlock popup) no longer carries the ice block from the owner's picture: below the belly the cut follows an outline of the lower body and feet traced on the picture (`STAND_LOWER` in `tools/make_ui.py`); checked zoomed in, all four skins. A soft shadow under the feet on the home island.
