@@ -548,3 +548,8 @@ Master    from  7000 m  [29, 53, 77, 94]
 - CrazyGames' own mute button is followed (checked every 0.5 s), together with the mute during ads.
 - Poki: the save stays in the browser; no portal mute.
 - On the CrazyGames form: progress save = "Yes, using the Data Module"; tick "supports CrazyGames muting audio".
+
+## D115 — CrazyGames Basic launch: no ads, smaller download (2026-12-03, owner)
+- CrazyGames Basic launch does not allow ads, so `adsAllowed: false` is set in `game/web/crazygames_head.html`. The game then hides Extra Life, x2 Coins and the home "+50 Coins" line, and shows no between-games ads. For Full launch: set it to true, run `tools/make_web_presets.py`, and export again.
+- The QA report showed load 42.7 MB in 29 s (the rules want under 20 s, and under 20 MB for the mobile homepage). All pictures are now imported as WebP lossy at 0.9 (`[importer_defaults]` in project.godot). Measured: 44 MB down to about 9 MB, and at 2x zoom it looks the same. The sound lab is left out of web exports.
+- Owner: the pictures must be imported again once (delete the .import files and the .godot folder, then open Godot).

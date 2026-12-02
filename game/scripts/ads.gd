@@ -83,6 +83,8 @@ func on_game_end() -> void:
 
 func interstitial_due(runs_done: int) -> bool:
 	## asked when a new game starts (Play Again / Play)
+	if not ads_ok():
+		return false
 	if portal() != "":
 		return runs_done >= 1     # D111 portal rule: ask at every new game, the portal decides (it limits them itself)
 	return not remove_ads and runs_done >= INTERSTITIAL_FROM_RUN and games_since_ad >= NO_AD_GAMES
@@ -148,6 +150,19 @@ var _mute_poll := 0.0
 var _data_checked := false
 var _sent_loading := false
 var _sent_play := false
+
+
+var _ads_ok = null
+
+
+func ads_ok() -> bool:
+	## D115: false on a portal that doesn't allow ads (CrazyGames Basic launch): then no ad buttons
+	## and no between-games ads at all
+	if _ads_ok == null:
+		_ads_ok = true
+		if portal() != "":
+			_ads_ok = bool(JavaScriptBridge.eval("window.snapPortal.adsAllowed !== false"))
+	return _ads_ok
 
 
 func portal() -> String:

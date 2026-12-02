@@ -1023,7 +1023,7 @@ func ui_buttons() -> Array:
 			var hx := home_x()
 			# D112 owner: under the coins a "+50 Coins  Watch Ad" line (gone after today's 5), then the
 			# challenges scroll, the same size as the bottom buttons
-			var ad_on := home_ads_left() > 0
+			var ad_on := home_ads_left() > 0 and ads_ok()
 			if ad_on:
 				out.append({"id": "home_ad", "rect": Rect2(size.x - 282, 72, 258, 38), "label": "+%d" % Tuning.HOME_AD_COINS})
 			out.append({"id": "challenges", "rect": Rect2(size.x - 144, 124 if ad_on else 84, 70, 70), "label": "Challenges"})
@@ -1052,7 +1052,7 @@ func ui_buttons() -> Array:
 				if life_offer():
 					var lr := Rect2(cx - 205, dp.position.y + 428, 200, 58) if two else Rect2(cx - 160, dp.position.y + 428, 320, 58)
 					out.append({"id": "second_life", "rect": lr, "label": "Extra Life"})
-				if two and not coins_doubled:
+				if two and not coins_doubled and ads_ok():
 					out.append({"id": "double_coins", "rect": Rect2(cx + 5, dp.position.y + 428, 200, 58), "label": "Coins x2"})
 				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 112, dp.position.y + 34, 72, 72), "label": ""})
 		"settings":
@@ -1237,7 +1237,7 @@ func ui_press(id: String) -> void:
 			else:
 				begin()
 		"home_ad":
-			if home_ads_left() > 0:
+			if home_ads_left() > 0 and ads_ok():
 				ads.show_rewarded("home_coins", _after_home_ad)
 		"home", "dead_home":
 			reset_world()
@@ -1325,9 +1325,14 @@ func ui_press(id: String) -> void:
 			btn_throw = Rect2(0.80, 0.60, 0.17, 0.32)
 
 
+func ads_ok() -> bool:
+	## D115: ads allowed here (not on CrazyGames Basic launch)
+	return ads != null and ads.ads_ok()
+
+
 func life_offer() -> bool:
 	## D110: an Extra Life can be offered (not after x2 Coins, at most 3 in a run)
-	return not coins_doubled and lives_used < Tuning.EXTRA_LIVES.size()
+	return ads_ok() and not coins_doubled and lives_used < Tuning.EXTRA_LIVES.size()
 
 
 func life_ad_part() -> String:

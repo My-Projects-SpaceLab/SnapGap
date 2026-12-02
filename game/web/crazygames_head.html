@@ -5,6 +5,7 @@
   var sdk = null, playing = false, loaded = false;
   var p = window.snapPortal = {
     name: "crazygames",
+    adsAllowed: false,            // Basic launch: NO ads allowed. Set to true for Full launch, then run tools/make_web_presets.py
     muted: false,                 // CrazyGames' own mute button
     dataReady: false,             // the Data Module can be used (save in the player's account)
     getData: function () { try { return (sdk && sdk.data.getItem("snapgap_save")) || ""; } catch (e) { return ""; } },
