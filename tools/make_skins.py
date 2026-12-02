@@ -32,7 +32,7 @@ def recolor(im, target, keep_bottom=0.0):
     lab,sz=components(gal); gm=np.zeros_like(al)
     if sz:
         k=max(sz,key=sz.get); ys,xs=np.nonzero(lab==k); cy,cx=ys.mean(),xs.mean()
-        ry=max((ys.max()-ys.min())/2*1.1,1); rx=max((xs.max()-xs.min())/2*1.1,1)
+        ry=max((ys.max()-ys.min())/2*0.98,1); rx=max((xs.max()-xs.min())/2*0.98,1)
         yy,xx=np.mgrid[0:H,0:W]; gm=(((yy-cy)/ry)**2+((xx-cx)/rx)**2)<1
     cm=np.zeros_like(al)
     if al.any():
