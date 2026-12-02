@@ -231,8 +231,9 @@ def main():
     k = 600 / st.height
     st = st.resize((int(st.width * k), 600), Image.LANCZOS)
     save(rim_light(pop(st)), "stand_normal")
+    tints = {"gold": (255, 220, 150), "pink": (255, 200, 225), "lilac": (220, 200, 255)}
     for name, col in SKINS.items():
-        save(rim_light(pop(recolor(st, col))), "stand_" + name)
+        save(rim_light(pop(recolor(st, col, keep_bottom=0.09)), tints.get(name, col)), "stand_" + name)   # D95: edge light in the skin colour
     # Gappi dizzy: the body only (the game turns the stars)
     dz = objects(os.path.join(SRC, "gappi_dizzy.webp"), min_size=150)
     body = max(dz, key=lambda o: o[2])[1]

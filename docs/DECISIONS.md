@@ -462,3 +462,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Skins: pink (500 coins) and lilac (800 coins) made like gold (`tools/make_skins.py`). Saved: `skins_owned`, `skin`, `sound_on`, `music_vol` (no music yet), `vib_on`. Vibration on a crash.
 - Not built yet (they say "coming soon"): Shop, Trophies, Second life (needs the ad plugin), other languages, music.
 - The game is not drawn under a full-screen menu (saves battery).
+
+## D95 — Skins without blue left in the fur (2026-12-02, owner: "half colour half blue")
+- The old colouring changed only pale fur; the cyan outline / edge light and the stronger blue-cyan lower body stayed blue (~11% of the fur in game, ~23% on the skin cards). New `recolor()` in `tools/make_skins.py` also colours all mint / cyan fur and outline, and protects the galaxy belly, the crystal crown, the eyes (coloured pixels next to the dark eye lines), pink ears / cheeks, the mouth and (cards) the ice under the feet. Left over: ~1-2% (shine). The skin cards' edge light is in the skin's own colour. Normal Gappi is not changed (owner's B pick stays).
