@@ -416,7 +416,7 @@ const STORE_OPEN := {"auto": {"best_m": 1000}, "shield": {"games": 10, "best_m":
 const SHIELD_GENTLE_PER_CELL := 0.08
 const SHIELD_SAFE_PER_CELL := 0.1
 const SHIELD_HOLD_PER_CELL := 0.08
-const SHIELD_MORE_PER_CELL := 0.01     # D104 owner: a little more often too: +1% per cell (+12% full)
+const SHIELD_MORE_PER_CELL := 0.02     # D104 owner: a little more often: +2% per cell (+24% full)
 const LUCKY_PER_LEVEL := 0.04         # Lucky Coins: +4% coins per cell (+48% full)
 
 

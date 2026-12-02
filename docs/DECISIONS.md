@@ -508,4 +508,4 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Trophy cards: badge left with the "1/4 >" chip under it, text column on the right; every line shrinks or wraps (long names on two lines), nothing overlaps.
 - The crystals circling Gappi in a run (evolution marker): dev mode only.
 - Shield upgrade (not "more often" any more): cells 1–6 = gentler save (speed comes back 8%/cell faster, +0.1 s safe time/cell); cells 7–12 = +8%/cell chance the bubble holds one more hit (up to 48%). Shield icon shown in the store.
-- D104: shield upgrade also makes a power-up a shield a little more often: +1% per cell (+12% full).
+- D104: shield upgrade also makes a power-up a shield a little more often: +2% per cell (+24% full).
