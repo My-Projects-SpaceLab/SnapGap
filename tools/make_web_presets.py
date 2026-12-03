@@ -63,5 +63,48 @@ for i, p in enumerate(keep):           # renumber the kept presets 0..n-1
     out.append(re.sub(r"\[preset\.\d+(\.options)?\]", lambda mm: f"[preset.{i}{mm.group(1) or ''}]", p))
 for name, key in PRESETS:
     out.append(block(len(out), name, key).strip())
+# D124: the Android preset (Google Play). Added once; if it is already there (maybe changed in
+# Godot), it is kept as it is. Passwords and the release key path are NOT here: Godot keeps them in
+# .godot/export_credentials.cfg on the owner's PC.
+if not any('platform="Android"' in p for p in out):
+    i = len(out)
+    out.append(f"""[preset.{i}]
+
+name="Android"
+platform="Android"
+runnable=true
+dedicated_server=false
+custom_features=""
+export_filter="all_resources"
+include_filter=""
+exclude_filter="sound_lab/*, web/*"
+export_path="../export/android/SnapGap.aab"
+encryption_include_filters=""
+encryption_exclude_filters=""
+encrypt_pck=false
+encrypt_directory=false
+script_export_mode=2
+
+[preset.{i}.options]
+
+custom_template/debug=""
+custom_template/release=""
+gradle_build/use_gradle_build=true
+gradle_build/export_format=1
+gradle_build/min_sdk=""
+gradle_build/target_sdk=""
+architectures/armeabi-v7a=true
+architectures/arm64-v8a=true
+architectures/x86=false
+architectures/x86_64=false
+version/code=1
+version/name="1.0.0"
+package/unique_name="com.varala07studios.snapgap"
+package/name="SnapGap"
+package/signed=true
+package/show_in_android_tv=false
+screen/immersive_mode=true
+permissions/internet=true
+permissions/access_network_state=true""")
 open(CFG, "w").write("\n\n".join(out) + "\n")
 print("export presets:", len(out))

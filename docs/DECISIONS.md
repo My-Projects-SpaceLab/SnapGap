@@ -585,3 +585,12 @@ Master    from  7000 m  [29, 53, 77, 94]
   - consent goes through `UserMessagingPlatform.consent_information.update(...)`, then `load_consent_form` → `form.show` when the status is REQUIRED.
 - Settings shows **"Privacy options"** (opens Google's privacy options form) only where the law asks for it (`get_privacy_options_requirement_status() == REQUIRED`, phone with AdMob).
 - The App ID is set in Project Settings → `admob/general/android/app_id` (the plugin writes it into the Android manifest at export).
+
+## D124 — Android export preset and app icon (2026-12-03)
+- `game/export_presets.cfg` now has an "Android" preset, written by `tools/make_web_presets.py` (only when there is none, so the owner's changes in Godot are kept):
+  - Gradle build on, AAB format, arm64 + armeabi-v7a;
+  - package `com.varala07studios.snapgap`, version 1 / 1.0.0, immersive full screen;
+  - Internet + network-state permissions (ads);
+  - the sound lab and web files are left out.
+- The release key and passwords are kept by Godot on the owner's PC only (`.godot/export_credentials.cfg`), never in git.
+- The app icon is `game/icon.png` (the same as the Play icon); `config/icon` is set in project.godot.
