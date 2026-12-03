@@ -613,3 +613,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 - On the phone, rewards were lost: the code let go of the AdMob ad object right after showing it, so the plugin's "reward earned" / "closed" messages died with it. The card stayed the same with no Extra Life and no x2. Now the ad on screen is kept until it is closed (then destroyed).
 - The 2nd ad of a 2-ad reward is often still loading: wait up to 6 s for it; if none comes, the reward is given (the player already watched one). A between-runs ad that isn't ready is simply skipped.
 - In-game BEST / YOU now show metres, like home and game over. Before, they showed the score (metres + bonus points): 1,400 vs 900.
+
+## D128 — Round control buttons; a clearer jump hint (2026-12-03, owner)
+- Two-button mode: the square boxes are gone. The owner's round pictures are the buttons (`art/ui/btn_jump.png` arrow, `btn_hole.png` swirl, cut along their outline so the rim gems stay), medium size (78% of the touch area). The touch area itself is unchanged and only shown while moving the buttons. The recharge ring goes around the hole button.
+- Tutorial jump: one closing circle where you tap, and "JUMP!" only at the right moment (no "JUMP" then "JUMP NOW!"). The hole hint is unchanged.

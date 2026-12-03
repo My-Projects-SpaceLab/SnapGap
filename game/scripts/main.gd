@@ -155,7 +155,8 @@ var home_ad_count := 0
 var ad_games_saved := 0
 var billing: Node                # D125: scripts/billing.gd (Google Play purchases)
 var packs_owned: Array = []      # D125: packs already paid out (each only once)
-var no_ads := false              # D125: bought No Ads: no between-games ads          # D110: games since the last ad (kept in ads.gd while playing)
+var no_ads := false              # D125: bought No Ads: no between-games ads
+var btn_tex := {}                # D128: the round control button pictures          # D110: games since the last ad (kept in ads.gd while playing)
 var coins_raw := 0               # coins picked up this run before Lucky Coins
 var trophy_tab := "journey"      # D99: Trophies screen tab
 var trophy_sel := ""             # D99: the badge opened on the Trophies screen
@@ -4039,10 +4040,18 @@ func draw_hud(v: Dictionary) -> void:
 		if control_mode == "buttons" or state == "edit":
 			for which in ["jump", "throw"]:
 				var r := frac_rect(btn_jump if which == "jump" else btn_throw)
-				draw_rect(r, Color(1, 1, 1, 0.12))
-				draw_rect(r, Color(1, 1, 1, 0.5), false, 2.0)
-				text(which.to_upper(), r.get_center(), 24, Color(1, 1, 1, 0.7))
+				# D128 owner: round buttons from the owner's pictures (no boxes); medium size
+				var bt = btn_tex.get(which)
+				if bt == null:
+					bt = load("res://art/ui/%s.png" % ("btn_jump" if which == "jump" else "btn_hole"))
+					btn_tex[which] = bt
+				var d := minf(r.size.x, r.size.y) * 0.78
+				if bt is Texture2D:
+					draw_texture_rect(bt, Rect2(r.get_center() - Vector2(d, d) * 0.5, Vector2(d, d)), false, Color(1, 1, 1, 0.92))
+				else:
+					draw_circle(r.get_center(), d * 0.5, Color(1, 1, 1, 0.12))
 				if state == "edit":
+					draw_rect(r, Color(1, 1, 1, 0.5), false, 2.0)      # the touch area, only while moving them
 					draw_circle(r.position + r.size, 16, Color(1, 0.8, 0.2))
 		else:
 			# D119 owner: the middle gap is never drawn (no white bar anywhere); it still works if turned on
@@ -4050,11 +4059,15 @@ func draw_hud(v: Dictionary) -> void:
 			text("THROW", Vector2(size.x * 0.88, size.y - 30), 18, Color(1, 1, 1, 0.25))
 		# recharge ring on the throw side
 		var rc := Vector2(size.x - 60, size.y - 90)
+		var rr := 18.0
 		if control_mode == "buttons":
-			rc = frac_rect(btn_throw).get_center() + Vector2(0, -frac_rect(btn_throw).size.y * 0.5 - 24)
-		draw_arc(rc, 18, 0, TAU, 32, Color(1, 1, 1, 0.15), 4)
+			# D128: the recharge ring goes around the round hole button
+			var tr := frac_rect(btn_throw)
+			rc = tr.get_center()
+			rr = minf(tr.size.x, tr.size.y) * 0.78 * 0.5 + 6.0
+		draw_arc(rc, rr, 0, TAU, 48, Color(1, 1, 1, 0.15), 4)
 		if recharge <= 0.0:
-			draw_arc(rc, 18, 0, TAU, 32, Color(0.7, 0.4, 1.0), 4)
+			draw_arc(rc, rr, 0, TAU, 48, Color(0.7, 0.4, 1.0), 4)
 
 	# tutorial hints
 	if tutorial and state == "play" and rewind_t < 0.0:
@@ -4142,7 +4155,10 @@ func tutorial_hint(v: Dictionary) -> void:
 			draw_arc(pos, 60.0 + ttc * 60.0, 0, TAU, 48, Color(0.8, 0.5, 1.0, 0.9), 5)
 			text("THROW NOW!" if now else "THROW", pos, 28 if now else 20, Color.WHITE)
 		elif o["t"] == "hurdle" and ttc < 1.0:
+			# D128 owner: one clear hint: a circle closing in where you tap; only at the moment "JUMP!"
 			var now2 := ttc < 0.35
 			draw_arc(pos, 60.0 + ttc * 60.0, 0, TAU, 48, Color(1.0, 0.8, 0.3, 0.9), 5)
-			text("JUMP NOW!" if now2 else "JUMP", pos, 28 if now2 else 20, Color.WHITE)
+			if now2:
+				draw_circle(pos, 58.0, Color(1.0, 0.8, 0.3, 0.25))
+				text("JUMP!", pos, 30, Color.WHITE)
 		return
