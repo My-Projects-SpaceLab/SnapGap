@@ -1,5 +1,24 @@
 # To do / remind the owner
 
+## V2: after the first launch (CrazyGames Basic, submitted 2026-12-03)
+**Now:** wait for the CrazyGames review. Nothing else is needed for v1.
+
+**Ads (later; everything is already built and tested only with fake ads):**
+- **CrazyGames Full launch** (when they invite us): in `game/web/crazygames_head.html` set `adsAllowed: true`, run `python3 tools/make_web_presets.py`, export, upload. Then the Extra Life / x2 Coins / +50 buttons and the between-games ads come back. Test their test ads in the preview.
+- **Android / AdMob:** install the Poing Studios AdMob plugin, put the App ID in the plugin settings (`ca-app-pub-1522963200705787~9083529858`), Android export with Gradle build, test on a phone with `MODE = "test"`, then `MODE = "live"`. The real IDs are already in `ads.gd`. See `docs/ADS_SETUP.md`.
+- **AdMob website settings:** GDPR + US-states privacy messages, block sensitive categories, max content rating T, payments + PIN, add the phone as a test device, link the app after Google Play, app-ads.txt.
+- **Mediation** (AppLovin, Unity, Liftoff, Meta) once there are real players.
+- **In-app purchases:** No Ads, starter pack, coin packs (price plan in the reply of 2026-12-02).
+
+**Other releases (later):**
+- **Poki:** apply at developers.poki.com, test with Poki Inspector (the "Web Poki" export is ready). Check the exclusivity question first.
+- **Google Play:** Play Console ($25), privacy policy page, Data safety form, target age 13+, release signing key (keep a backup).
+- **iPhone:** needs a Mac (or a rented one) + an Apple Developer account ($99 a year).
+- **Other web portals** (GameDistribution, GameMonetize): their own SDK, same helper idea.
+
+**Dev mode:** test keys and Dev numbers are hidden in exports. `Tuning.DEV_TOOLS_IN_EXPORT = true` brings them back.
+
+
 - **Difficulty review (owner, 2026-12-01):** if the game feels too easy, look again at the pass rates in
   `docs/analysis/section_pass_rates.md` (hand-made 61 / 82 / 95 / 99, combos 30 / 57 / 84 / 98,
   sea 15 / 47 / 82 / 90 for beginner / average / good / pro). Re-run `python3 tools/human_test.py`.
