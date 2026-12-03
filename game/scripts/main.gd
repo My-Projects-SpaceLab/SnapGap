@@ -1092,6 +1092,7 @@ func ui_buttons() -> Array:
 				if two and not coins_doubled and ads_ok():
 					out.append({"id": "double_coins", "rect": Rect2(cx + 5, dp.position.y + 428, 200, 58), "label": "Coins x2"})
 				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 112, dp.position.y + 34, 72, 72), "label": ""})
+				out.append({"id": "share", "rect": Rect2(dp.end.x - 196, dp.position.y + 34, 72, 72), "label": ""})   # D131
 		"settings":
 			var sp := settings_panel()
 			out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
@@ -1297,6 +1298,8 @@ func ui_press(id: String) -> void:
 			state = "shop"
 		"restore":
 			billing.restore()
+		"share":
+			share_score()
 		"home_ad":
 			if home_ads_left() > 0 and ads_ok():
 				ads.show_rewarded("home_coins", _after_home_ad)
@@ -1454,6 +1457,37 @@ func grant_pack(pid: String, token := "") -> void:
 			skins_owned.append(best)
 	say("THANK YOU!  %s" % String(d["name"]).to_upper(), Color(1.0, 0.85, 0.45))
 	write_save()
+
+
+func share_score() -> void:
+	## D131 owner: share the run with a dare + the Play Store link (phone share menu: WhatsApp, Instagram...)
+	var m := maxi(int(run_m()), 0)
+	var line := "I ran %s m in SnapGap. Beat that. I dare you." % str(m)
+	if m >= int(best_m) and m > 0:
+		line = "New best: %s m in SnapGap. You can't touch this." % str(m)
+	var text := "%s\n%s" % [line, Tuning.STORE_URL]
+	if _android_share(text):
+		return
+	DisplayServer.clipboard_set(text)        # PC / web: copied, paste it anywhere
+	say("Copied! Paste it to a friend", Color(0.8, 0.9, 1.0))
+
+
+func _android_share(text: String) -> bool:
+	## Android's own share menu, without a plugin: an Intent made from an intent: link
+	if OS.get_name() != "Android" or not Engine.has_singleton("AndroidRuntime"):
+		return false
+	var rt = Engine.get_singleton("AndroidRuntime")
+	var activity = rt.getActivity()
+	var intent_c = JavaClassWrapper.wrap("android.content.Intent")
+	if activity == null or intent_c == null:
+		return false
+	var uri := "intent:#Intent;action=android.intent.action.SEND;type=text/plain;S.android.intent.extra.TEXT=%s;end" % text.uri_encode()
+	var send = intent_c.parseUri(uri, 0)
+	if send == null:
+		return false
+	var chooser = intent_c.createChooser(send, "Share your run")
+	activity.startActivity(chooser)
+	return true
 
 
 func _billing_msg(text: String) -> void:

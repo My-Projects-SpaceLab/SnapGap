@@ -443,6 +443,8 @@ const CRYSTAL_PACKS := [
 	{"id": "snapgap_crystals_50", "name": "50 Crystals", "price": "$3.99", "crystals": 50, "consumable": true},
 ]
 const PACK_IDS := ["snapgap_starter", "snapgap_noads", "snapgap_evolve", "snapgap_bigpack", "snapgap_crystals_20", "snapgap_crystals_50"]
+# D131: the game's Google Play page (works once the game is published)
+const STORE_URL := "https://play.google.com/store/apps/details?id=com.varala07studios.snapgap"
 # D117: test keys (0-9, Z, B, N, M, F3, H J K L, G T) and "Dev numbers" in EXPORTED builds.
 # false = hidden for players (CrazyGames / Poki / Android). The Godot editor always has them.
 const DEV_TOOLS_IN_EXPORT := false

@@ -606,6 +606,22 @@ func draw_game_over() -> void:
 		coin(dc.get_center() + Vector2(-38, 0), 26)
 		txt("x2 Coins", dc.get_center() + Vector2(16, 0), 20, 6)
 	icon("home", btn("dead_home").get_center(), 84)
+	# D131: share button (round, three dots joined = the usual "share" sign)
+	var shb = btn("share")
+	if shb.size.x > 0.0:
+		var k2 = kit.get("round")
+		if k2 != null:
+			draw_texture_rect(k2, Rect2(shb.get_center() - Vector2(42, 42), Vector2(84, 84)), false)
+		else:
+			draw_circle(shb.get_center(), 36, Color(0.1, 0.1, 0.3, 0.9))
+		var c0 = shb.get_center()
+		var pa = c0 + Vector2(-11, 0)
+		var pb = c0 + Vector2(10, -11)
+		var pc = c0 + Vector2(10, 11)
+		draw_line(pa, pb, Color.WHITE, 3.0, true)
+		draw_line(pa, pc, Color.WHITE, 3.0, true)
+		for q in [pa, pb, pc]:
+			draw_circle(q, 6.0, Color.WHITE)
 
 
 func draw_unlock() -> void:

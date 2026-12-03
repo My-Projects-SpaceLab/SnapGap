@@ -17,7 +17,7 @@
 - [x] "Privacy options" button in Android Settings (D123).
 - [ ] AdMob website: GDPR + US-states messages, blocking, rating T, test device, payments.
 - [ ] Play Console: create the app, store listing, app content (ads, 13+, data safety), products, internal test, then closed test.
-- [ ] Share-score button (phone share menu, no login). v2: Google Play Games leaderboard + cloud save.
+- [x] Share-score button (D131, text + Play link). v2: share a picture card; Google Play Games leaderboard + cloud save + friend lines.
 
 **Play Console: done and "come back later" (2026-12-03):**
 - Done: app created (SnapGap: Galaxy Bunny Run; package `com.varala07studios.snapgap`, unless the owner says otherwise), privacy policy link, Ads = yes, Sign-in details = no restrictions, content rating (PEGI 3 / Everyone / 3+; Brazil 14+ is their rule), target audience 13+, data safety (approximate location, app interactions, crash logs, diagnostics, device IDs; collected + shared; advertising, analytics, fraud prevention; deletion link `privacy.html#choices`).

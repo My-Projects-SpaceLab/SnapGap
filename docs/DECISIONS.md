@@ -631,3 +631,11 @@ Master    from  7000 m  [29, 53, 77, 94]
   - Gapster Sky 15 crystals; Gaplord Ruby 10, Emerald 10, Sapphire 15.
 - Locked forms can be tapped to look at them: the big picture plus that form's skins, with "x / N to unlock". Their skins can't be bought until the form is unlocked. Wearing a form's skin also plays that form.
 - New consumable packs: snapgap_crystals_20 ($1.99) and snapgap_crystals_50 ($3.99), consumed after paying out. Each purchase token pays once (`crystal_tokens` is saved). They're shown in a row under the 4 packs.
+
+## D131 — Share button; the owner's 3 line boxes saved (2026-12-03, owner)
+- Game over: a round Share button next to Home. Text: "I ran {m} m in SnapGap. Beat that. I dare you." (or "New best: {m} m… You can't touch this.") plus the Play Store link (`Tuning.STORE_URL`, package com.varala07studios.snapgap; it works once published).
+  - Android: the phone's own share menu, through an Intent made with JavaClassWrapper (no plugin).
+  - PC / web: the text is copied to the clipboard.
+  - Sharing a picture card is v2 (it needs a file provider).
+- Friends: no friend data and no notifications in v1. "Your friend beat you" needs a leaderboard (Google Play Games, v2).
+- The owner's 3 boxes for the game-over lines are saved as `art/ui/line_bubble.png`, `line_ribbon.png` and `line_plate.png` (cut from black with soft glow). The lines themselves get built next.
