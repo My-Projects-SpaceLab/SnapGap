@@ -631,7 +631,7 @@ func draw_unlock() -> void:
 
 func settings_icon(id: String) -> String:
 	return {"set_sound": "sound", "set_music": "music", "set_vib": "vibrate", "set_controls": "controls",
-		"set_zone": "gap", "set_layout": "move", "set_tutorial": "replay", "set_debug": "code", "set_lang": "globe"}.get(id, "")
+		"set_zone": "gap", "set_layout": "move", "set_tutorial": "replay", "set_debug": "code", "set_lang": "globe", "set_privacy": "lock"}.get(id, "")
 
 
 func draw_settings() -> void:
@@ -678,6 +678,8 @@ func draw_settings() -> void:
 				_value(vx, r, "Replay")
 			"set_lang":
 				_value(vx, r, "English")
+			"set_privacy":
+				_value(vx, r, "Open")
 	if m.settings_back == "ready":
 		txt("Left thumb: jump (hold = higher)    Right thumb: hole", Vector2(s.x * 0.5, sp.end.y + 24), 17, 5, SOFT, "c", false)
 

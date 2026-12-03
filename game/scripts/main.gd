@@ -1164,6 +1164,8 @@ func settings_rows() -> Array:
 	if dev_ok():
 		rows.append(["set_debug", "Dev numbers"])   # D117: hidden in exported builds
 	rows.append(["set_lang", "Language"])
+	if ads != null and ads.privacy_options_needed():
+		rows.append(["set_privacy", "Privacy options"])   # D123: ad consent can be changed (EU / UK, phone)
 	return rows
 
 
@@ -1325,6 +1327,8 @@ func ui_press(id: String) -> void:
 			write_save()
 		"set_tutorial", "tutorial":
 			start_tutorial()
+		"set_privacy":
+			ads.show_privacy_options()
 		"set_lang":
 			say("More languages later", Color(0.8, 0.9, 1.0))
 		"edit_done":

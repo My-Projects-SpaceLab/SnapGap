@@ -577,3 +577,11 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D122 — Drop wall is the owner's fire rock; site contact details (2026-12-03, owner)
 - The drop wall is drawn only with the owner's flaming rock picture, both while falling and after it lands (no stone box under it). The picture keeps its true shape: the rock part is as tall as the wall and centred on it, so it is about 2 m wide while the hitbox stays the wall's width. To be checked by the owner in play.
 - Website: developer Akshay Varala, contact varala07studios@gmail.com.
+
+## D123 — AdMob plugin 5.x calls, Privacy options (2026-12-03)
+- The owner installed the Poing Studios AdMob plugin **5.1** (the code was written for the 4.x README). ads.gd now follows 5.x, checked against the plugin's source:
+  - the reward listener is `OnUserEarnedRewardListener.new()` with `.on_user_earned_reward` set;
+  - closed / failed come from `ad.full_screen_content_callback` (coming back to the game is only a backup);
+  - consent goes through `UserMessagingPlatform.consent_information.update(...)`, then `load_consent_form` → `form.show` when the status is REQUIRED.
+- Settings shows **"Privacy options"** (opens Google's privacy options form) only where the law asks for it (`get_privacy_options_requirement_status() == REQUIRED`, phone with AdMob).
+- The App ID is set in Project Settings → `admob/general/android/app_id` (the plugin writes it into the Android manifest at export).

@@ -262,25 +262,43 @@ func _admob_start() -> void:
 
 
 func _ask_consent() -> void:
-	## Europe / UK need the user's consent before personalised ads (Google's UMP form; shown only
-	## where the law asks for it). The form's text is set in the AdMob website (Privacy & messaging).
+	## D123 (Poing AdMob plugin 5.x): Europe / UK need the user's consent before personalised ads
+	## (Google's UMP form, shown only where the law asks). Its text is set on the AdMob website.
+	var ump = _cls("UserMessagingPlatform")
 	var params_c = _cls("ConsentRequestParameters")
-	var info = _cls("ConsentInformation")
-	var form = _cls("ConsentForm")
-	var upd = _cls("OnConsentInfoUpdateListener")
-	var dis = _cls("OnConsentFormDismissedListener")
-	if params_c == null or info == null or form == null or upd == null or dis == null:
+	if ump == null or params_c == null:
 		return
-	info.request_consent_info_update(params_c.new(), upd.new(_consent_ok, _consent_err))
+	ump.consent_information.update(params_c.new(), _consent_ok, _consent_err)
 
 
 func _consent_ok() -> void:
-	if _cls("ConsentInformation").is_consent_form_available():
-		_cls("ConsentForm").load_and_show_consent_form_if_required(_cls("OnConsentFormDismissedListener").new(_consent_err))
+	var ump = _cls("UserMessagingPlatform")
+	if ump.consent_information.get_is_consent_form_available():
+		ump.load_consent_form(_consent_form_loaded, _consent_err)
+
+
+func _consent_form_loaded(form) -> void:
+	var ump = _cls("UserMessagingPlatform")
+	if ump.consent_information.get_consent_status() == 2:     # ConsentStatus.REQUIRED
+		form.show(_consent_err)
 
 
 func _consent_err(_e = null) -> void:
 	pass                          # no form / no internet: ads still work (not personalised where needed)
+
+
+func privacy_options_needed() -> bool:
+	## D123: Settings shows "Privacy options" where the law asks for it (EU / UK)
+	if provider() != "admob":
+		return false
+	var ump = _cls("UserMessagingPlatform")
+	return ump != null and ump.consent_information.get_privacy_options_requirement_status() == 2   # REQUIRED
+
+
+func show_privacy_options() -> void:
+	var ump = _cls("UserMessagingPlatform")
+	if ump != null:
+		ump.show_privacy_options_form(_consent_err)
 
 
 func _admob_load(kind: String) -> void:
@@ -313,7 +331,16 @@ func _on_reward(_item = null) -> void:
 
 
 func _admob_closed() -> void:
+	## the ad was closed (or could not be shown): pay out a watched rewarded ad, go on after a break ad
+	if not _admob_open:
+		return
+	_admob_open = false
 	_finish(_earned if show_kind == "rewarded" else true)
+
+
+func _admob_closed_late() -> void:
+	# a short wait: the "reward earned" message can arrive just after the ad is closed
+	get_tree().create_timer(0.3).timeout.connect(_admob_closed)
 
 
 func _admob_show(kind: String) -> void:
@@ -326,17 +353,24 @@ func _admob_show(kind: String) -> void:
 	_ads[kind] = null
 	_earned = false
 	_admob_open = true
+	# D123 plugin 5.x: the closed / failed callbacks live on the ad's full_screen_content_callback
+	ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = _admob_closed_late
+	ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = _admob_failed_show
 	if kind == "rewarded":
-		var lis_c = _cls("OnUserEarnedRewardListener")
-		ad.show(lis_c.new(_on_reward))
+		var lis = _cls("OnUserEarnedRewardListener").new()
+		lis.on_user_earned_reward = _on_reward
+		ad.show(lis)
 	else:
 		ad.show()
 	_admob_load(kind)             # the next one loads while this one plays
 
 
+func _admob_failed_show(_err = null) -> void:
+	_earned = false
+	_admob_closed()
+
+
 func _notification(what: int) -> void:
-	## the game comes back to the front when the AdMob ad is closed
+	## backup: if the "closed" message never arrives, coming back to the game ends the ad
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN and _admob_open:
-		_admob_open = false
-		# a short wait: the "reward earned" message can arrive just after the game is back
-		get_tree().create_timer(0.4).timeout.connect(_admob_closed)
+		get_tree().create_timer(1.5).timeout.connect(_admob_closed)
