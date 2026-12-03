@@ -22,7 +22,19 @@ put(c,gapster,215,545,fy+6); put(c,gaplord,230,885,fy+6)
 put(c,gappi,300,712,fy+28,shadow=False)  # Gappi's swirl lies on the ground
 put_logo(c,430,235,150)
 c.convert('RGB').save(R+'store/play_feature_1024x500.png')
-# app icon 512: the owner's icon, high-quality downscale
-ic=Image.open(R+'art_source/ui/app_icon.webp').convert('RGB').resize((512,512),Image.LANCZOS).filter(ImageFilter.UnsharpMask(0.8,40,2))
+# app icon 512: the owner's icon without its white border and rounded corners (Google Play rounds
+# the corners itself, so the art must fill the whole square)
+import numpy as np
+im=Image.open(R+'art_source/ui/app_icon.webp').convert('RGB'); a=np.asarray(im).astype(int)
+dark=a.min(2)<200
+rows=np.where(dark.mean(1)>0.5)[0]; cols=np.where(dark.mean(0)>0.5)[0]
+x0,x1,y0,y1=cols.min(),cols.max(),rows.min(),rows.max()
+ins=[]
+for sx,sy,dx,dy in ((x0,y0,1,1),(x1,y0,-1,1),(x0,y1,1,-1),(x1,y1,-1,-1)):
+    k=0
+    while not (dark[sy+dy*k, sx+dx*k] and dark[sy+dy*(k+3), sx+dx*(k+3)]): k+=1
+    ins.append(k)
+d=max(ins)+6; side=min(x1-x0,y1-y0)-2*d
+ic=im.crop((x0+d,y0+d,x0+d+side,y0+d+side)).resize((512,512),Image.LANCZOS).filter(ImageFilter.UnsharpMask(0.8,40,2))
 ic.save(R+'store/play_icon_512.png')
 print('ok')
