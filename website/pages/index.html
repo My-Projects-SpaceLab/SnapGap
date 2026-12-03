@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{GAME}} — throw a hole, dash through, beat the snap</title>
+<meta name="description" content="{{GAME}}: a cute galaxy runner. Throw a magic hole into the wall ahead, dash through, and get out before it snaps shut. Evolve Gappi into Gapster and Gaplord.">
+<meta property="og:title" content="{{GAME}}">
+<meta property="og:description" content="Throw a hole. Dash through. Beat the snap.">
+<meta property="og:image" content="/img/og.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#07051a">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="preload" href="/fredoka-600.woff" as="font" type="font/woff" crossorigin>
+</head>
+<body>
+<canvas id="galaxy" aria-hidden="true"></canvas>
+<div class="wrap">
+  <nav>
+    <a class="brand" href="/"><img src="/icon-192.png" alt="">{{GAME}}</a>
+    <div class="links">
+      <a href="#how" class="hide-m">How to play</a>
+      <a href="#evolve" class="hide-m">Evolve</a>
+      <a href="/privacy.html">Privacy</a>
+      <a href="/terms.html">Terms</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div>
+      <img class="logo" src="/img/logo.webp" alt="{{GAME}}" width="900" height="312">
+      <p class="tag"><b>Throw a hole. Dash through. Beat the snap.</b><br>Run with Gappi, a fluffy galaxy bunny, across frozen worlds and the open sea.</p>
+      <div class="cta">
+        <a class="btn play" href="{{CRAZYGAMES_URL}}" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play now — free</a>
+        <a class="btn ghost" href="{{GOOGLE_PLAY_URL}}" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 3.5v17l9.2-8.5L4 3.5zm10.6 9.8L6.4 21l11-6.2-2.8-1.5zm0-2.6l2.8-1.6L6.4 3l8.2 7.7zM18.6 10l-2.4 2 2.4 2 2.6-1.5c.8-.5.8-1 0-1.5L18.6 10z"/></svg>Google Play</a>
+      </div>
+    </div>
+    <div class="hero-art"><img class="gappi" src="/img/gappi.webp" alt="Gappi, the galaxy bunny" width="700" height="763"></div>
+    <div class="scroll-hint">scroll</div>
+  </header>
+
+  <section id="how">
+    <h2 class="reveal">One wall. <span class="grad-text">One perfect throw.</span></h2>
+    <p class="sub reveal">Easy to learn, hard to master. Every wall is a split-second choice.</p>
+    <div class="steps">
+      <div class="card reveal"><div class="num">1</div><h3>Throw</h3><p>Tap the right side to throw a magic hole into the wall ahead.</p></div>
+      <div class="card reveal"><div class="num">2</div><h3>Dash</h3><p>Run straight through. Jump hurdles and gaps with the left side.</p></div>
+      <div class="card reveal"><div class="num">3</div><h3>Beat the snap</h3><p>Get out before the hole snaps shut. Perfect timing = bonus points.</p></div>
+    </div>
+  </section>
+
+  <section id="evolve">
+    <h2 class="reveal">Collect crystals. <span class="grad-text">Evolve.</span></h2>
+    <p class="sub reveal">Gappi grows stronger the further you run.</p>
+    <div class="evolve reveal">
+      <div class="form"><img src="/img/gappi.webp" alt="Gappi" loading="lazy"><h3>Gappi</h3><span>the beginning</span></div>
+      <div class="arrow">➜</div>
+      <div class="form"><img src="/img/gapster.webp" alt="Gapster" loading="lazy"><h3>Gapster</h3><span>30 crystals</span></div>
+      <div class="arrow">➜</div>
+      <div class="form"><img src="/img/gaplord.webp" alt="Gaplord" loading="lazy"><h3>Gaplord</h3><span>70 crystals</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2 class="reveal">Made to <span class="grad-text">come back to</span></h2>
+    <p class="sub reveal">New challenges every day, and always one more run.</p>
+    <div class="features">
+      <div class="card reveal"><div class="ico">🛡️</div><h3>Power-ups</h3><p>Shield, Magnet, Auto Hole and Double Score.</p></div>
+      <div class="card reveal"><div class="ico">🎨</div><h3>Skins</h3><p>Unlock new looks for every form with your coins.</p></div>
+      <div class="card reveal"><div class="ico">🏆</div><h3>Badges</h3><p>Earn trophies for distance, perfect throws and more.</p></div>
+      <div class="card reveal"><div class="ico">📅</div><h3>Daily challenges</h3><p>Five new goals each day, with coin rewards.</p></div>
+    </div>
+  </section>
+
+  <section class="final">
+    <h2 class="reveal">How far can <span class="grad-text">you</span> run?</h2>
+    <p class="sub reveal">Free to play in your browser. Coming soon to Android.</p>
+    <a class="btn play reveal" href="{{CRAZYGAMES_URL}}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play {{GAME}}</a>
+  </section>
+
+  <footer>
+    <div>© 2026 {{DEVELOPER}}. All rights reserved.</div>
+    <div><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><a href="/app-ads.txt">app-ads.txt</a><a href="mailto:{{CONTACT_EMAIL}}">Contact</a></div>
+  </footer>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

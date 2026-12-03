@@ -569,3 +569,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D120 — Store cover images (2026-12-03, owner)
 - `store/cover_landscape_1920x1080.png`, `cover_portrait_800x1200.png` and `cover_square_800x800.png` are made by `tools/make_covers.py`. They show the home background (soft), the logo at the top, the jumping Gappi in front on its swirl (cut from `art_source/ui/gappi_jump.webp` with see-through glow edges, saved as `gappi_jump_cut.png`), and Gapster and Gaplord behind. They were checked zoomed in. The CrazyGames label corner (top left) is kept free of anything important.
+
+## D121 — SnapGap website (2026-12-03, owner)
+- `website/` (Vite + three.js) has a home page with a galaxy hero, How to play, Evolve and features, plus a Privacy Policy (EU/UK GDPR, USA CCPA/CPRA and other states, COPPA, India DPDP), Terms of Service and `app-ads.txt` (AdMob pub-1522963200705787). Contact, developer name and links live in `website/site.config.json` (placeholders until the owner fills them in). There are no cookies or trackers on the site.
+- The policy says the Android app has a "privacy options" entry in Settings (needed by Google's consent rules). Still to add in the game.

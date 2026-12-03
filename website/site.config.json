@@ -1,0 +1,12 @@
+{
+  "_note": "Owner: fill these in. They appear on every page (privacy, terms, footer). Then run: npm run build",
+  "GAME": "SnapGap",
+  "DEVELOPER": "SnapGap Studio",
+  "CONTACT_EMAIL": "support@example.com",
+  "COUNTRY": "India",
+  "UPDATED": "3 December 2026",
+  "CRAZYGAMES_URL": "",
+  "GOOGLE_PLAY_URL": "",
+  "APP_STORE_URL": "",
+  "ADMOB_PUBLISHER_ID": "pub-1522963200705787"
+}
