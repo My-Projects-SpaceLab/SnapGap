@@ -239,6 +239,9 @@ var _ads := {"rewarded": null, "interstitial": null}       # loaded, ready to sh
 var _loading := {"rewarded": false, "interstitial": false}
 var _earned := false
 var _admob_open := false         # an AdMob ad is on screen
+var _cur_ad = null               # D127: the ad on screen is kept alive until it is closed (else its
+                                 # "reward earned" / "closed" messages are lost when it is freed)
+var _wait_t := 0.0               # D127: waiting for an ad to finish loading
 
 
 func _cls(name: String):
@@ -343,6 +346,9 @@ func _admob_closed() -> void:
 	if not _admob_open:
 		return
 	_admob_open = false
+	if _cur_ad != null:
+		_cur_ad.destroy()
+		_cur_ad = null
 	_finish(_earned if show_kind == "rewarded" else true)
 
 
@@ -356,9 +362,15 @@ func _admob_show(kind: String) -> void:
 	var ad = _ads[kind]
 	if ad == null:
 		_admob_load(kind)
-		_finish(false)            # no ad ready: a reward is not given; a between-runs ad is skipped
+		if kind == "rewarded":
+			# D127: the ad may still be loading (the 2nd ad of a 2-ad reward): wait up to 6 s
+			_wait_t = 6.0
+			_wait_for_ad()
+			return
+		_finish(true)             # no between-runs ad ready: just go on
 		return
 	_ads[kind] = null
+	_cur_ad = ad
 	_earned = false
 	_admob_open = true
 	# D123 plugin 5.x: the closed / failed callbacks live on the ad's full_screen_content_callback
@@ -371,6 +383,19 @@ func _admob_show(kind: String) -> void:
 	else:
 		ad.show()
 	_admob_load(kind)             # the next one loads while this one plays
+
+
+func _wait_for_ad() -> void:
+	if _ads["rewarded"] != null:
+		_admob_show("rewarded")
+		return
+	_wait_t -= 0.25
+	if _wait_t <= 0.0:
+		# no ad came: after the 1st ad of a 2-ad reward the player already watched one, so it is
+		# given; otherwise there is no reward
+		_finish(part.begins_with("2"))
+		return
+	get_tree().create_timer(0.25).timeout.connect(_wait_for_ad)
 
 
 func _admob_failed_show(_err = null) -> void:

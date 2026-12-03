@@ -608,3 +608,8 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D126 — Teen-rated ads only in SnapGap (2026-12-03, owner)
 - The AdMob account's maximum ad rating stays MA (it covers all the owner's apps; Google estimated -18 to -41% revenue for T account-wide). SnapGap itself asks for ads up to **T** with `RequestConfiguration.max_ad_content_rating = "T"` and child-directed = false (13+), set before `MobileAds.initialize()`.
 - Sensitive categories blocked on the account: Alcohol, Gambling, Dating, Get Rich Quick, References to Sex, Sexual & Reproductive Health, Social Casino Games, Politics, Religion.
+
+## D127 — Phone ad rewards fixed; one "best" everywhere (2026-12-03, owner's phone test)
+- On the phone, rewards were lost: the code let go of the AdMob ad object right after showing it, so the plugin's "reward earned" / "closed" messages died with it. The card stayed the same with no Extra Life and no x2. Now the ad on screen is kept until it is closed (then destroyed).
+- The 2nd ad of a 2-ad reward is often still loading: wait up to 6 s for it; if none comes, the reward is given (the player already watched one). A between-runs ad that isn't ready is simply skipped.
+- In-game BEST / YOU now show metres, like home and game over. Before, they showed the score (metres + bonus points): 1,400 vs 900.

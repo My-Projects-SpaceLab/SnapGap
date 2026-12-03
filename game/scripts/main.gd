@@ -3996,8 +3996,9 @@ func draw_items_bar(p: Vector2) -> void:
 func draw_hud(v: Dictionary) -> void:
 	var size: Vector2 = v["size"]
 	var white := Color.WHITE
-	text_l("BEST %d" % best, Vector2(20, 28), 22, Color(0.8, 0.8, 0.9))
-	text_l("YOU %d" % score(), Vector2(20, 60), 30, white)
+	# D127 owner: metres everywhere (home, game over and here showed different numbers before)
+	text_l("BEST %d m" % int(maxf(best_m, run_m())), Vector2(20, 28), 22, Color(0.8, 0.8, 0.9))
+	text_l("YOU %d m" % maxi(int(run_m()), 0), Vector2(20, 60), 30, white)
 	text_l("COINS %d" % coins_run, Vector2(20, 94), 20, Color(1, 0.82, 0.2))
 	draw_items_bar(Vector2(20, size.y - 70))
 	if show_debug:
