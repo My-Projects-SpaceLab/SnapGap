@@ -40,3 +40,11 @@ texture={
 "compress/mode": 1,
 "compress/lossy_quality": 0.9
 }
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/admob/plugin.cfg")
+
+[admob]
+
+general/android/app_id="ca-app-pub-1522963200705787~9083529858"
