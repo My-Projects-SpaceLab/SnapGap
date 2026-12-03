@@ -24,6 +24,7 @@
 - [ ] Android export: package name the same as Play Console; the AD_ID permission is there (the AdMob plugin adds it); target the newest Android API Play asks for.
 - [ ] Website: add the Google Play link to `site.config.json` once it's live, then rebuild and upload `dist/`.
 - [ ] Gmail: filters for varala07studios+snapgap / +gulplock (owner).
+- [ ] **Before production:** better Play screenshots (now 2 quick ones in `store/play_shot_1.png`, `play_shot_2.png` from the owner's PC screenshots; one mouse arrow only partly removed). Take 5-6 clean full-screen shots with no mouse (home, run, hole, power-up, game over, Gappi screen), then make the framed set again in the same style (tag, 2-line title, phone frame, check pill).
 
 **Ads (later; everything is already built and tested only with fake ads):**
 - **CrazyGames Full launch** (when they invite us): in `game/web/crazygames_head.html` set `adsAllowed: true`, run `python3 tools/make_web_presets.py`, export, upload. Then the Extra Life / x2 Coins / +50 buttons and the between-games ads come back. Test their test ads in the preview.
