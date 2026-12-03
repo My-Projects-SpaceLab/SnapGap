@@ -3949,9 +3949,7 @@ func draw_hud(v: Dictionary) -> void:
 				if state == "edit":
 					draw_circle(r.position + r.size, 16, Color(1, 0.8, 0.2))
 		else:
-			var dz := dead_zone * size.x
-			if dz > 0.0 and DisplayServer.is_touchscreen_available():   # D118: no middle bar on PC
-				draw_rect(Rect2(size.x * 0.5 - dz * 0.5, 0, dz, size.y), Color(1, 1, 1, 0.03))
+			# D119 owner: the middle gap is never drawn (no white bar anywhere); it still works if turned on
 			text("JUMP", Vector2(size.x * 0.12, size.y - 30), 18, Color(1, 1, 1, 0.25))
 			text("THROW", Vector2(size.x * 0.88, size.y - 30), 18, Color(1, 1, 1, 0.25))
 		# recharge ring on the throw side

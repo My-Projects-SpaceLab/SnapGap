@@ -563,3 +563,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D118 — Middle gap Off by default, no bar on PC (2026-12-03, owner)
 - New players start with Middle gap Off (0%). Existing saves keep their own setting, which can be changed in Settings, Middle gap.
 - The faint middle bar is only drawn on touch screens (phones, tablets), never on a PC.
+
+## D119 — No middle bar drawn at all (2026-12-03, owner)
+- The faint white middle bar is removed everywhere (phone and PC). The gap itself still works if a player turns it on in Settings.
