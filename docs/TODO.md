@@ -4,6 +4,10 @@
 **Now:** wait for the CrazyGames review. Nothing else is needed for v1.
 
 **Open list (2026-12-03):**
+- [ ] Game-over card: the Gappi picture uses the skin you're wearing.
+- [ ] Game-over lines + start hints: plan in `docs/design/GAME_OVER_LINES.md` (owner to approve, then build).
+- [ ] Prices: gold 10 crystals, cream 2,000 coins, peach 15 crystals; Gapster 50, Gaplord 80 crystals; Gaplord skins 10/10/15/15 crystals; locked forms/skins previewable. Needs a decision: spend crystals vs reach a crystal total.
+- [ ] Gold Gappi surprise not seen on the phone: check the crystal count first.
 - [x] Website live: https://my-projects-spacelab.github.io (home, privacy, terms, app-ads.txt). Rebuild it with `npm run build` in `website/` and upload `dist/` again after changes.
 - [ ] Run cycle: new HD 8-frame run pictures (the owner makes them; the first try mixed crown colours, front-facing heads and small leg moves, so it's redone frame by frame from one reference).
 - [ ] Drop wall: the owner checks in play whether the 2 m wide fire rock is OK (hitbox 0.5 m).
