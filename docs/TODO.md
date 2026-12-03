@@ -3,6 +3,18 @@
 ## V2: after the first launch (CrazyGames Basic, submitted 2026-12-03)
 **Now:** wait for the CrazyGames review. Nothing else is needed for v1.
 
+**Open list (2026-12-03):**
+- [x] Website live: https://my-projects-spacelab.github.io (home, privacy, terms, app-ads.txt). Rebuild it with `npm run build` in `website/` and upload `dist/` again after changes.
+- [ ] Run cycle: new HD 8-frame run pictures (the owner makes them; the first try mixed crown colours, front-facing heads and small leg moves, so it's redone frame by frame from one reference).
+- [ ] Drop wall: the owner checks in play whether the 2 m wide fire rock is OK (hitbox 0.5 m).
+- [ ] Glass wall: solid or see-through, decided after the review.
+- [ ] Badges: max 2 popups per game, extra first steps, a "next badge" bar on the game-over card, star ranks for later games, mystery rewards (owner picks).
+- [ ] Google Play Billing in the game (official Godot plugin): snapgap_starter, snapgap_noads, snapgap_evolve, snapgap_bigpack, plus Restore. No RevenueCat for v1 (Android only).
+- [ ] "Privacy options" button in Android Settings (Google consent rules; the privacy policy mentions it).
+- [ ] AdMob website: GDPR + US-states messages, blocking, rating T, test device, payments.
+- [ ] Play Console: create the app, store listing, app content (ads, 13+, data safety), products, internal test, then closed test.
+- [ ] Share-score button (phone share menu, no login). v2: Google Play Games leaderboard + cloud save.
+
 **Ads (later; everything is already built and tested only with fake ads):**
 - **CrazyGames Full launch** (when they invite us): in `game/web/crazygames_head.html` set `adsAllowed: true`, run `python3 tools/make_web_presets.py`, export, upload. Then the Extra Life / x2 Coins / +50 buttons and the between-games ads come back. Test their test ads in the preview.
 - **Android / AdMob:** install the Poing Studios AdMob plugin, put the App ID in the plugin settings (`ca-app-pub-1522963200705787~9083529858`), Android export with Gradle build, test on a phone with `MODE = "test"`, then `MODE = "live"`. The real IDs are already in `ads.gd`. See `docs/ADS_SETUP.md`.
