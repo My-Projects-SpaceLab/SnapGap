@@ -156,7 +156,8 @@ var ad_games_saved := 0
 var billing: Node                # D125: scripts/billing.gd (Google Play purchases)
 var packs_owned: Array = []      # D125: packs already paid out (each only once)
 var no_ads := false              # D125: bought No Ads: no between-games ads
-var btn_tex := {}                # D128: the round control button pictures          # D110: games since the last ad (kept in ads.gd while playing)
+var btn_tex := {}                # D128: the round control button pictures
+var session_runs := 0            # D129: games finished since the app was opened          # D110: games since the last ad (kept in ads.gd while playing)
 var coins_raw := 0               # coins picked up this run before Lucky Coins
 var trophy_tab := "journey"      # D99: Trophies screen tab
 var trophy_sel := ""             # D99: the badge opened on the Trophies screen
@@ -1043,6 +1044,11 @@ func ui_buttons() -> Array:
 		"play":
 			out.append({"id": "pause", "rect": Rect2(size.x - 78, 18, 58, 58), "label": ""})
 		"ready":
+			if unlock_pending != "":
+				# D129 owner: a new skin unlocked outside a game over: the surprise shows on home
+				out.append({"id": "unlock_use", "rect": Rect2(cx - 200, cy + 150, 190, 64), "label": "Use"})
+				out.append({"id": "unlock_ok", "rect": Rect2(cx + 10, cy + 150, 190, 64), "label": "Continue"})
+				return out
 			var hx := home_x()
 			# D112 owner: under the coins a "+50 Coins  Watch Ad" line (gone after today's 5), then the
 			# challenges scroll, the same size as the bottom buttons
@@ -1264,7 +1270,7 @@ func ui_press(id: String) -> void:
 		"resume":
 			state = "play"
 		"play":
-			if ads != null and ads.interstitial_due(runs_done):   # D110: the 4th-game rule counts from home too
+			if ads != null and session_runs > 0 and ads.interstitial_due(runs_done):   # D129: never on the first Play   # D110: the 4th-game rule counts from home too
 				ads.show_interstitial(_after_break_ad)
 			else:
 				begin()
@@ -1313,6 +1319,9 @@ func ui_press(id: String) -> void:
 			state = "skins"
 		"unlock_use":
 			skin = unlock_pending
+			unlock_pending = ""
+			write_save()
+		"unlock_ok":
 			unlock_pending = ""
 			write_save()
 		"unlock_play":
@@ -2676,6 +2685,7 @@ func die(cause: String, o) -> void:
 	coins_total += coins_run
 	if not tutorial and not batch_on and test_tpl.is_empty():
 		runs_done += 1
+		session_runs += 1
 		note_death()
 		if ads != null:
 			ads.on_game_end()

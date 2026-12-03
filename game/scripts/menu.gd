@@ -347,6 +347,9 @@ func _draw() -> void:
 			draw_loading()
 		"ready":
 			draw_home()
+			if m.unlock_pending != "":
+				draw_rect(Rect2(Vector2.ZERO, get_viewport_rect().size), Color(0.02, 0.02, 0.08, 0.7))
+				draw_unlock()                 # D129: the surprise also shows on home
 		"play":
 			var r = btn("pause")
 			if r.size.x > 0.0:
@@ -606,8 +609,8 @@ func draw_game_over() -> void:
 
 
 func draw_unlock() -> void:
-	## D96: first time 5 crystals: the new skin, with Use / Play again
-	if m.dead_t < 0.6:
+	## D96: first time 5 crystals: the new skin, with Use / Play again (D129: on home: Use / Continue)
+	if m.state == "dead" and m.dead_t < 0.6:
 		return
 	var s: Vector2 = get_viewport_rect().size
 	var c = s * 0.5
@@ -628,7 +631,10 @@ func draw_unlock() -> void:
 		var ang = t * 0.8 + i * TAU / 8.0
 		sparkle(Vector2(c.x, c.y + 10) + Vector2(cos(ang) * 175, sin(ang) * 120), 8.0 + (i % 3) * 3.0, clampf(sin(t * 3.0 + i) * 1.3, 0.0, 1.0))
 	pill(btn("unlock_use"), "primary", "Use", 28, "check")
-	pill(btn("unlock_play"), "glass", "Play Again", 24, "replay")
+	if m.state == "ready":
+		pill(btn("unlock_ok"), "glass", "Continue", 24)
+	else:
+		pill(btn("unlock_play"), "glass", "Play Again", 24, "replay")
 
 
 func settings_icon(id: String) -> String:

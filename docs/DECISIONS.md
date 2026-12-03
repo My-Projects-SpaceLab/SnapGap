@@ -617,3 +617,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D128 — Round control buttons; a clearer jump hint (2026-12-03, owner)
 - Two-button mode: the square boxes are gone. The owner's round pictures are the buttons (`art/ui/btn_jump.png` arrow, `btn_hole.png` swirl, cut along their outline so the rim gems stay), medium size (78% of the touch area). The touch area itself is unchanged and only shown while moving the buttons. The recharge ring goes around the hole button.
 - Tutorial jump: one closing circle where you tap, and "JUMP!" only at the right moment (no "JUMP" then "JUMP NOW!"). The hole hint is unchanged.
+
+## D129 — No double ads; the unlock surprise also shows on home (2026-12-03, owner)
+- An ad request while another ad is still on screen or closing is ignored (no two ads from one tap). No between-games ad on the first Play after opening the app.
+- A newly unlocked skin (gold Gappi) shows its "New skin unlocked" popup on the home screen too (Use / Continue). Before, it only showed at a game over, so it could be missed (for example after quitting through pause → home).

@@ -96,6 +96,9 @@ func show_interstitial(cb: Callable) -> void:
 
 
 func _start(kind: String, cb: Callable) -> void:
+	# D129: never two ads at once (a double tap, or an ad still closing): the new request is ignored
+	if _cb.is_valid() or showing or _admob_open:
+		return
 	_cb = cb
 	match provider():
 		"web":
