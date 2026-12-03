@@ -573,3 +573,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D121 — SnapGap website (2026-12-03, owner)
 - `website/` (Vite + three.js) has a home page with a galaxy hero, How to play, Evolve and features, plus a Privacy Policy (EU/UK GDPR, USA CCPA/CPRA and other states, COPPA, India DPDP), Terms of Service and `app-ads.txt` (AdMob pub-1522963200705787). Contact, developer name and links live in `website/site.config.json` (placeholders until the owner fills them in). There are no cookies or trackers on the site.
 - The policy says the Android app has a "privacy options" entry in Settings (needed by Google's consent rules). Still to add in the game.
+
+## D122 — Drop wall is the owner's fire rock; site contact details (2026-12-03, owner)
+- The drop wall is drawn only with the owner's flaming rock picture, both while falling and after it lands (no stone box under it). The picture keeps its true shape: the rock part is as tall as the wall and centred on it, so it is about 2 m wide while the hitbox stays the wall's width. To be checked by the owner in play.
+- Website: developer Akshay Varala, contact varala07studios@gmail.com.

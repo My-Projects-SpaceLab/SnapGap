@@ -3360,29 +3360,36 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var top := Tuning.WALL_H + dy
 	var dropping: bool = o.has("drop_y")
 	var tint := Color(0.85, 0.7, 0.95) if dropping else Color.WHITE
+	var rock: bool = dropping and wtex.has("wall_drop")   # D122 owner: the drop wall is only the fire rock picture
 	if dy > 0.0:
 		var sh_k := clampf(1.0 - dy / Tuning.DROP_FROM_Y, 0.2, 1.0)
 		draw_rect(wrect(v, x0 - 0.1, base - 0.02, w + 0.2, 0.06), Color(0, 0, 0, 0.5 * sh_k))
-	if dy == 0.0 and mat != "glass":
+	if dy == 0.0 and mat != "glass" and not rock:
 		for k in [1.0, 1.6, 2.2]:                 # D90: soft shadow behind the wall ("pop" look)
 			var so: float = 0.04 * float(k)
 			draw_rect(wrect(v, x0 + so, y0 - so, w + WALL_DEPTH_M, top - y0), SHADOW)
-	# depth: top face and right side face
-	var d := WALL_DEPTH_M
-	var face: Color = WALL_FACE.get(mat, WALL_FACE["brick"])
-	draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + d, top + d), w2s(v, x0 + d, top + d)]), face.lightened(0.25))
-	draw_colored_polygon(PackedVector2Array([w2s(v, x0 + w, y0), w2s(v, x0 + w + d, y0 + d), w2s(v, x0 + w + d, top + d), w2s(v, x0 + w, top)]), face.darkened(0.35))
-	# front face: the picture, tiled
-	var spec: Array = WALL_TEX.get(mat, WALL_TEX["brick"])
-	var tex: Texture2D = wtex.get(spec[0])
-	if tex != null:
-		if mat == "glass":
-			draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false, Color(1, 1, 1, 0.85))
-		else:
-			tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
-	if dropping and dy > 0.0 and wtex.has("wall_drop"):
-		# falling from the sky: the flaming rock on top
-		draw_texture_rect(wtex["wall_drop"], wrect(v, x0 - 0.25, top - 1.2, w + 0.5, 3.2), false)
+	if rock:
+		# D122 owner: falling AND landed: the owner's flaming rock, its true shape (not squashed), the rock
+		# part as tall as the wall (the flames are the top 22% of the picture), centred on the wall
+		var rtex: Texture2D = wtex["wall_drop"]
+		var rs := rtex.get_size()
+		var full_h := (top - y0) / (1.0 - 0.225)
+		var full_w := full_h * rs.x / rs.y
+		draw_texture_rect(rtex, wrect(v, x0 + w * 0.5 - full_w * 0.5, y0 - 0.05, full_w, full_h + 0.05), false)
+	else:
+		# depth: top face and right side face
+		var d := WALL_DEPTH_M
+		var face: Color = WALL_FACE.get(mat, WALL_FACE["brick"])
+		draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + d, top + d), w2s(v, x0 + d, top + d)]), face.lightened(0.25))
+		draw_colored_polygon(PackedVector2Array([w2s(v, x0 + w, y0), w2s(v, x0 + w + d, y0 + d), w2s(v, x0 + w + d, top + d), w2s(v, x0 + w, top)]), face.darkened(0.35))
+		# front face: the picture, tiled
+		var spec: Array = WALL_TEX.get(mat, WALL_TEX["brick"])
+		var tex: Texture2D = wtex.get(spec[0])
+		if tex != null:
+			if mat == "glass":
+				draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false, Color(1, 1, 1, 0.85))
+			else:
+				tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
 	if dy > 0.0:
 		return
 	draw_hole(v, o, w, base)
