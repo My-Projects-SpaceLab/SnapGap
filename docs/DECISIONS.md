@@ -566,3 +566,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D119 — No middle bar drawn at all (2026-12-03, owner)
 - The faint white middle bar is removed everywhere (phone and PC). The gap itself still works if a player turns it on in Settings.
+
+## D120 — Store cover images (2026-12-03, owner)
+- `store/cover_landscape_1920x1080.png`, `cover_portrait_800x1200.png` and `cover_square_800x800.png` are made by `tools/make_covers.py`. They show the home background (soft), the logo at the top, the jumping Gappi in front on its swirl (cut from `art_source/ui/gappi_jump.webp` with see-through glow edges, saved as `gappi_jump_cut.png`), and Gapster and Gaplord behind. They were checked zoomed in. The CrazyGames label corner (top left) is kept free of anything important.
