@@ -12,7 +12,7 @@ const Piece = preload("res://scripts/piece.gd")
 var best := 0
 var tutorial_done := false
 var control_mode := "split"      # "split" (Mode A) or "buttons" (Mode B)
-var dead_zone := 0.12            # Mode A: middle part of the screen that ignores touches
+var dead_zone := 0.0             # Mode A: middle part of the screen that ignores touches (D118: Off by default)
 var btn_jump := Rect2(0.03, 0.60, 0.17, 0.32)   # Mode B, fractions of the screen
 var btn_throw := Rect2(0.80, 0.60, 0.17, 0.32)
 var show_debug := false          # dev mode (F3): stage names, death reasons, numbers
@@ -312,7 +312,7 @@ func load_save(text := "") -> void:
 	best = cf.get_value("p", "best", 0)
 	tutorial_done = cf.get_value("p", "tutorial_done", false)
 	control_mode = cf.get_value("p", "control_mode", "split")
-	dead_zone = cf.get_value("p", "dead_zone", 0.12)
+	dead_zone = cf.get_value("p", "dead_zone", 0.0)
 	btn_jump = cf.get_value("p", "btn_jump", btn_jump)
 	btn_throw = cf.get_value("p", "btn_throw", btn_throw)
 	show_debug = cf.get_value("p", "show_debug", false) and dev_ok()
@@ -3950,7 +3950,7 @@ func draw_hud(v: Dictionary) -> void:
 					draw_circle(r.position + r.size, 16, Color(1, 0.8, 0.2))
 		else:
 			var dz := dead_zone * size.x
-			if dz > 0.0:
+			if dz > 0.0 and DisplayServer.is_touchscreen_available():   # D118: no middle bar on PC
 				draw_rect(Rect2(size.x * 0.5 - dz * 0.5, 0, dz, size.y), Color(1, 1, 1, 0.03))
 			text("JUMP", Vector2(size.x * 0.12, size.y - 30), 18, Color(1, 1, 1, 0.25))
 			text("THROW", Vector2(size.x * 0.88, size.y - 30), 18, Color(1, 1, 1, 0.25))

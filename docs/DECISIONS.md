@@ -559,3 +559,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D117 — Test tools off for players (2026-12-03, owner)
 - Exported builds (CrazyGames, Poki, Android) ignore the test keys 0-9, Z, B, N, M, F3, H J K L and G T, hide Settings "Dev numbers", and start with dev mode off. Running from the Godot editor keeps everything as before. Nothing was removed: `Tuning.DEV_TOOLS_IN_EXPORT = true` brings them back in exports. Normal keys are unchanged: Space/W/Up, D/Right/Enter, Esc, R, Y.
+
+## D118 — Middle gap Off by default, no bar on PC (2026-12-03, owner)
+- New players start with Middle gap Off (0%). Existing saves keep their own setting, which can be changed in Settings, Middle gap.
+- The faint middle bar is only drawn on touch screens (phones, tablets), never on a PC.
