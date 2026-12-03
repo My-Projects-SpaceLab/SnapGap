@@ -594,3 +594,13 @@ Master    from  7000 m  [29, 53, 77, 94]
   - the sound lab and web files are left out.
 - The release key and passwords are kept by Godot on the owner's PC only (`.godot/export_credentials.cfg`), never in git.
 - The app icon is `game/icon.png` (the same as the Play icon); `config/icon` is set in project.godot.
+
+## D125 — In-app purchases (2026-12-03, owner)
+- `game/scripts/billing.gd` uses the official "Godot Google Play Billing" plugin 3.x (BillingClient), checked against its source. The class is looked up by name, so the game runs without the plugin. In the Godot editor, Buy gives the pack at once, for testing.
+- 4 one-time packs (`Tuning.PACKS`), all acknowledged, each paid out once (`packs_owned` is saved). Restore Purchases gives back what the Google account owns.
+  - snapgap_starter $0.99: 1,500 coins + 5 crystals
+  - snapgap_noads $2.99: No Ads + the cheapest skin you don't have + 4,000 coins
+  - snapgap_evolve $4.99: the next evolution + its first skin + 8,000 coins
+  - snapgap_bigpack $9.99: No Ads + 30 crystals + 2 skins + 15,000 coins
+- No Ads turns off the between-games ads (saved `no_ads`); the rewarded ads stay, because they're the player's choice. Pending payments are paid out only once they're paid. Prices show in the player's own money (from Google Play).
+- Shop → "Special Packs" button → the Packs screen (4 cards + Restore Purchases).

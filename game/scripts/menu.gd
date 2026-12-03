@@ -366,6 +366,8 @@ func _draw() -> void:
 			draw_gappi()
 		"shop":
 			draw_shop()
+		"packs":
+			draw_packs()
 		"trophies":
 			draw_trophies()
 		"challenges":
@@ -843,6 +845,55 @@ func segments(pos: Vector2, level: int, total: int, w := 46.0, h := 30.0) -> voi
 			draw_rect(r, SKY if i < level else Color(0.1, 0.1, 0.25))
 
 
+func draw_packs() -> void:
+	## D125: the 4 one-time packs (Google Play), with the price in the player's money
+	var s: Vector2 = get_viewport_rect().size
+	var t = float(Time.get_ticks_msec()) / 1000.0
+	if tex.has("bg_home_blur"):
+		draw_texture_rect(tex["bg_home_blur"], cover(tex["bg_home_blur"]), false)
+	round_btn(btn("packs_back"), "back")
+	txt("Special Packs", Vector2(110, 50), 36, 7, Color.WHITE, "l")
+	top_chips(26)
+	for k in Tuning.PACKS.size():
+		var d: Dictionary = Tuning.PACKS[k]
+		var r: Rect2 = m.pack_card(k)
+		var owned: bool = m.packs_owned.has(d["id"])
+		var best = d.get("tag", "") == "BEST VALUE"
+		draw_style_box(sbox(Color(0.07, 0.07, 0.2, 0.86), Color(1.0, 0.85, 0.45, 0.9) if best else Color(1, 1, 1, 0.16), 2 if best else 1, 26, 24), r)
+		if d.has("tag"):
+			var tg = Rect2(r.get_center().x - 70, r.position.y - 15, 140, 30)
+			draw_style_box(sbox(GOLD if best else SKY, Color(0, 0, 0, 0), 0, 15), tg)
+			txt(String(d["tag"]), tg.get_center(), 15, 7, Color(0.1, 0.06, 0.2), "c", false)
+		txt(String(d["name"]), Vector2(r.get_center().x, r.position.y + 48), 26, 7)
+		# picture: the form you would get (evolution), else Gappi, gently floating
+		var g = null
+		if d.get("evolve", false):
+			var nf = 0
+			for i in range(1, Tuning.FORMS.size()):
+				if not m.form_unlocked(i):
+					nf = i
+					break
+			if nf > 0:
+				g = form_tex("stand", "gapster" if nf == 1 else "gaplord")
+		if g == null:
+			g = gappi_tex(m.current_skin())
+		if g != null:
+			var h = 150.0 * (1.0 + 0.02 * sin(t * 2.0 + k))
+			var w = h * g.get_size().x / g.get_size().y
+			draw_circle(Vector2(r.get_center().x, r.position.y + 160), 80, Color(0.55, 0.4, 1.0, 0.12))
+			draw_texture_rect(g, Rect2(r.get_center().x - w * 0.5, r.position.y + 238 - h, w, h), false, Color.WHITE if not owned else Color(0.6, 0.6, 0.7))
+		var ly = r.position.y + 272
+		for line in d["lines"]:
+			txt(String(line), Vector2(r.get_center().x, ly), 18, 5, Color.WHITE if not owned else SOFT, "c", false)
+			ly += 30
+		var b = btn("pack_" + String(d["id"]))
+		if owned:
+			pill(b, "dark", "Owned", 22, "check")
+		else:
+			pill(b, "primary", m.billing.price(d["id"], d["price"]) if m.billing != null else d["price"], 24)
+	pill(btn("restore"), "glass", "Restore Purchases", 18)
+
+
 func draw_shop() -> void:
 	## D99: power-ups, 12 small cells each. The next cell glows (what you get for the price).
 	## Locked boxes open as you play. Never shows seconds.
@@ -852,6 +903,9 @@ func draw_shop() -> void:
 	round_btn(btn("back"), "back")
 	txt("Store", Vector2(110, 50), 36, 7, Color.WHITE, "l")
 	top_chips(26)
+	var pb = btn("packs")                       # D125: the real-money packs
+	if pb.size.x > 0.0:
+		pill(pb, "primary", "Special Packs", 22)
 	var sp: Rect2 = m.shop_panel()
 	panel(sp, 32, true)
 	var names = {"magnet": "Magnet", "double": "Double Score", "auto": "Auto Hole", "shield": "Shield", "coins": "Lucky Coins"}

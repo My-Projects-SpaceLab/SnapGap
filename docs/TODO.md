@@ -9,8 +9,8 @@
 - [ ] Drop wall: the owner checks in play whether the 2 m wide fire rock is OK (hitbox 0.5 m).
 - [ ] Glass wall: solid or see-through, decided after the review.
 - [ ] Badges: max 2 popups per game, extra first steps, a "next badge" bar on the game-over card, star ranks for later games, mystery rewards (owner picks).
-- [ ] Google Play Billing in the game (official Godot plugin): snapgap_starter, snapgap_noads, snapgap_evolve, snapgap_bigpack, plus Restore. No RevenueCat for v1 (Android only).
-- [ ] "Privacy options" button in Android Settings (Google consent rules; the privacy policy mentions it).
+- [x] Google Play Billing in the game (D125): Shop → Special Packs, 4 one-time packs + Restore. Owner: install the "Godot Google Play Billing" plugin, upload a build, create the 4 products, test as a license tester. No RevenueCat for v1 (Android only).
+- [x] "Privacy options" button in Android Settings (D123).
 - [ ] AdMob website: GDPR + US-states messages, blocking, rating T, test device, payments.
 - [ ] Play Console: create the app, store listing, app content (ads, 13+, data safety), products, internal test, then closed test.
 - [ ] Share-score button (phone share menu, no login). v2: Google Play Games leaderboard + cloud save.

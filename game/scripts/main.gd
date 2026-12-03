@@ -152,7 +152,10 @@ var life_ads_left := 0           # D110: ads still to watch for the extra life b
 var coins_doubled := false       # D108: double coins once per run (D110: then no more offers)
 var home_ad_day := ""            # D110: the day of the home "+50 coins" ads, and how many today
 var home_ad_count := 0
-var ad_games_saved := 0          # D110: games since the last ad (kept in ads.gd while playing)
+var ad_games_saved := 0
+var billing: Node                # D125: scripts/billing.gd (Google Play purchases)
+var packs_owned: Array = []      # D125: packs already paid out (each only once)
+var no_ads := false              # D125: bought No Ads: no between-games ads          # D110: games since the last ad (kept in ads.gd while playing)
 var coins_raw := 0               # coins picked up this run before Lucky Coins
 var trophy_tab := "journey"      # D99: Trophies screen tab
 var trophy_sel := ""             # D99: the badge opened on the Trophies screen
@@ -212,6 +215,12 @@ func setup_ads() -> void:
 	ads.set_script(load("res://scripts/ads.gd"))
 	add_child(ads)
 	ads.games_since_ad = ad_games_saved
+	ads.remove_ads = no_ads
+	billing = Node.new()
+	billing.set_script(load("res://scripts/billing.gd"))
+	add_child(billing)
+	billing.granted.connect(grant_pack)
+	billing.message.connect(_billing_msg)
 
 
 func setup_menu_layer() -> void:
@@ -232,7 +241,7 @@ func setup_menu_layer() -> void:
 
 func menu_covers() -> bool:
 	## the home picture covers the whole screen: no need to draw the game under it
-	return state in ["loading", "ready", "skins", "shop", "trophies", "challenges"] or (state == "settings" and settings_back == "ready")
+	return state in ["loading", "ready", "skins", "shop", "packs", "trophies", "challenges"] or (state == "settings" and settings_back == "ready")
 
 
 func blur_on() -> bool:
@@ -337,6 +346,8 @@ func load_save(text := "") -> void:
 	ad_games_saved = cf.get_value("p", "ad_games", 0)
 	home_ad_day = cf.get_value("p", "home_ad_day", "")
 	home_ad_count = cf.get_value("p", "home_ad_count", 0)
+	packs_owned = cf.get_value("p", "packs_owned", [])
+	no_ads = cf.get_value("p", "no_ads", false)
 	section_deaths = cf.get_value("p", "section_deaths", {})
 	intros_seen = cf.get_value("p", "intros_seen", [])
 
@@ -369,6 +380,8 @@ func write_save() -> void:
 	cf.set_value("p", "ad_games", ads.games_since_ad if ads != null else ad_games_saved)
 	cf.set_value("p", "home_ad_day", home_ad_day)
 	cf.set_value("p", "home_ad_count", home_ad_count)
+	cf.set_value("p", "packs_owned", packs_owned)
+	cf.set_value("p", "no_ads", no_ads)
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
 	cf.save(Tuning.SAVE_PATH)
@@ -1086,6 +1099,7 @@ func ui_buttons() -> Array:
 				out.append({"id": "skin_" + sl[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 254 + row * 142.0, 200, 130), "label": sl[k]["name"]})   # D112: inside the frame
 		"shop":
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
+			out.append({"id": "packs", "rect": Rect2(cx - 140, 26, 280, 52), "label": "Special Packs"})   # D125
 			var sp := shop_panel()
 			for k in Tuning.UPGRADABLE.size():
 				out.append({"id": "up_" + Tuning.UPGRADABLE[k], "rect": Rect2(sp.end.x - 250, sp.position.y + 70 + k * 104.0 + 20, 200, 56), "label": ""})
@@ -1102,6 +1116,13 @@ func ui_buttons() -> Array:
 					out.append({"id": "badge_" + cards[k]["id"], "rect": Rect2(cx - 600 + (k % 4) * 302.0, 166 + (k / 4) * 182.0, 290, 170), "label": ""})
 		"challenges":
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
+		"packs":
+			# D125: 4 pack cards (Buy) and Restore Purchases
+			out.append({"id": "packs_back", "rect": Rect2(24, 22, 56, 56), "label": ""})
+			for k in Tuning.PACKS.size():
+				var pr := pack_card(k)
+				out.append({"id": "pack_" + String(Tuning.PACKS[k]["id"]), "rect": Rect2(pr.position.x + 24, pr.end.y - 74, pr.size.x - 48, 56), "label": ""})
+			out.append({"id": "restore", "rect": Rect2(cx - 130, size.y - 74, 260, 50), "label": "Restore Purchases"})
 		"edit":
 			out.append({"id": "edit_done", "rect": Rect2(cx - 110, 20, 220, 56), "label": "DONE"})
 			out.append({"id": "edit_reset", "rect": Rect2(cx - 110, 86, 220, 46), "label": "RESET"})
@@ -1230,6 +1251,11 @@ func ui_press(id: String) -> void:
 	if id.begins_with("skin_"):
 		skin_sel = id.substr(5)              # D96: a tile shows that skin big; the button acts
 		return
+	if id.begins_with("pack_"):
+		var pid := id.substr(5)
+		if not packs_owned.has(pid):
+			billing.buy(pid)                 # D125
+		return
 	match id:
 		"pause":
 			state = "pause"
@@ -1248,6 +1274,12 @@ func ui_press(id: String) -> void:
 				ads.show_interstitial(_after_break_ad)
 			else:
 				begin()
+		"packs":
+			state = "packs"
+		"packs_back":
+			state = "shop"
+		"restore":
+			billing.restore()
 		"home_ad":
 			if home_ads_left() > 0 and ads_ok():
 				ads.show_rewarded("home_coins", _after_home_ad)
@@ -1342,6 +1374,58 @@ func ui_press(id: String) -> void:
 func ads_ok() -> bool:
 	## D115: ads allowed here (not on CrazyGames Basic launch)
 	return ads != null and ads.ads_ok()
+
+
+func pack_card(k: int) -> Rect2:
+	## D125: the 4 pack cards side by side
+	var size := get_viewport_rect().size
+	var w := minf(290.0, (size.x - 120.0) / 4.0 - 16.0)
+	var x0 := size.x * 0.5 - (w * 4.0 + 16.0 * 3.0) * 0.5
+	return Rect2(x0 + k * (w + 16.0), 120, w, 470)
+
+
+func grant_pack(pid: String) -> void:
+	## D125: pay out a pack once (a bought pack, or Restore Purchases)
+	if packs_owned.has(pid):
+		return
+	var d: Dictionary = {}
+	for pk in Tuning.PACKS:
+		if pk["id"] == pid:
+			d = pk
+	if d.is_empty():
+		return
+	packs_owned.append(pid)
+	coins_total += int(d.get("coins", 0))
+	if d.has("crystals"):
+		items += int(d["crystals"])
+		check_unlocks()
+	if d.get("no_ads", false):
+		no_ads = true
+		if ads != null:
+			ads.remove_ads = true
+	if d.get("evolve", false):
+		for i in range(1, Tuning.FORMS.size()):
+			if not form_unlocked(i):
+				forms_bought.append(i)                       # the next evolution
+				var fs: Array = Tuning.FORM_SKINS[mini(i, 2)]
+				if fs.size() > 1 and not skins_owned.has(fs[1]["id"]):
+					skins_owned.append(fs[1]["id"])          # and its first skin
+				break
+	for _n in int(d.get("skins", 0)):
+		var best := ""
+		var cost := 1 << 30
+		for sd in skin_list():                               # the cheapest skin you don't have yet
+			if sd.has("coins") and not skin_owned(sd["id"]) and int(sd["coins"]) < cost:
+				best = sd["id"]
+				cost = int(sd["coins"])
+		if best != "":
+			skins_owned.append(best)
+	say("THANK YOU!  %s" % String(d["name"]).to_upper(), Color(1.0, 0.85, 0.45))
+	write_save()
+
+
+func _billing_msg(text: String) -> void:
+	say(text, Color(0.8, 0.9, 1.0))
 
 
 func life_offer() -> bool:

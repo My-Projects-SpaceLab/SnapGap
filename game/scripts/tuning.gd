@@ -429,6 +429,15 @@ const SHIELD_GENTLE_PER_CELL := 0.08
 const SHIELD_SAFE_PER_CELL := 0.1
 const SHIELD_HOLD_PER_CELL := 0.08
 const SHIELD_MORE_PER_CELL := 0.02     # D104 owner: a little more often: +2% per cell (+24% full)
+# D125 owner: one-time packs (Google Play products with these exact IDs). "price" is only shown
+# until Google Play sends the real price in the player's own money.
+const PACKS := [
+	{"id": "snapgap_starter", "name": "Starter Pack", "price": "$0.99", "coins": 1500, "crystals": 5, "lines": ["1,500 coins", "5 crystals"], "tag": "ONE TIME"},
+	{"id": "snapgap_noads", "name": "No Ads", "price": "$2.99", "coins": 4000, "no_ads": true, "skins": 1, "lines": ["No ads between games", "a new skin", "4,000 coins"]},
+	{"id": "snapgap_evolve", "name": "Evolution Pack", "price": "$4.99", "coins": 8000, "evolve": true, "lines": ["the next evolution", "its first skin", "8,000 coins"], "tag": "BEST VALUE"},
+	{"id": "snapgap_bigpack", "name": "Galaxy Pack", "price": "$9.99", "coins": 15000, "crystals": 30, "no_ads": true, "skins": 2, "lines": ["No ads between games", "30 crystals + 2 skins", "15,000 coins"]},
+]
+const PACK_IDS := ["snapgap_starter", "snapgap_noads", "snapgap_evolve", "snapgap_bigpack"]
 # D117: test keys (0-9, Z, B, N, M, F3, H J K L, G T) and "Dev numbers" in EXPORTED builds.
 # false = hidden for players (CrazyGames / Poki / Android). The Godot editor always has them.
 const DEV_TOOLS_IN_EXPORT := false
