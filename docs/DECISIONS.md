@@ -604,3 +604,7 @@ Master    from  7000 m  [29, 53, 77, 94]
   - snapgap_bigpack $9.99: No Ads + 30 crystals + 2 skins + 15,000 coins
 - No Ads turns off the between-games ads (saved `no_ads`); the rewarded ads stay, because they're the player's choice. Pending payments are paid out only once they're paid. Prices show in the player's own money (from Google Play).
 - Shop → "Special Packs" button → the Packs screen (4 cards + Restore Purchases).
+
+## D126 — Teen-rated ads only in SnapGap (2026-12-03, owner)
+- The AdMob account's maximum ad rating stays MA (it covers all the owner's apps; Google estimated -18 to -41% revenue for T account-wide). SnapGap itself asks for ads up to **T** with `RequestConfiguration.max_ad_content_rating = "T"` and child-directed = false (13+), set before `MobileAds.initialize()`.
+- Sensitive categories blocked on the account: Alcohol, Gambling, Dating, Get Rich Quick, References to Sex, Sexual & Reproductive Health, Social Casino Games, Politics, Religion.

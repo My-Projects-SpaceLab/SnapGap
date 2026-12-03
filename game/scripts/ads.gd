@@ -255,6 +255,14 @@ func _has_admob() -> bool:
 
 
 func _admob_start() -> void:
+	# D126 owner: SnapGap asks only for ads up to "T" (Teen) and says it is not a kids' app; the
+	# AdMob account itself stays on MA (other apps keep their ads)
+	var rc_c = _cls("RequestConfiguration")
+	if rc_c != null:
+		var rc = rc_c.new()
+		rc.max_ad_content_rating = "T"
+		rc.tag_for_child_directed_treatment = 0      # FALSE: not directed at children (13+)
+		_cls("MobileAds").set_request_configuration(rc)
 	_cls("MobileAds").initialize()
 	_ask_consent()
 	_admob_load("rewarded")
