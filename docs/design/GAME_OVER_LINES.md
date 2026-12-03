@@ -20,7 +20,7 @@ The player should think "WHAT? I'll show you." Nothing random, no fake claims.
 2. Inside a group, pick a line not shown in the **last 10 games**.
 3. **Mocking or funny lines at most once every 3 games.** Respect and shock lines only when earned. They are rare by nature.
 4. Numbers in a line are always the real numbers.
-5. **First 3 games of a new player: only kind lines** (they are learning).
+5. **Brutal from the very first game** (owner). Kind or respect lines only when earned: a new best, a badge, a big Perfect chain.
 6. Style: red for anger or revenge, gold for respect, white for rush or pressure. Big, one line, top of the card.
 
 ## Situations (priority order)
@@ -57,3 +57,16 @@ Only a **useful** tip, chosen from what went wrong lately. Not random. Only in t
 
 ## Also noted (to do)
 - The game-over picture of Gappi should use the skin you're wearing.
+
+## Card styles (owner's 3 designs, chosen by mood)
+| Box | Used for |
+|---|---|
+| Gold ribbon banner (top) | Respect / shocked: new best, big Perfect chain, badge |
+| Ornate plate with a warning sign (top) | Anger / revenge / pressure: same wall again, hair late, long run lost |
+| Speech bubble from Gappi (under the numbers) | Funny / mocking / rush: early death, tripped, near best |
+
+The owner will send each box as a separate picture; the text is fitted to the box (the font shrinks for long lines).
+
+## How many lines
+- About 95 lines from the owner's list, sorted into the 12 situations (friend lines wait for v2), plus 2–4 of our own per situation.
+- 8 start hints now (more can be added; each tied to a real reason).
