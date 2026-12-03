@@ -15,6 +15,16 @@
 - [ ] Play Console: create the app, store listing, app content (ads, 13+, data safety), products, internal test, then closed test.
 - [ ] Share-score button (phone share menu, no login). v2: Google Play Games leaderboard + cloud save.
 
+**Play Console: done and "come back later" (2026-12-03):**
+- Done: app created (SnapGap: Galaxy Bunny Run; package `com.varala07studios.snapgap`, unless the owner says otherwise), privacy policy link, Ads = yes, Sign-in details = no restrictions, content rating (PEGI 3 / Everyone / 3+; Brazil 14+ is their rule), target audience 13+, data safety (approximate location, app interactions, crash logs, diagnostics, device IDs; collected + shared; advertising, analytics, fraud prevention; deletion link `privacy.html#choices`).
+- [ ] When billing is added: Data safety: add **Financial info → Purchase history**; Content rating already says "can purchase digital goods".
+- [ ] If a "Share my score" or leaderboard is added: check that the content rating "users interact" answer is still No (sharing through the phone menu doesn't count).
+- [ ] Optional: a separate "Delete my data" page on the website (now `privacy.html#choices`).
+- [ ] Watch for Play Console asking about US app store age laws (Play Age Signals). Handle it when asked.
+- [ ] Android export: package name the same as Play Console; the AD_ID permission is there (the AdMob plugin adds it); target the newest Android API Play asks for.
+- [ ] Website: add the Google Play link to `site.config.json` once it's live, then rebuild and upload `dist/`.
+- [ ] Gmail: filters for varala07studios+snapgap / +gulplock (owner).
+
 **Ads (later; everything is already built and tested only with fake ads):**
 - **CrazyGames Full launch** (when they invite us): in `game/web/crazygames_head.html` set `adsAllowed: true`, run `python3 tools/make_web_presets.py`, export, upload. Then the Extra Life / x2 Coins / +50 buttons and the between-games ads come back. Test their test ads in the preview.
 - **Android / AdMob:** install the Poing Studios AdMob plugin, put the App ID in the plugin settings (`ca-app-pub-1522963200705787~9083529858`), Android export with Gradle build, test on a phone with `MODE = "test"`, then `MODE = "live"`. The real IDs are already in `ads.gd`. See `docs/ADS_SETUP.md`.
