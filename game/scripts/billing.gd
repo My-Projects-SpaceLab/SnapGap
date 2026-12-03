@@ -4,7 +4,7 @@ extends Node
 ## still runs without it). In the Godot editor (your PC) "buy" gives the pack at once, for testing.
 ## All packs are one-time purchases: bought once, acknowledged, restored with Restore Purchases.
 
-signal granted(product_id: String)        # pay out this pack (main.gd decides what is inside)
+signal granted(product_id: String, token: String)   # pay out this pack (main.gd decides what is inside)
 signal message(text: String)              # a short line to show the player
 
 var client = null                          # BillingClient (plugin)
@@ -46,7 +46,7 @@ func price(product_id: String, fallback: String) -> String:
 
 func buy(product_id: String) -> void:
 	if OS.has_feature("editor"):
-		granted.emit(product_id)           # PC test: no money, the pack is given at once
+		granted.emit(product_id, "")       # PC test: no money, the pack is given at once
 		return
 	if client == null or not ready_ok or not _queried:
 		message.emit("Store not ready, try again in a moment")
@@ -120,10 +120,17 @@ func _handle(p: Dictionary) -> void:
 		return
 	if state != 1:                         # not PURCHASED
 		return
+	var token := String(p.get("purchase_token", ""))
+	var consumable := false
 	for id in p.get("product_ids", []):
-		granted.emit(String(id))           # main.gd gives each pack only once
-	if not bool(p.get("is_acknowledged", false)):
-		client.acknowledge_purchase(String(p.get("purchase_token", "")))   # else Google refunds it
+		granted.emit(String(id), token)    # main.gd pays each pack (or each crystal purchase) once
+		for cp in Tuning.CRYSTAL_PACKS:
+			if cp["id"] == String(id):
+				consumable = true
+	if consumable:
+		client.consume_purchase(token)     # D130: crystal packs can be bought again (also acknowledges)
+	elif not bool(p.get("is_acknowledged", false)):
+		client.acknowledge_purchase(token) # else Google refunds it
 
 
 func _on_acknowledged(_r: Dictionary) -> void:

@@ -730,10 +730,21 @@ func draw_gappi() -> void:
 			icon("lock", Vector2(foot.x, foot.y - 160), 76)
 	txt(String(d.get("name", "")), Vector2(foot.x, 556), 34, 7)
 	var ar = btn("skin_action")
-	if m.current_skin() == sel:
+	var sf = m.skin_form(sel)
+	if not m.form_unlocked(sf):
+		# D130: a locked form / its skins can be looked at; the button says what is needed
+		pill(ar, "dark", "", 22)
+		crystal(ar.get_center() + Vector2(-70, 0), 22)
+		txt("%d / %d to unlock" % [mini(m.crystals_ever, int(Tuning.FORMS[sf]["items"])), int(Tuning.FORMS[sf]["items"])], ar.get_center() + Vector2(14, 0), 21, 6)
+	elif m.current_skin() == sel:
 		pill(ar, "dark", "Equipped", 24)
 	elif owned:
 		pill(ar, "primary", "Use", 26)
+	elif d.has("crystals"):
+		var cp = int(d["crystals"])
+		pill(ar, "primary" if m.items >= cp else "dark", "", 26)
+		crystal(ar.get_center() + Vector2(-44, 0), 26)
+		txt(str(cp), ar.get_center() + Vector2(14, 0), 26, 7)
 	elif d.has("coins"):
 		pill(ar, "primary", "", 26)
 		coin(ar.get_center() + Vector2(-50, 0), 30)
@@ -741,7 +752,7 @@ func draw_gappi() -> void:
 	else:
 		pill(ar, "dark", "", 24)
 		crystal(ar.get_center() + Vector2(-44, 0), 24)
-		txt("%d / %d" % [mini(m.items, int(d.get("crystals", 0))), int(d.get("crystals", 0))], ar.get_center() + Vector2(14, 0), 24, 6)
+		txt("%d / %d" % [mini(m.crystals_ever, int(d.get("unlock", 0))), int(d.get("unlock", 0))], ar.get_center() + Vector2(14, 0), 24, 6)
 	# --- right ---
 	panel(gp, 32, true)
 	txt("EVOLUTION", Vector2(gp.position.x + 40, gp.position.y + 40), 16, 6, SOFT, "l", false)
@@ -804,7 +815,7 @@ func draw_gappi() -> void:
 			txt(_num(int(sd["coins"])), Vector2(tx + 28, ly), 18, 6, GOLD, "l", false)
 		else:
 			crystal(Vector2(tx + 10, ly), 18)
-			txt("%d" % int(sd.get("crystals", 0)), Vector2(tx + 26, ly), 18, 6, Color.WHITE, "l", false)
+			txt("%d" % int(sd.get("crystals", sd.get("unlock", 0))), Vector2(tx + 26, ly), 18, 6, Color.WHITE, "l", false)
 
 
 func _evo_fill(x0: float, x1: float) -> float:
@@ -815,7 +826,7 @@ func _evo_fill(x0: float, x1: float) -> float:
 	for i in segs:
 		var a0 = int(forms[i]["items"])
 		var a1 = int(forms[i + 1]["items"])
-		f += clampf(float(m.items - a0) / float(maxi(a1 - a0, 1)), 0.0, 1.0)
+		f += clampf(float(m.crystals_ever - a0) / float(maxi(a1 - a0, 1)), 0.0, 1.0)
 	return f / segs
 
 
@@ -884,11 +895,11 @@ func draw_packs() -> void:
 		if g == null:
 			g = gappi_tex(m.current_skin())
 		if g != null:
-			var h = 150.0 * (1.0 + 0.02 * sin(t * 2.0 + k))
+			var h = 112.0 * (1.0 + 0.02 * sin(t * 2.0 + k))
 			var w = h * g.get_size().x / g.get_size().y
-			draw_circle(Vector2(r.get_center().x, r.position.y + 160), 80, Color(0.55, 0.4, 1.0, 0.12))
-			draw_texture_rect(g, Rect2(r.get_center().x - w * 0.5, r.position.y + 238 - h, w, h), false, Color.WHITE if not owned else Color(0.6, 0.6, 0.7))
-		var ly = r.position.y + 272
+			draw_circle(Vector2(r.get_center().x, r.position.y + 128), 62, Color(0.55, 0.4, 1.0, 0.12))
+			draw_texture_rect(g, Rect2(r.get_center().x - w * 0.5, r.position.y + 182 - h, w, h), false, Color.WHITE if not owned else Color(0.6, 0.6, 0.7))
+		var ly = r.position.y + 214
 		for line in d["lines"]:
 			txt(String(line), Vector2(r.get_center().x, ly), 18, 5, Color.WHITE if not owned else SOFT, "c", false)
 			ly += 30
@@ -897,6 +908,13 @@ func draw_packs() -> void:
 			pill(b, "dark", "Owned", 22, "check")
 		else:
 			pill(b, "primary", m.billing.price(d["id"], d["price"]) if m.billing != null else d["price"], 24)
+	# D130: crystal packs: crystals to spend on skins (can be bought again)
+	for cp in Tuning.CRYSTAL_PACKS:
+		var cb = btn("pack_" + String(cp["id"]))
+		pill(cb, "glass", "", 22)
+		crystal(cb.position + Vector2(34, cb.size.y * 0.5), 26)
+		txt(String(cp["name"]), cb.position + Vector2(58, cb.size.y * 0.5), 21, 6, Color.WHITE, "l", false)
+		txt(m.billing.price(cp["id"], cp["price"]) if m.billing != null else String(cp["price"]), Vector2(cb.end.x - 24, cb.get_center().y), 21, 7, GOLD, "r", false)
 	pill(btn("restore"), "glass", "Restore Purchases", 18)
 
 

@@ -6,8 +6,8 @@
 **Open list (2026-12-03):**
 - [ ] Game-over card: the Gappi picture uses the skin you're wearing.
 - [ ] Game-over lines + start hints: plan in `docs/design/GAME_OVER_LINES.md` (owner to approve, then build).
-- [ ] Prices: gold 10 crystals, cream 2,000 coins, peach 15 crystals; Gapster 50, Gaplord 80 crystals; Gaplord skins 10/10/15/15 crystals; locked forms/skins previewable. Needs a decision: spend crystals vs reach a crystal total.
-- [ ] Gold Gappi surprise not seen on the phone: check the crystal count first.
+- [x] Prices + two crystal counts + previews + crystal packs (D130). Owner: Gaplord has 3 paid skins; the 10/10/15/15 list had 4 values, so 10/10/15 was used. Check.
+- [x] Gold surprise also on home (D129).
 - [x] Website live: https://my-projects-spacelab.github.io (home, privacy, terms, app-ads.txt). Rebuild it with `npm run build` in `website/` and upload `dist/` again after changes.
 - [ ] Run cycle: new HD 8-frame run pictures (the owner makes them; the first try mixed crown colours, front-facing heads and small leg moves, so it's redone frame by frame from one reference).
 - [ ] Drop wall: the owner checks in play whether the 2 m wide fire rock is OK (hitbox 0.5 m).
@@ -21,7 +21,7 @@
 
 **Play Console: done and "come back later" (2026-12-03):**
 - Done: app created (SnapGap: Galaxy Bunny Run; package `com.varala07studios.snapgap`, unless the owner says otherwise), privacy policy link, Ads = yes, Sign-in details = no restrictions, content rating (PEGI 3 / Everyone / 3+; Brazil 14+ is their rule), target audience 13+, data safety (approximate location, app interactions, crash logs, diagnostics, device IDs; collected + shared; advertising, analytics, fraud prevention; deletion link `privacy.html#choices`).
-- [ ] When billing is added: Data safety: add **Financial info → Purchase history**; Content rating already says "can purchase digital goods".
+- [ ] Play Console products: 6 now (4 packs + snapgap_crystals_20 / _50, both "consumable" in the game). When billing is added: Data safety: add **Financial info → Purchase history**; Content rating already says "can purchase digital goods".
 - [ ] If a "Share my score" or leaderboard is added: check that the content rating "users interact" answer is still No (sharing through the phone menu doesn't count).
 - [ ] Optional: a separate "Delete my data" page on the website (now `privacy.html#choices`).
 - [ ] Watch for Play Console asking about US app store age laws (Play Age Signals). Handle it when asked.

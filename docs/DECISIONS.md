@@ -621,3 +621,13 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D129 — No double ads; the unlock surprise also shows on home (2026-12-03, owner)
 - An ad request while another ad is still on screen or closing is ignored (no two ads from one tap). No between-games ad on the first Play after opening the app.
 - A newly unlocked skin (gold Gappi) shows its "New skin unlocked" popup on the home screen too (Use / Continue). Before, it only showed at a game over, so it could be missed (for example after quitting through pause → home).
+
+## D130 — Two crystal counts, crystal prices, previews, crystal packs (2026-12-03, owner)
+- **crystals_ever** (every crystal earned by playing; never goes down) drives evolution, gold Gappi and the crown badge. **items** is the crystals you can spend. Old saves: crystals_ever starts at the old count. Bought crystals (packs) are spend-only; evolution is earned by playing (or the Evolution pack).
+- Prices:
+  - Gapster at 50 crystals, Gaplord at 80 (no coin price any more).
+  - Gold Gappi: a surprise unlock at 10 crystals ever.
+  - Cream 2,000 coins; Peach 15 crystals.
+  - Gapster Sky 15 crystals; Gaplord Ruby 10, Emerald 10, Sapphire 15.
+- Locked forms can be tapped to look at them: the big picture plus that form's skins, with "x / N to unlock". Their skins can't be bought until the form is unlocked. Wearing a form's skin also plays that form.
+- New consumable packs: snapgap_crystals_20 ($1.99) and snapgap_crystals_50 ($3.99), consumed after paying out. Each purchase token pays once (`crystal_tokens` is saved). They're shown in a row under the 4 packs.

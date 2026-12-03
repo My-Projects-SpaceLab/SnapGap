@@ -78,7 +78,10 @@ var spring_air := false         # D68: launched by a spring pad: light gravity u
 var belly_t := 0.0               # the belly galaxy flares when a hole is thrown
 var shake_off := Vector2.ZERO
 var form_seen := -1              # D64: evolution banner once per new form
-var items := 0                   # D67: crystal shards collected (saved)
+var items := 0                   # D67: crystal shards (D130: the crystals you can SPEND on skins)
+var crystals_ever := 0           # D130: every crystal ever earned (evolution + gold Gappi; never goes down)
+var view_form := -1
+var crystal_tokens: Array = []   # D130: crystal-pack purchases already paid out              # D130: the Gappi screen shows this (locked) form's skins as a preview
 var runs_done := 0               # finished runs (saved): Auto Hole shows from 1,000 m in the first, 500 m after
 var item_streak := 0             # Perfect throws in a row toward the next shard
 var items_run := 0               # shards won this run (death screen)
@@ -331,6 +334,7 @@ func load_save(text := "") -> void:
 	air_learned = cf.get_value("p", "air_learned", 0)
 	best_m = cf.get_value("p", "best_m", 0.0)
 	items = cf.get_value("p", "items", 0)
+	crystals_ever = maxi(int(cf.get_value("p", "crystals_ever", items)), items)   # D130: old saves start from items
 	gold_unlocked = cf.get_value("p", "gold_unlocked", false)
 	skin = cf.get_value("p", "skin", "gold" if gold_unlocked else "normal")
 	skins_owned = cf.get_value("p", "skins_owned", ["normal"])
@@ -349,6 +353,7 @@ func load_save(text := "") -> void:
 	home_ad_day = cf.get_value("p", "home_ad_day", "")
 	home_ad_count = cf.get_value("p", "home_ad_count", 0)
 	packs_owned = cf.get_value("p", "packs_owned", [])
+	crystal_tokens = cf.get_value("p", "crystal_tokens", [])
 	no_ads = cf.get_value("p", "no_ads", false)
 	section_deaths = cf.get_value("p", "section_deaths", {})
 	intros_seen = cf.get_value("p", "intros_seen", [])
@@ -367,6 +372,7 @@ func write_save() -> void:
 	cf.set_value("p", "air_learned", air_learned)
 	cf.set_value("p", "best_m", best_m)
 	cf.set_value("p", "items", items)
+	cf.set_value("p", "crystals_ever", crystals_ever)
 	cf.set_value("p", "gold_unlocked", gold_unlocked)
 	cf.set_value("p", "skin", skin)
 	cf.set_value("p", "skins_owned", skins_owned)
@@ -383,6 +389,7 @@ func write_save() -> void:
 	cf.set_value("p", "home_ad_day", home_ad_day)
 	cf.set_value("p", "home_ad_count", home_ad_count)
 	cf.set_value("p", "packs_owned", packs_owned)
+	cf.set_value("p", "crystal_tokens", crystal_tokens)
 	cf.set_value("p", "no_ads", no_ads)
 	cf.set_value("p", "section_deaths", section_deaths)
 	cf.set_value("p", "intros_seen", intros_seen)
@@ -925,13 +932,14 @@ func _input(event: InputEvent) -> void:
 		elif k.pressed and show_debug and code in [KEY_G, KEY_T]:
 			# D79 dev mode: G = +10 crystals (30 = Gapster, 70 = Gaplord), T = back to 0
 			items = 0 if code == KEY_T else items + 10
+			crystals_ever = 0 if code == KEY_T else crystals_ever + 10
 			if code == KEY_T:
 				gold_unlocked = false
 				skin = "normal"
 				skins_owned = ["normal"]
 			check_unlocks()
 			write_save()
-			say("CRYSTALS %d  (%s)" % [items, Tuning.FORMS[gappi_form()]["name"]], Color(0.75, 0.65, 1.0))
+			say("CRYSTALS %d  (%s)" % [crystals_ever, Tuning.FORMS[gappi_form()]["name"]], Color(0.75, 0.65, 1.0))
 		elif k.pressed and code == KEY_Y and skins_owned.size() > 1:
 			# D89 / D94: switch to the next skin you own (the Skins screen does the same)
 			skin = skins_owned[(skins_owned.find(skin) + 1) % skins_owned.size()]
@@ -1129,6 +1137,8 @@ func ui_buttons() -> Array:
 			for k in Tuning.PACKS.size():
 				var pr := pack_card(k)
 				out.append({"id": "pack_" + String(Tuning.PACKS[k]["id"]), "rect": Rect2(pr.position.x + 24, pr.end.y - 74, pr.size.x - 48, 56), "label": ""})
+			for k in Tuning.CRYSTAL_PACKS.size():                # D130: crystal packs (buy again and again)
+				out.append({"id": "pack_" + String(Tuning.CRYSTAL_PACKS[k]["id"]), "rect": Rect2(cx - 330 + k * 340.0, 532, 320, 62), "label": ""})
 			out.append({"id": "restore", "rect": Rect2(cx - 130, size.y - 74, 260, 50), "label": "Restore Purchases"})
 		"edit":
 			out.append({"id": "edit_done", "rect": Rect2(cx - 110, 20, 220, 56), "label": "DONE"})
@@ -1203,7 +1213,7 @@ func music_slider(row: Rect2) -> Rect2:
 
 func skin_list() -> Array:
 	## D105: the skins shown on the Gappi screen: Gappi's, or the chosen form's own
-	var f := gappi_form()
+	var f := view_form if view_form >= 0 else gappi_form()     # D130: a tapped locked form shows its skins
 	return Tuning.SKINS if f == 0 else Tuning.FORM_SKINS[mini(f, 2)]
 
 
@@ -1215,12 +1225,12 @@ func current_skin() -> String:
 
 
 func skin_owned(id: String) -> bool:
-	return skins_owned.has(id) or id == "gapster" or id == "gaplord"
+	return skins_owned.has(id) or (id == "gapster" and form_unlocked(1)) or (id == "gaplord" and form_unlocked(2))
 
 
 func wear_skin(id: String) -> void:
 	if id.begins_with("gapster") or id.begins_with("gaplord"):
-		form_skins[str(gappi_form())] = id
+		form_skins[str(skin_form(id))] = id
 	else:
 		skin = id
 
@@ -1315,6 +1325,7 @@ func ui_press(id: String) -> void:
 			if not coins_doubled and lives_used == 0 and coins_run > 0:
 				ads.show_rewarded("double_coins", _after_coins_ad)
 		"skins":
+			view_form = -1
 			skin_sel = current_skin()
 			state = "skins"
 		"unlock_use":
@@ -1391,11 +1402,22 @@ func pack_card(k: int) -> Rect2:
 	var size := get_viewport_rect().size
 	var w := minf(290.0, (size.x - 120.0) / 4.0 - 16.0)
 	var x0 := size.x * 0.5 - (w * 4.0 + 16.0 * 3.0) * 0.5
-	return Rect2(x0 + k * (w + 16.0), 120, w, 470)
+	return Rect2(x0 + k * (w + 16.0), 112, w, 400)   # D130: shorter, the crystal packs go below
 
 
-func grant_pack(pid: String) -> void:
+func grant_pack(pid: String, token := "") -> void:
 	## D125: pay out a pack once (a bought pack, or Restore Purchases)
+	for cpk in Tuning.CRYSTAL_PACKS:
+		if cpk["id"] == pid:
+			# D130: crystal packs can be bought again and again; each purchase (token) pays once
+			if token != "" and crystal_tokens.has(token):
+				return
+			if token != "":
+				crystal_tokens.append(token)
+			items += int(cpk["crystals"])        # spendable crystals (evolution is earned by playing)
+			say("+%d CRYSTALS" % int(cpk["crystals"]), Color(0.75, 0.65, 1.0))
+			write_save()
+			return
 	if packs_owned.has(pid):
 		return
 	var d: Dictionary = {}
@@ -1542,9 +1564,13 @@ func press_form(i: int) -> void:
 	## D98: an unlocked form becomes the one you play with; the king can be bought (hard)
 	if form_unlocked(i):
 		form_sel = i
+		view_form = -1
 		skin_sel = current_skin()
 		write_save()
 		return
+	# D130 owner: a locked form can be looked at (big picture + its skins), not played
+	view_form = i
+	skin_sel = String(Tuning.FORM_SKINS[mini(i, 2)][0]["id"])
 	if Tuning.FORM_COINS.has(i):
 		var price: int = Tuning.FORM_COINS[i]
 		if coins_total >= price:
@@ -1604,14 +1630,43 @@ func press_upgrade(k: String) -> void:
 		say("You need %d more coins" % (price - coins_total), Color(1.0, 0.7, 0.7))
 
 
+func skin_form(id: String) -> int:
+	## D130: 0 Gappi, 1 Gapster, 2 Gaplord
+	if id.begins_with("gapster"):
+		return 1
+	if id.begins_with("gaplord"):
+		return 2
+	return 0
+
+
 func press_skin(id: String) -> void:
 	## D94: owned -> wear it; coins -> buy it if you have enough; gold -> collect crystals
 	var d := skin_def(id)
 	if d.is_empty():
 		return
+	var sf := skin_form(id)
+	if not form_unlocked(sf):
+		say("Unlock %s first: %d crystals" % [String(Tuning.FORMS[sf]["name"]).capitalize(), int(Tuning.FORMS[sf]["items"])], Color(0.8, 0.75, 1.0))
+		return
 	if skin_owned(id):
+		if sf != gappi_form():
+			form_sel = sf                    # wearing a form's skin plays that form
 		wear_skin(id)
 		write_save()
+		return
+	if d.has("crystals"):
+		# D130 owner: these skins are bought with crystals (the spendable ones; evolution is not touched)
+		var cp: int = d["crystals"]
+		if items >= cp:
+			items -= cp
+			skins_owned.append(id)
+			if sf != gappi_form():
+				form_sel = sf
+			wear_skin(id)
+			write_save()
+			say("%s IS YOURS!" % String(d["name"]).to_upper(), Color(1.0, 0.85, 0.45))
+		else:
+			say("You need %d more crystals" % (cp - items), Color(0.85, 0.75, 1.0))
 		return
 	if d.has("coins"):
 		var price: int = d["coins"]
@@ -1623,8 +1678,8 @@ func press_skin(id: String) -> void:
 			say("%s IS YOURS!" % String(d["name"]).to_upper(), Color(1.0, 0.85, 0.45))
 		else:
 			say("You need %d more coins" % (price - coins_total), Color(1.0, 0.7, 0.7))
-	elif d.has("crystals"):
-		say("Collect %d crystals to unlock" % int(d["crystals"]), Color(0.8, 0.75, 1.0))
+	elif d.has("unlock"):
+		say("Gets unlocked at %d crystals in total" % int(d["unlock"]), Color(0.8, 0.75, 1.0))
 
 
 # ---------- Mode B layout editor: drag to move, drag the corner to resize ----------
@@ -2679,7 +2734,7 @@ func die(cause: String, o) -> void:
 		var lucky := int(upgrades.get("coins", 0))
 		if lucky > 0:
 			coins_run += int(round((coins_run - run_ad_bonus) * Tuning.LUCKY_PER_LEVEL * lucky))   # D99 store: Lucky Coins
-		coins_total += prog.end_run(rm, coins_run, rm > best_m, items)
+		coins_total += prog.end_run(rm, coins_run, rm > best_m, crystals_ever)
 		reward_t = 0.0
 		best_m = maxf(best_m, rm)
 	coins_total += coins_run
@@ -3681,7 +3736,7 @@ func draw_wall_drawn(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 
 
 func form_unlocked(i: int) -> bool:
-	return items >= int(Tuning.FORMS[i]["items"]) or forms_bought.has(i)
+	return crystals_ever >= int(Tuning.FORMS[i]["items"]) or forms_bought.has(i)   # D130: crystals ever earned
 
 
 func gappi_form() -> int:
@@ -3703,6 +3758,7 @@ func gain_items(n: int, why: String) -> void:
 		popup(px + 1.5, ry + 2.4, "+%d CRYSTAL (test: not saved)" % n, Color(0.75, 0.65, 1.0))
 		return
 	items += n
+	crystals_ever += n                 # D130
 	items_run += n
 	popup(px + 1.5, ry + 2.4, "+%d CRYSTAL%s  %s" % [n, "S" if n > 1 else "", why], Color(0.75, 0.65, 1.0))
 	check_unlocks()
@@ -3713,7 +3769,7 @@ func gain_items(n: int, why: String) -> void:
 
 func check_unlocks() -> void:
 	## D89 owner: 5 crystals -> gold Gappi (shown once, worn right away)
-	if not gold_unlocked and items >= Tuning.GOLD_SKIN_ITEMS and not spr_gold.is_empty():
+	if not gold_unlocked and crystals_ever >= Tuning.GOLD_SKIN_ITEMS and not spr_gold.is_empty():
 		gold_unlocked = true
 		if not skins_owned.has("gold"):
 			skins_owned.append("gold")
@@ -3994,12 +4050,12 @@ func draw_items_bar(p: Vector2) -> void:
 	if f + 1 < Tuning.FORMS.size():
 		var lo := int(Tuning.FORMS[f]["items"])
 		var hi := int(Tuning.FORMS[f + 1]["items"])
-		var k := clampf(float(items - lo) / float(hi - lo), 0.0, 1.0)
-		text_l("%d / %d  -> %s" % [items, hi, Tuning.FORMS[f + 1]["name"]], p + Vector2(24, 4), 16, c)
+		var k := clampf(float(crystals_ever - lo) / float(hi - lo), 0.0, 1.0)
+		text_l("%d / %d  -> %s" % [crystals_ever, hi, Tuning.FORMS[f + 1]["name"]], p + Vector2(24, 4), 16, c)
 		draw_rect(Rect2(p + Vector2(24, 16), Vector2(160, 6)), Color(1, 1, 1, 0.15))
 		draw_rect(Rect2(p + Vector2(24, 16), Vector2(160 * k, 6)), c)
 	else:
-		text_l("%d  %s" % [items, Tuning.FORMS[f]["name"]], p + Vector2(24, 4), 16, c)
+		text_l("%d  %s" % [crystals_ever, Tuning.FORMS[f]["name"]], p + Vector2(24, 4), 16, c)
 	if item_streak > 0 and state == "play":
 		text_l("perfect %d/%d" % [item_streak, Tuning.ITEM_STREAK], p + Vector2(196, 4), 14, Color(1, 0.85, 0.4, 0.8))
 

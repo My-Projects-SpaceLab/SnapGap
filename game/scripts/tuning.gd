@@ -41,8 +41,8 @@ const DRAW_H := 1.0
 #   (the first time you pass ITEM_BEST_MIN_M counts as a big one)
 const FORMS := [
 	{"name": "GAPPI", "items": 0},
-	{"name": "GAPSTER", "items": 30},
-	{"name": "GAPLORD", "items": 70},
+	{"name": "GAPSTER", "items": 50},   # D130 owner: 50 crystals in total
+	{"name": "GAPLORD", "items": 80},   # D130 owner: 80 crystals in total (no coin price)
 ]
 const ITEM_STREAK := 5               # owner: 7 was out of reach
 const ITEM_BEST_MIN_M := 1000.0
@@ -389,16 +389,16 @@ static func wide_open_m(base_open_m: float, w: float) -> float:
 # stone with tiles (also around the sea); after 7 km it starts again with frost
 const LANDS := [[0.0, "frost"], [2000.0, "purple"], [4000.0, "tile"]]
 const LAND_LOOP_M := 7000.0
-const GOLD_SKIN_ITEMS := 5           # D89 owner: 5 crystals unlock gold Gappi
+const GOLD_SKIN_ITEMS := 10          # D130 owner: 10 crystals in total unlock gold Gappi (a surprise)
 # D94 menus
 const LOADING_S := 1.8               # the loading picture shows at least this long (tap skips)
 const SKINS := [                     # D98: look only (no power). Gold: 5 crystals; the others cost coins
 	{"id": "normal", "name": "Gappi", "accent": Color(0.45, 0.85, 0.8)},
-	{"id": "gold", "name": "Gold", "crystals": 5, "accent": Color(1.0, 0.78, 0.35)},
+	{"id": "gold", "name": "Gold", "unlock": 10, "accent": Color(1.0, 0.78, 0.35)},
 	{"id": "pink", "name": "Pink", "coins": 1000, "accent": Color(1.0, 0.6, 0.75)},
 	{"id": "lilac", "name": "Lilac", "coins": 1500, "accent": Color(0.75, 0.62, 1.0)},
-	{"id": "cream", "name": "Cream", "coins": 1800, "accent": Color(1.0, 0.92, 0.78)},
-	{"id": "peach", "name": "Peach", "coins": 2000, "accent": Color(1.0, 0.72, 0.55)},
+	{"id": "cream", "name": "Cream", "coins": 2000, "accent": Color(1.0, 0.92, 0.78)},
+	{"id": "peach", "name": "Peach", "crystals": 15, "accent": Color(1.0, 0.72, 0.55)},
 ]
 # D105 owner: Gapster and Gaplord have their OWN skins (Gappi's skins are only for Gappi). The first
 # one is the form's own look (free); the others cost coins.
@@ -406,15 +406,15 @@ const FORM_SKINS := {
 	1: [{"id": "gapster", "name": "Gapster", "accent": Color(0.45, 0.85, 0.8)},
 		{"id": "gapster_coral", "name": "Coral", "coins": 2500, "accent": Color(1.0, 0.65, 0.55)},
 		{"id": "gapster_lime", "name": "Lime", "coins": 3000, "accent": Color(0.78, 0.96, 0.55)},
-		{"id": "gapster_sky", "name": "Sky", "coins": 3500, "accent": Color(0.6, 0.82, 1.0)}],
+		{"id": "gapster_sky", "name": "Sky", "crystals": 15, "accent": Color(0.6, 0.82, 1.0)}],
 	2: [{"id": "gaplord", "name": "Gaplord", "accent": Color(0.8, 0.75, 1.0)},
-		{"id": "gaplord_ruby", "name": "Ruby", "coins": 4000, "accent": Color(0.98, 0.5, 0.6)},
-		{"id": "gaplord_emerald", "name": "Emerald", "coins": 4500, "accent": Color(0.47, 0.9, 0.67)},
-		{"id": "gaplord_sapphire", "name": "Sapphire", "coins": 5000, "accent": Color(0.55, 0.7, 1.0)}],
+		{"id": "gaplord_ruby", "name": "Ruby", "crystals": 10, "accent": Color(0.98, 0.5, 0.6)},
+		{"id": "gaplord_emerald", "name": "Emerald", "crystals": 10, "accent": Color(0.47, 0.9, 0.67)},
+		{"id": "gaplord_sapphire", "name": "Sapphire", "crystals": 15, "accent": Color(0.55, 0.7, 1.0)}],
 }
 # D98 evolution forms: crystals unlock them (FORMS); the king (Gaplord) can also be bought, at a high
 # price (hard to earn). Unlocked forms can be switched freely on the Gappi screen.
-const FORM_COINS := {2: 6000}
+const FORM_COINS := {}               # D130 owner: forms are earned by crystals only
 # D99 store (owner): 12 small cells per power-up, bought in 4 steps of 3 cells, prices that grow.
 # Timed power-ups last 7 s and +1 s per cell (19 s full). The player sees cells, never seconds.
 # Magnet and Double are open from the start; the others open as you play (STORE_OPEN).
@@ -437,7 +437,12 @@ const PACKS := [
 	{"id": "snapgap_evolve", "name": "Evolution Pack", "price": "$4.99", "coins": 8000, "evolve": true, "lines": ["the next evolution", "its first skin", "8,000 coins"], "tag": "BEST VALUE"},
 	{"id": "snapgap_bigpack", "name": "Galaxy Pack", "price": "$9.99", "coins": 15000, "crystals": 30, "no_ads": true, "skins": 2, "lines": ["No ads between games", "30 crystals + 2 skins", "15,000 coins"]},
 ]
-const PACK_IDS := ["snapgap_starter", "snapgap_noads", "snapgap_evolve", "snapgap_bigpack"]
+# D130 owner: crystal-only packs (can be bought again and again: "consumable")
+const CRYSTAL_PACKS := [
+	{"id": "snapgap_crystals_20", "name": "20 Crystals", "price": "$1.99", "crystals": 20, "consumable": true},
+	{"id": "snapgap_crystals_50", "name": "50 Crystals", "price": "$3.99", "crystals": 50, "consumable": true},
+]
+const PACK_IDS := ["snapgap_starter", "snapgap_noads", "snapgap_evolve", "snapgap_bigpack", "snapgap_crystals_20", "snapgap_crystals_50"]
 # D117: test keys (0-9, Z, B, N, M, F3, H J K L, G T) and "Dev numbers" in EXPORTED builds.
 # false = hidden for players (CrazyGames / Poki / Android). The Godot editor always has them.
 const DEV_TOOLS_IN_EXPORT := false
