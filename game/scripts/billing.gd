@@ -1,4 +1,5 @@
 extends Node
+const Tuning = preload("res://scripts/tuning.gd")
 ## D125: in-app purchases through the official "Godot Google Play Billing" plugin (3.x, BillingClient).
 ## The plugin's class only exists when the plugin is installed, so it is looked up by name (the game
 ## still runs without it). In the Godot editor (your PC) "buy" gives the pack at once, for testing.
