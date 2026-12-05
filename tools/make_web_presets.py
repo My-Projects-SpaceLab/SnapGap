@@ -6,7 +6,7 @@ import os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, "..", "game")
 CFG = os.path.join(GAME, "export_presets.cfg")
-PRESETS = [("Web CrazyGames", "crazygames"), ("Web Poki", "poki")]
+PRESETS = [("Web CrazyGames", "crazygames"), ("Web Poki", "poki"), ("Web itch", "itch")]
 
 
 def q(s):

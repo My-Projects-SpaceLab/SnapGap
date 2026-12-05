@@ -1,0 +1,14 @@
+<!-- SnapGap on itch.io (or any plain website): no portal SDK, no ads. The game's ad buttons are hidden. -->
+<script>
+window.snapPortal = {
+  name: "itch",
+  adsAllowed: false,
+  muted: false,
+  dataReady: false,
+  getData: function () { return ""; },
+  setData: function (t) {},
+  loadingDone: function () {},
+  gameplay: function (on) {},
+  ad: function (kind, onStart, onDone) { onDone(false); }
+};
+</script>
