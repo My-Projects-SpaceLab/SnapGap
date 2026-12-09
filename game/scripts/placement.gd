@@ -121,7 +121,7 @@ static func place(out: Array, kind: String, x: float, st: Dictionary, v: float,
 		"wood_wall", "red_wall", "drop_wall":
 			# D68: wood = thick, closes sooner; red = snaps fast; drop = falls from the sky just before you
 			var mat := "wood" if kind == "wood_wall" else ("red" if kind == "red_wall" else "brick")
-			var om: float = st["brick_open_m"] if mat == "brick" else Tuning.WALLS[mat]["open_m"]
+			var om: float = st["brick_open_m"] if mat == "brick" else Tuning.WALLS[mat]["open_m"] * float(st.get("tight", 1.0))
 			var dw := make_wall(x, mat, om)
 			if kind == "drop_wall":
 				dw["drop_y"] = Tuning.DROP_FROM_Y

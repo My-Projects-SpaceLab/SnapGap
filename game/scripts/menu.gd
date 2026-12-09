@@ -588,6 +588,9 @@ func draw_game_over() -> void:
 			if sin(st[0]) >= 0.0:
 				star5(st[1], 12, Color(1.0, 0.88, 0.4))
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
+	# step 1: instant retry: a tap anywhere outside the card runs again (Space / R on PC)
+	var pul = 0.55 + 0.35 * sin(float(Time.get_ticks_msec()) / 260.0)
+	txt("Tap anywhere to run again" if not OS.has_feature("pc") else "Tap anywhere or press Space to run again", Vector2(s.x * 0.5, minf(dp.end.y + 26, s.y - 16)), 20, 5, Color(1, 1, 1, pul), "c", false)
 	var sl = btn("second_life")
 	if sl.size.x > 0.0:
 		# D110: 1st: Extra Life; 2nd / 3rd: Extra Life + coins (D112: the number of ads is not shown)

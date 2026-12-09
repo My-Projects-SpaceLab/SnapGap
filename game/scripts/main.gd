@@ -93,6 +93,13 @@ var bot_hold := false
 var batch_on := false
 var batch_results := {}          # skill name -> Array of metres
 var batch_report: Array = []     # lines shown on the start screen after a batch
+var batch_quit := false
+var shot_dir := ""              # --shots=DIR: autoplay and save screenshots (a checking tool)
+var shot_t := 0.0
+var shot_n := 0
+var shot_dead := 0
+var assist := 0.0                # step 1b: help for struggling players this run (0 = none)
+var short_runs := 0              # short runs in a row (this session)          # --batch on the command line: quit when the batch test is done
 # D41 fever + best flag
 var perfect_streak := 0
 var fever_t := 0.0
@@ -200,6 +207,21 @@ func _ready() -> void:
 	setup_ads()
 	setup_menu_layer()
 	state = "loading"                  # D94: loading picture, then the home screen
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="):
+			# checking tool: godot -- --shots=/some/dir  (the bot plays; pictures are saved; quits)
+			shot_dir = a.substr(8)
+			tutorial_done = true
+			bot_on = true
+			bot_skill = 1
+			state = "ready"
+			return
+	if OS.get_cmdline_user_args().has("--batch"):
+		# measuring tool: godot --headless -- --batch  (the bot plays every skill level, prints, quits)
+		tutorial_done = true
+		batch_quit = true
+		start_batch()
+		return
 	if test_tpl.is_empty():
 		var bonus: int = prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges
 		if bonus > 0:
@@ -483,6 +505,8 @@ func start_run() -> void:
 	rng.seed = randi()             # D13: every normal run starts on a random seed
 	state = "play"
 	run_used_power = false
+	speed = Tuning.RUN_START_SPEED     # step 1: already moving (the curve takes over within a second)
+	assist = assist_level()
 	lives_used = 0
 	life_ads_left = 0
 	coins_doubled = false
@@ -495,6 +519,16 @@ func start_run() -> void:
 			coins_total += bonus
 			say("DAY %d IN A ROW  +%d COINS" % [int(prog.stat("streak")), bonus], Color(1.0, 0.85, 0.45))
 		write_save()
+
+
+func assist_level() -> float:
+	## step 1b: invisible help (0..1+) for players who struggle; 0 for anyone whose best is 600 m or more
+	if not test_tpl.is_empty() or batch_on or best_m >= Tuning.ASSIST_BEST_M:
+		return 0.0
+	var a := clampf((Tuning.ASSIST_BEST_M - best_m) / (Tuning.ASSIST_BEST_M - Tuning.ASSIST_FULL_M), 0.0, 1.0)
+	if short_runs >= Tuning.ASSIST_SHORT_RUNS:
+		a *= 1.0 + Tuning.ASSIST_STREAK_BONUS
+	return a
 
 
 func continue_into_run() -> void:
@@ -697,6 +731,8 @@ func pick_section(stage_i: int, zone := "land") -> Dictionary:
 		for t in sections:
 			if t["zone"] != zone or t["stage_from"] > stage_i or int(t.get("stage_to", 10)) < stage_i or t["name"] == last_section:
 				continue
+			if String(t["name"]).begins_with("s147") and speed > 15.6:
+				continue                 # step 1: this one cannot be passed at 16 m/s (tools/human_test.py)
 			if pass_i == 0 and want != "" and t["difficulty"] != want:
 				continue
 			var w: float = float(t["weight"])
@@ -794,7 +830,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 				objs.append(w)
 			"wood", "red", "dropwall":
 				var mat2 := "brick" if it["kind"] == "dropwall" else String(it["kind"])
-				var om2: float = st["brick_open_m"] if mat2 == "brick" else Tuning.WALLS[mat2]["open_m"]
+				var om2: float = st["brick_open_m"] if mat2 == "brick" else Tuning.WALLS[mat2]["open_m"] * float(st.get("tight", 1.0))
 				var w3 := Placement.make_wall(x, mat2, om2, false, float(it["w"]) if mat2 == "brick" else -1.0)
 				w3["base"] = y
 				if it["kind"] == "dropwall":
@@ -902,7 +938,11 @@ func _input(event: InputEvent) -> void:
 		elif code == KEY_ESCAPE and k.pressed:
 			toggle_pause()
 		elif code == KEY_R and k.pressed and state in ["dead", "play", "pause"]:
-			begin()
+			if state == "dead":
+				if can_retry():
+					retry()
+			else:
+				begin()
 		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
@@ -967,7 +1007,23 @@ func start_at_m(m: float) -> void:
 func press_jump_or_ui() -> void:
 	if state == "play":
 		pending.append("jump")
-	elif state == "ready" or (state == "dead" and dead_t > 0.3):
+	elif state == "ready":
+		begin()
+	elif state == "dead" and can_retry():
+		retry()
+
+
+func can_retry() -> bool:
+	## step 1: instant retry. Not during the tutorial or while a new skin surprise is showing.
+	return state == "dead" and dead_t > Tuning.RETRY_TAP_S and not tutorial and unlock_pending == "" and not (ads != null and ads.showing)
+
+
+func retry() -> void:
+	## every "again" goes through here (tap, Space, R, Play Again): the between-games ad keeps its rule,
+	## but never right after a new best (that moment belongs to the player)
+	if ads != null and not new_best_run and ads.interstitial_due(runs_done):
+		ads.show_interstitial(_after_break_ad)
+	else:
 		begin()
 
 
@@ -998,6 +1054,10 @@ func touch_down(index: int, pos: Vector2) -> void:
 			state = "ready"              # tap skips the loading picture
 		"edit":
 			edit_start(index, pos)
+		"dead":
+			# step 1: tap anywhere (not on a button, not on the card) = run again
+			if can_retry() and (dead_t < 0.6 or not dead_panel().grow(-10).has_point(pos)):
+				retry()
 		"play":
 			var action := ""
 			if control_mode == "split":
@@ -1288,10 +1348,7 @@ func ui_press(id: String) -> void:
 		"restart":
 			begin()
 		"play_again":
-			if ads != null and ads.interstitial_due(runs_done):
-				ads.show_interstitial(_after_break_ad)
-			else:
-				begin()
+			retry()
 		"packs":
 			state = "packs"
 		"packs_back":
@@ -1768,7 +1825,7 @@ func _physics_process(delta: float) -> void:
 		flash_t -= real_dt
 	if state == "dead":
 		dead_t += real_dt
-		if (bot_on and not batch_on and dead_t > 1.0) or (not test_tpl.is_empty() and dead_t > 0.6):
+		if (bot_on and not batch_on and shot_dir == "" and dead_t > 1.0) or (not test_tpl.is_empty() and dead_t > 0.6):
 			start_run()          # autopilot keeps playing
 		return
 	if state != "play":
@@ -1814,7 +1871,7 @@ func step(dt: float) -> void:
 	run_time += dt
 	# ---- speed: smooth curve x breather dip x tutorial ----
 	update_breather(dt)
-	var target := Tuning.speed_at(run_m()) * dip_mul
+	var target := Tuning.speed_at(run_m()) * dip_mul * (1.0 - Tuning.ASSIST_SPEED * assist)
 	if slow_t > 0.0:
 		# D74: shield used: speed dropped, eases back to the curve over SHIELD_RECOVER_S
 		slow_t = maxf(0.0, slow_t - dt)
@@ -2034,6 +2091,10 @@ func batch_record() -> void:
 			batch_report.append("%-9s  median %5d m   avg %5d m   min %5d   max %5d" % [sk["name"], arr[arr.size() / 2], tot / arr.size(), arr[0], arr[-1]])
 		for line in batch_report:
 			print(line)
+		if batch_quit:
+			for sk in Tuning.SKILLS:
+				print("%s runs: %s" % [sk["name"], str(batch_results.get(sk["name"], []))])
+			get_tree().quit()
 		state = "ready"
 		reset_world()
 		return
@@ -2408,7 +2469,10 @@ func do_throw() -> void:
 	last_grade = grade
 
 	# D44 rule B: the hole appears now; its height is taken when the ripple finishes (lock_hole)
-	var hole := {"ran": 0.0, "age": 0.0, "open_m": o["open_m"],
+	var om: float = o["open_m"]
+	if om > 0.0 and assist > 0.0:
+		om *= 1.0 + Tuning.ASSIST_OPEN * assist       # step 1b: holes stay open longer for strugglers
+	var hole := {"ran": 0.0, "age": 0.0, "open_m": om,
 		"shrink_m": Tuning.SNAP_SHRINK_S * sp,
 		"ready_m": maxf(ttc * sp - 0.01, 0.0) if saved else Tuning.HOLE_OPEN_S * sp,
 		"locked": false, "air": false, "floor": true, "core_b": 0.0, "core_t": Tuning.HOLE_H,
@@ -2775,6 +2839,7 @@ func die(cause: String, o) -> void:
 	if not tutorial and not batch_on and test_tpl.is_empty():
 		runs_done += 1
 		session_runs += 1
+		short_runs = short_runs + 1 if run_m() < Tuning.ASSIST_SHORT_M else 0
 		note_death()
 		if ads != null:
 			ads.on_game_end()
@@ -2871,6 +2936,8 @@ func play(id: String, pitch := 1.0) -> void:
 
 # ================= drawing =================
 func _process(delta: float) -> void:
+	if shot_dir != "":
+		shots(delta)
 	update_sky_fx(delta)
 	reward_t += delta
 	# D94 menus
@@ -2915,6 +2982,32 @@ func _process(delta: float) -> void:
 	if state == "play" and on_ground:
 		leg_t += speed * delta
 	queue_redraw()
+
+
+func shots(delta: float) -> void:
+	## --shots=DIR: start, play with the autopilot, save a picture every 1.2 s and around each crash
+	shot_t += delta
+	if state == "ready" and shot_t > 0.5:
+		begin()
+	var due := false
+	if state == "play" and fmod(shot_t, 1.2) < delta:
+		due = true
+	if state == "dead":
+		for when in [0.15, 0.5, 1.4]:
+			if dead_t >= when and dead_t - delta < when:
+				due = true
+		if dead_t > 1.5:
+			shot_dead += 1
+			if shot_dead >= 3:
+				get_tree().quit()
+				return
+			start_run()
+	if due:
+		var img := get_viewport().get_texture().get_image()
+		img.save_png("%s/s%03d_%s.png" % [shot_dir, shot_n, state])
+		shot_n += 1
+	if shot_t > 90.0:
+		get_tree().quit()
 
 
 func view() -> Dictionary:
@@ -4215,7 +4308,7 @@ func coach_hint(v: Dictionary) -> void:
 	var front := px + Tuning.HITBOX_W
 	var sp := maxf(speed, 1.0)
 	for o in objs:
-		if o["t"] != "wall" or not o.get("air", false) or o["passed"]:
+		if o["t"] != "wall" or not o.get("air", false) or o["passed"] or not o.has("take"):
 			continue
 		var jpos := Vector2(size.x * 0.18, size.y * 0.55)
 		var tpos := Vector2(size.x * 0.82, size.y * 0.55)

@@ -6,11 +6,15 @@ extends RefCounted
 # ============================ SPEED ============================
 # Smooth curve: speed = START + GAIN * (1 - e^(-metres / SCALE)). Never steps.
 #   0 m: 8.0  |  300 m: 8.6  |  600 m: 9.2  |  1,000 m: 9.8  |  2,000 m: 11.0  |  cap 13.0 m/s
-const SPEED_START := 8.0
+const SPEED_START := 9.0
 # D61: speed by distance, straight lines between these points (m, m/s). Edit freely.
 # D72 (owner): training at 8; then 10 m/s by ~30 s, 11 by ~45 s, then +1 every 200 m up to 14 (~95 s).
-const SPEED_KNOTS := [[0.0, 8.0], [30.0, 8.1], [255.0, 10.0], [405.0, 11.0], [605.0, 12.0], [805.0, 13.0], [1005.0, 14.0]]
-const SPEED_GAIN := 6.0               # top speed = start + gain (14); the curve itself is SPEED_KNOTS
+# 2026-12-09 (studio plan, step 1 "rush"): start fast and never stop rising: 9 m/s at once, 10.5 by 60 m,
+# 14 by 1,000 m, then +0.5 m/s about every 800 m up to 16 m/s at 4,500 m (the sections were checked
+# at 15 and 16 m/s with tools/human_test.py; only s147 fails at 16, so it is kept out above 15.6).
+const SPEED_KNOTS := [[0.0, 9.0], [60.0, 10.5], [250.0, 11.5], [450.0, 12.5], [700.0, 13.5], [1000.0, 14.0], [1600.0, 14.5], [2400.0, 15.0], [3400.0, 15.5], [4500.0, 16.0]]
+const RUN_START_SPEED := 6.0          # a run starts already moving (was 0: standing), then eases up to the curve
+const SPEED_GAIN := 7.0               # top speed = start + gain (16 with start 9); the curve itself is SPEED_KNOTS
 const SPEED_SCALE := 2200.0
 const TUTORIAL_SPEED := 1.0           # tutorial runs at start speed
 const ACCEL := 3.0                    # speed moves toward its target by at most this (m/s per s)
@@ -166,7 +170,7 @@ const POWER_EVERY_M := [140.0, 220.0]   # (old rule, kept for the coin lab)
 # HARD_POWER_M, mostly shields. Mercy: die in the same section MERCY_DEATHS (5-7) times and the next
 # time it comes, a shield waits in it (once, then the count starts again).
 const POWER_SPACING := [200.0, 350.0, 400.0]
-const HARD_FROM_M := 3500.0
+const HARD_FROM_M := 2600.0           # step 1: hard area earlier (was 3,500 m)
 const HARD_POWER_M := 500.0
 const HARD_SHIELD_P := 0.6
 const MERCY_DEATHS := [5, 7]
@@ -220,7 +224,7 @@ const LAND_FRAC := 0.6                # after a jump piece you may land up to 60
 const GAP_RANDOM := 0.5               # between patterns: need x (1 + random 0..0.5)
 const MAX_SAME_IN_ROW := 2            # never 3 of the same piece in a row
 const SPAWN_AHEAD_M := 50.0
-const FIRST_PIECE_M := 25.0
+const FIRST_PIECE_M := 16.0          # step 1: the first wall comes after ~2 s (was 25 m)
 
 # ============================ HAND-MADE SECTIONS ============================
 # Sections are scenes in res://sections/ built by hand in the editor (see section.gd).
@@ -244,6 +248,20 @@ const TUT_RUNUP_S := 3.0
 const TUT_REWIND_S := 7.0             # a fail puts you this far before the failed piece; cleared pieces are gone
 const TUT_WALL_OPEN_M := 12.0
 const REWIND_TIME := 0.5
+
+# ============================ HELP FOR STRUGGLING PLAYERS (step 1b) ============================
+# Invisible: while your best is under ASSIST_BEST_M, holes stay open longer and the speed is a bit lower.
+# The help fades out as your best grows (full help under ASSIST_FULL_M) and is stronger for a run after
+# ASSIST_SHORT_RUNS short runs in a row (each under ASSIST_SHORT_M). Good players never get it.
+const ASSIST_BEST_M := 600.0
+const ASSIST_FULL_M := 200.0
+const ASSIST_OPEN := 0.15             # holes stay open +15% (metres) at full help
+const ASSIST_SPEED := 0.06            # speed -6% at full help
+const ASSIST_SHORT_RUNS := 3
+const ASSIST_SHORT_M := 150.0
+const ASSIST_STREAK_BONUS := 0.5      # +50% more help for the next run after a streak of short runs
+# ============================ INSTANT RETRY (step 1) ============================
+const RETRY_TAP_S := 0.25             # after a crash, a tap anywhere (not on a button) starts again after this
 
 # ============================ BREATHERS (speed dip) ============================
 const BREATHER_FIRST_M := 450.0
@@ -310,59 +328,61 @@ const PATTERNS := {
 # floor_snap = feet at or below this when the hole locks -> the hole reaches the floor (m).
 # D85 (late stages, optional): late_grace (s), air_assist (gravity lighter near a holed wall), step_up (m)
 # override LATE_GRACE_S / AIR_ASSIST / LAND_SNAP_UP: less forgiving from 1,300 m.
+# Step 1 (2026-12-09): stages start earlier, and from Expert on the holes close sooner: brick_open_m goes
+# down, and "tight" multiplies the wood and red walls' open_m (Tuning.WALLS).
 const STAGES := [
 	{"from": 0.0, "name": "Warm-up", "mix": {"easy": 1.0, "medium": 0.0, "hard": 0.0}, "sections": 0.5, "rest_s": [0.9, 1.8], "air_margin": 0.8, "floor_snap": 1.2,
 		"p": {"wall": 3.0, "hop": 3.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0, "step": 1.0},
 		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.0]},
-	{"from": 150.0, "name": "Leaps", "mix": {"easy": 1.0, "medium": 0.3, "hard": 0.0}, "sections": 0.5, "rest_s": [0.8, 1.6], "air_margin": 0.8, "floor_snap": 1.2,
+	{"from": 100.0, "name": "Leaps", "mix": {"easy": 1.0, "medium": 0.3, "hard": 0.0}, "sections": 0.5, "rest_s": [0.8, 1.6], "air_margin": 0.8, "floor_snap": 1.2,
 		"p": {"wall": 2.0, "hop": 2.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 1.0, "glass_run": 1.0,
 			"leap": 3.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "step": 1.0, "steps": 1.0, "bricks": 2.0},
 		"brick_open_m": 11.0, "perfect": 0.30, "good": 0.55, "max_combo": 5, "pit": [1.4, 2.2]},
-	{"from": 350.0, "name": "Rhythm", "mix": {"easy": 1.0, "medium": 1.0, "hard": 0.0}, "sections": 0.55, "rest_s": [0.6, 1.4], "air_margin": 0.8, "floor_snap": 1.0,
+	{"from": 220.0, "name": "Rhythm", "mix": {"easy": 1.0, "medium": 1.0, "hard": 0.0}, "sections": 0.55, "rest_s": [0.6, 1.4], "air_margin": 0.8, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop": 1.0, "hop_hole": 2.0, "hole_hop": 2.0, "double": 2.0, "glass_run": 1.0,
 			"leap": 2.0, "leap_hole": 2.0, "hole_leap": 2.0, "double_hop": 1.0, "triple": 2.0, "slalom": 2.0,
 			"steps": 1.0, "bricks": 1.0, "stairs": 1.0, "brick_gap": 1.0, "step_hole": 1.0, "wide": 2.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
-	{"from": 600.0, "name": "Air holes", "mix": {"easy": 0.8, "medium": 1.0, "hard": 0.2}, "sections": 0.6, "rest_s": [0.6, 1.4], "air_margin": 1.0, "floor_snap": 1.0,
+	{"from": 380.0, "name": "Air holes", "mix": {"easy": 0.8, "medium": 1.0, "hard": 0.2}, "sections": 0.6, "rest_s": [0.6, 1.4], "air_margin": 1.0, "floor_snap": 1.0,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap": 1.0, "leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 1.0, "air_hole": 4.0,
 			"stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "spring": 2.0},
 		"brick_open_m": 10.4, "perfect": 0.28, "good": 0.52, "max_combo": 5, "pit": [1.6, 2.6]},
-	{"from": 900.0, "name": "Bridges", "mix": {"easy": 0.6, "medium": 1.0, "hard": 0.4}, "sections": 0.6, "rest_s": [0.6, 1.3], "air_margin": 0.8, "floor_snap": 0.8,
+	{"from": 600.0, "name": "Bridges", "mix": {"easy": 0.6, "medium": 1.0, "hard": 0.4}, "sections": 0.6, "rest_s": [0.6, 1.3], "air_margin": 0.8, "floor_snap": 0.8,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 1.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 1.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 2.0, "spring": 1.0, "wood": 2.0},
 		"brick_open_m": 9.6, "perfect": 0.27, "good": 0.50, "max_combo": 5, "pit": [1.8, 2.8]},
-	{"from": 1300.0, "name": "Faster", "late_grace": 0.03, "air_assist": 0.09, "step_up": 0.2, "mix": {"easy": 0.3, "medium": 1.0, "hard": 0.8}, "sections": 0.65, "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
+	{"from": 900.0, "name": "Faster", "late_grace": 0.03, "air_assist": 0.09, "step_up": 0.2, "mix": {"easy": 0.3, "medium": 1.0, "hard": 0.8}, "sections": 0.65, "rest_s": [0.5, 1.2], "air_margin": 0.65, "floor_snap": 0.7,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 2.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 2.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 1.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 2.0, "drop_hop": 1.0},
 		"brick_open_m": 9.0, "perfect": 0.24, "good": 0.45, "max_combo": 6, "pit": [2.0, 3.0]},
-	{"from": 2000.0, "name": "Expert", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.15, "medium": 1.0, "hard": 1.2}, "sections": 0.7, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
+	{"from": 1300.0, "name": "Expert", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.15, "medium": 1.0, "hard": 1.2}, "sections": 0.7, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
-	{"from": 2800.0, "name": "Mixer", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.8, "hard": 1.4}, "sections": 0.8, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
+		"brick_open_m": 8.8, "tight": 0.98, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+	{"from": 1900.0, "name": "Mixer", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.8, "hard": 1.4}, "sections": 0.8, "rest_s": [0.4, 1.0], "air_margin": 0.5, "floor_snap": 0.5,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
-	{"from": 3500.0, "name": "Hard", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.6, "hard": 1.6}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
+		"brick_open_m": 8.5, "tight": 0.95, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+	{"from": 2600.0, "name": "Hard", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.6, "hard": 1.6}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+		"brick_open_m": 8.2, "tight": 0.93, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
 	{"from": 5000.0, "name": "Sea", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 1.0, "hard": 1.0}, "sections": 1.0, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
+		"brick_open_m": 8.2, "tight": 0.93, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]},
 	{"from": 7000.0, "name": "Master", "late_grace": 0.02, "air_assist": 0.06, "step_up": 0.15, "mix": {"easy": 0.0, "medium": 0.5, "hard": 1.8}, "sections": 0.85, "rest_s": [0.4, 1.0], "air_margin": 0.45, "floor_snap": 0.45,
 		"p": {"wall": 1.0, "hop_hole": 2.0, "hole_hop": 1.0, "double": 1.0, "glass_run": 1.0,
 			"leap_hole": 2.0, "hole_leap": 1.0, "triple": 2.0, "slalom": 3.0, "air_hole": 3.0, "bridge": 3.0, "air_double": 3.0,
 			"steps": 1.0, "stairs": 1.0, "brick_gap": 2.0, "bricks_hole": 1.0, "wide": 1.0, "big": 1.0, "spring": 1.0, "wood": 1.0, "drop": 1.0, "drop_hop": 1.0, "red": 2.0},
-		"brick_open_m": 9.0, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]}
+		"brick_open_m": 7.9, "tight": 0.92, "perfect": 0.21, "good": 0.40, "max_combo": 8, "pit": [2.0, 3.2]}
 ]
 
 
