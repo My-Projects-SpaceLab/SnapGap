@@ -157,6 +157,19 @@ def main():
                              os.path.join(FORMS, "gapster_stand_%s.png" % sk), os.path.join(FORMS, "gapster_stand.png"),
                              os.path.join(d, name + ".png"))
         print("skin", sk, "done")
+    # D140 owner: the flying picture was made by hand from the full-size original (art_source/gapster_flying);
+    # it is used for the whole jump and is never rebuilt from the small sheet
+    import shutil
+    FLY = os.path.join(HERE, "..", "art_source", "gapster_flying")
+    if os.path.isdir(FLY):
+        from make_sprites import belly as _b
+        f0 = Image.open(os.path.join(FLY, "flying_normal.png")).convert("RGBA"); bb = _b(f0)
+        for n in ("jump_2", "jump_3", "jump_5", "jump_top"):
+            meta["sprites"][n] = {"w": f0.width, "h": f0.height, "anchor": {"x": round(bb[0], 1), "y": round(bb[1], 1), "on": "belly"}}
+            for sk2 in [""] + [x[0] for x in SKINS]:
+                shutil.copy(os.path.join(FLY, "flying_%s.png" % (sk2 or "normal")), os.path.join(OUT + ("_" + sk2 if sk2 else ""), n + ".png"))
+        with open(os.path.join(OUT, "sprites.json"), "w") as f:
+            json.dump(meta, f, indent=1)
 
 
 if __name__ == "__main__":
