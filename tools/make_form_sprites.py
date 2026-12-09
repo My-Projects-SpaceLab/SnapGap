@@ -82,13 +82,22 @@ def main():
     walk, row2, idle, trouble = poses[0:8], poses[8:12], poses[12:17], poses[17:21]
     named = []          # (name, image, sheet frames used for the scale)
     named += [("run_%d" % (i + 1), f, run) for i, f in enumerate(run)]
-    named += [("jump_1", run[1], run), ("jump_2", row2[0], poses), ("jump_3", leap[0], leap),
-              ("jump_5", row2[0], poses), ("jump_top", leap[0], leap), ("falling", trouble[1], poses),
+    # owner (D136): the big, sharp leap for the whole jump; dizzy = the game-over card picture; the win
+    # pose = the home picture (both already clean in every skin: art/forms/gapster_*_<skin>.png)
+    FORMS = os.path.join(HERE, "..", "game", "art", "forms")
+    dizzy = Image.open(os.path.join(FORMS, "gapster_dizzy.png")).convert("RGBA")
+    stand = Image.open(os.path.join(FORMS, "gapster_stand.png")).convert("RGBA")
+    card = {"dazed": "gapster_dizzy", "dazed_head": "gapster_dizzy", "dazed_flat": "gapster_dizzy",
+            "crush_2": "gapster_dizzy", "crush_3": "gapster_dizzy"}
+    for j in range(4):
+        card["victory_%d" % (j + 1)] = "gapster_stand"
+    named += [("jump_1", run[1], run), ("jump_2", leap[0], leap), ("jump_3", leap[0], leap),
+              ("jump_5", leap[0], leap), ("jump_top", leap[0], leap), ("falling", trouble[1], poses),
               ("blow", row2[2], poses), ("stuck", trouble[0], poses), ("hit", trouble[1], poses),
               ("headhit", trouble[1], poses), ("bodyhit", trouble[1], poses), ("splash", trouble[2], poses),
-              ("dazed", trouble[3], poses), ("dazed_head", trouble[3], poses), ("dazed_flat", trouble[3], poses),
-              ("crush_1", trouble[0], poses), ("crush_2", trouble[3], poses), ("crush_3", trouble[3], poses)]
-    named += [("victory_%d" % (j + 1), idle[i], poses) for j, i in enumerate((0, 1, 2, 3))]
+              ("dazed", dizzy, [dizzy]), ("dazed_head", dizzy, [dizzy]), ("dazed_flat", dizzy, [dizzy]),
+              ("crush_1", trouble[0], poses), ("crush_2", dizzy, [dizzy]), ("crush_3", dizzy, [dizzy])]
+    named += [("victory_%d" % (j + 1), stand, [stand]) for j in range(4)]
 
     def sheet_belly(fs):
         ds = [b[2] for b in (belly(f) for f in fs) if b]
@@ -98,7 +107,8 @@ def main():
     px_per_m = float(np.median([f.height for f in run])) / RUN_H_M
     meta = {"art_ppm": ART_PPM, "sprites": {}}
     sb_cache = {}
-    FIX = {"jump_3": 1.35, "jump_top": 1.35}     # the big leap picture: as long as Gapster really is
+    FIX = {"jump_2": 1.35, "jump_3": 1.35, "jump_5": 1.35, "jump_top": 1.35,
+           "dazed": 1.3, "dazed_head": 1.3, "dazed_flat": 1.3, "crush_2": 1.3, "crush_3": 1.3}     # the big leap picture: as long as Gapster really is
     for name, img, sheet in named:
         key = id(sheet)
         if key not in sb_cache:
@@ -127,6 +137,12 @@ def main():
         d = OUT + "_" + sk
         os.makedirs(d, exist_ok=True)
         for name in meta["sprites"]:
+            if name in card:
+                # the same clean skin picture as home / the game-over card, at this frame's size
+                src = Image.open(os.path.join(FORMS, "%s_%s.png" % (card[name], sk))).convert("RGBA")
+                w, h = meta["sprites"][name]["w"], meta["sprites"][name]["h"]
+                finish(src.resize((w, h), Image.LANCZOS)).save(os.path.join(d, name + ".png"))
+                continue
             paint_form_skin.paint(os.path.join(OUT, name + ".png"), os.path.join(d, name + ".png"), hue, s_k, v_k, s_add, None, ears)
         print("skin", sk, "done")
 
