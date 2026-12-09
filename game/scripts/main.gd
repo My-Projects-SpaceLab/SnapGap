@@ -23,6 +23,7 @@ var btn_alpha := 0.6             # step 4: how see-through the ovals are (0 = hi
 var btn_press := {}              # "jump"/"throw" -> time pressed (ms), for the press animation
 var recharge_total := 0.1
 var tut_jump_told := false
+var combo_t := -9.0              # when the combo last went up (the chip pops)
 const FIRST_RUNS_HINTS := 3      # step 4: arrows point at the right oval during the first 3 runs
 var show_debug := false          # dev mode (F3): stage names, death reasons, numbers
 
@@ -305,7 +306,7 @@ func load_world_art() -> void:
 			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
 			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea",
 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
-			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles"]:
+			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic"]:
 		var tex = load("res://art/world/%s.png" % n)
 		if tex is Texture2D:
 			wtex[n] = smooth_tex(tex)
@@ -1195,7 +1196,8 @@ func ui_buttons() -> Array:
 			out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
 			var rows := settings_rows()
 			for k in rows.size():
-				out.append({"id": rows[k][0], "rect": Rect2(sp.position.x + 30, sp.position.y + 92 + k * 54, sp.size.x - 60, 54), "label": rows[k][1]})
+				var rh := settings_row_h()
+				out.append({"id": rows[k][0], "rect": Rect2(sp.position.x + 30, sp.position.y + 92 + k * rh, sp.size.x - 60, rh), "label": rows[k][1]})
 		"skins":
 			# D96: one page: Gappi big on the left (action button under it), evolution path and the
 			# skin tiles on the right
@@ -1284,10 +1286,16 @@ func trophy_detail_panel() -> Rect2:
 	return Rect2(s.x * 0.5 - 560, 110, 1120, 560)
 
 
+func settings_row_h() -> float:
+	## step 4b: rows shrink a little on short screens so the whole panel always fits, with room at the bottom
+	var s := get_viewport_rect().size
+	return clampf((s.y - 60.0 - 150.0) / float(settings_rows().size()), 40.0, 54.0)
+
+
 func settings_panel() -> Rect2:
 	var s := get_viewport_rect().size
-	var h := 110.0 + settings_rows().size() * 54.0
-	return Rect2(s.x * 0.5 - 340, s.y * 0.5 - h * 0.5, 680, h)
+	var h := 110.0 + settings_rows().size() * settings_row_h() + 40.0
+	return Rect2(s.x * 0.5 - 340, maxf(s.y * 0.5 - h * 0.5 - 14.0, 10.0), 680, h)
 
 
 func settings_rows() -> Array:
@@ -2098,7 +2106,6 @@ func step(dt: float) -> void:
 						particles.append({"x": mid, "y": b0h + 0.7, "vx": sgn * randf_range(2.5, 6.0), "vy": randf_range(-0.5, 2.0),
 							"t": 0.0, "life": 0.35 + randf() * 0.2, "col": Color(0.85, 0.55, 1.0)})
 					add_fx("flash", o["x"], b0h, 0.1, {"w": o["w"]})
-					add_fx("ring", mid, b0h + 0.7, 0.22, {"r0": 0.3, "r1": 1.8, "col": Color(0.85, 0.55, 1.0)})
 					var behind: bool = o["passed"] and px - (o["x"] + o["w"]) < 4.0
 					kick = Vector2(0, 6.0 if behind else 3.0)
 					if behind:
@@ -2592,7 +2599,7 @@ func do_throw() -> void:
 	var hy: float = ry + Tuning.HITBOX_H * 0.5
 	belly_t = 0.25                                       # the hole comes out of the belly galaxy
 	# step 2 (owner's friend): you SEE the hole fly from Gappi's belly to the wall
-	add_fx("comet", px + Tuning.HITBOX_W * 0.6, hy, 0.12, {"x1": o["x"], "y1": hy})
+	add_fx("comet", px + Tuning.HITBOX_W * 0.6, hy, 0.24, {"x1": o["x"], "y1": hy})
 	if grade != "perfect":
 		haptic(Tuning.HAPTIC_THROW)
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
@@ -2637,13 +2644,14 @@ func do_throw() -> void:
 			points += 5 * combo * mult
 			# step 2: the Perfect pops right at Gappi, big, with a gold ring and a tiny buzz
 			popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 1.9, "PERFECT x%d" % combo if combo > 1 else "PERFECT", Color(1.0, 0.85, 0.2), 38, true)
-			add_fx("ring", px + Tuning.HITBOX_W * 0.5, ry + 0.5, 0.18, {"r0": 0.3, "r1": 1.6, "col": Color(1.0, 0.85, 0.3)})
+			sparkle(px + Tuning.HITBOX_W * 0.5, ry + 0.9)          # the owner's sparkle art, not a drawn ring
 			haptic(Tuning.HAPTIC_PERFECT)
 			if sfx.has("perfect_5"):
 				play("perfect_%d" % clampi(combo, 1, 5), 1.0 + 0.03 * maxf(combo - 5, 0))   # step 3: 5 rising Perfect sounds
 			else:
 				play("perfect", pow(2.0, float(mini(combo - 1, 5)) * 2.0 / 12.0))   # one step higher per combo
 			combo = mini(combo + 1, st["max_combo"])
+			combo_t = run_time
 			flash_t = 0.12
 		"late":
 			combo = 1
@@ -2829,7 +2837,7 @@ func near_miss_check(o: Dictionary) -> void:
 		points += Tuning.NEAR_MISS_POINTS * (2 if power_t.has("double") else 1)
 		var cx2 := px + Tuning.HITBOX_W * 0.5
 		popup(cx2 + 0.4, ry + 2.1, "CLOSE!  +%d" % Tuning.NEAR_MISS_POINTS, Color(1.0, 0.45, 0.85), 44, true)
-		add_fx("ring", cx2, ry + 0.5, 0.25, {"r0": 0.4, "r1": 2.2, "col": Color(1.0, 0.45, 0.85)})
+		sparkle(cx2, ry + 0.9)
 		haptic(Tuning.HAPTIC_CLOSE)
 		if close_chain >= Tuning.CLOSE_CHAIN and fever_t <= 0.0 and not tutorial:
 			close_chain = 0
@@ -3021,7 +3029,14 @@ func burst(x: float, y: float, col: Color, n: int, spd: float) -> void:
 
 
 func popup(x: float, y: float, s: String, col: Color, sz := 26, punch := false) -> void:
-	popups.append({"x": x, "y": y, "text": s, "t": 0.0, "col": col, "sz": sz, "punch": punch})
+	## step 4b (owner: "combo / perfect from the wall confuse while running"): every callout now sits in
+	## one place: just above Gappi, riding along with him; several at once stack instead of overlapping
+	var slot := 0
+	for q in popups:
+		if q["t"] < 0.75:
+			slot += 1
+	var base_y := maxf(ry, 0.0) + 2.0 + slot * 0.62
+	popups.append({"dx": 0.45, "y": base_y, "text": s, "t": 0.0, "col": col, "sz": sz, "punch": punch})
 
 
 func haptic(ms: int, amp := -1.0) -> void:
@@ -3163,7 +3178,7 @@ func _process(delta: float) -> void:
 	var keep2: Array = []
 	for q in popups:
 		q["t"] += delta
-		q["y"] += 1.2 * delta
+		q["y"] += 0.9 * delta
 		if q["t"] < 0.9:
 			keep2.append(q)
 	popups = keep2
@@ -3191,13 +3206,19 @@ func draw_fx_list(v: Dictionary) -> void:
 				var rr: float = lerpf(f["r0"], f["r1"], 1.0 - (1.0 - k) * (1.0 - k)) * ppm
 				draw_arc(w2s(v, f["x"], f["y"]), rr, 0.0, TAU, 40, c, 4.0 * (1.0 - k) + 1.0, true)
 			"comet":
+				# the owner's magic stream (art/world/fx_magic.png) pours from Gappi's belly to the wall,
+				# grows out in 70 ms, then fades
+				if not wtex.has("fx_magic"):
+					continue
+				var mt: Texture2D = wtex["fx_magic"]
 				var a := w2s(v, f["x"], f["y"])
 				var b := w2s(v, f["x1"], f["y1"])
-				var head := a.lerp(b, minf(k * 1.4, 1.0))
-				var tail := a.lerp(b, maxf(k * 1.4 - 0.45, 0.0))
-				draw_line(tail, head, Color(0.75, 0.45, 1.0, 0.55), 10.0, true)
-				draw_line(tail, head, Color(1.0, 0.9, 1.0, 0.95), 3.0, true)
-				draw_circle(head, 7.0, Color(1.0, 0.92, 1.0, 0.95))
+				var grow := clampf(f["t"] / 0.07, 0.0, 1.0)
+				var fade := 1.0 - clampf((f["t"] - 0.07) / maxf(f["life"] - 0.07, 0.01), 0.0, 1.0)
+				var full_w := maxf(b.x - a.x, 1.0)
+				var hgt := 1.5 * ppm
+				var src := Rect2(0, 0, mt.get_width() * grow, mt.get_height())
+				draw_texture_rect_region(mt, Rect2(a.x, a.y - hgt * 0.5, full_w * grow, hgt), src, Color(1, 1, 1, fade))
 			"flash":
 				var r := wrect(v, f["x"], f["y"], f["w"], Tuning.WALL_H)
 				draw_rect(r, Color(1, 1, 1, 0.55 * (1.0 - k)))
@@ -3439,11 +3460,11 @@ func _draw() -> void:
 		var pc: Color = q["col"]
 		pc.a = clampf(1.6 - q["t"] * 1.8, 0.0, 1.0)
 		var psz := float(q.get("sz", 26))
+		var qp := w2s(v, px + float(q["dx"]), q["y"])
 		if q.get("punch", false):
 			psz *= 1.0 + 0.6 * clampf(1.0 - q["t"] / 0.12, 0.0, 1.0)   # step 2: pops in big, settles
-			var sh := Color(0.05, 0.02, 0.12, pc.a * 0.7)
-			text(q["text"], w2s(v, q["x"], q["y"]) + Vector2(2, 3), int(psz), sh)
-		text(q["text"], w2s(v, q["x"], q["y"]), int(psz), pc)
+		text(q["text"], qp + Vector2(2, 3), int(psz), Color(0.05, 0.02, 0.12, pc.a * 0.7))
+		text(q["text"], qp, int(psz), pc)
 	if state == "dead" and dead_t < 0.9:
 		# step 2: a red edge that fades out after the crash
 		var va := 0.35 * clampf(1.0 - dead_t / 0.9, 0.0, 1.0)
@@ -4416,6 +4437,46 @@ func draw_runner_drawn(v: Dictionary) -> void:
 	draw_set_transform(shake_off)
 
 
+func draw_top_hud(size: Vector2) -> void:
+	## step 4b HUD: your distance big in the top centre, a thin line filling toward your BEST
+	## ("42 m to BEST" when close), the combo as a gold chip next to it; coins + crystals top left
+	var rm := maxi(int(run_m()), 0)
+	var cx := size.x * 0.5
+	var dist_s := "%d m" % rm
+	text(dist_s, Vector2(cx + 2, 40), 44, Color(0.03, 0.02, 0.1, 0.55))
+	text(dist_s, Vector2(cx, 37), 44, Color.WHITE)
+	if combo > 1:
+		var dw := font.get_string_size(dist_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+		var since := run_time - combo_t
+		var cs := 1.0 + 0.35 * clampf(1.0 - since / 0.15, 0.0, 1.0)
+		var cpos := Vector2(cx + dw * 0.5 + 34, 38)
+		draw_circle(cpos, 21 * cs, Color(1.0, 0.78, 0.25, 0.95))
+		text("x%d" % combo, cpos, int(19 * cs), Color(0.25, 0.12, 0.02))
+	if not tutorial and best_m > 50.0:
+		var bw := 300.0
+		var bx := cx - bw * 0.5
+		var k := clampf(run_m() / best_m, 0.0, 1.0)
+		draw_rect(Rect2(bx, 66, bw, 6), Color(1, 1, 1, 0.16))
+		var gold := Color(1.0, 0.84, 0.35)
+		var green := Color(0.5, 1.0, 0.6)
+		draw_rect(Rect2(bx, 66, bw * k, 6), green if passed_best else gold)
+		var left := int(best_m - run_m())
+		if passed_best:
+			text("NEW BEST  +%d m" % int(run_m() - best_m), Vector2(cx, 88), 18, green)
+		elif left <= 300:
+			var pul := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 120.0)
+			text("%d m to BEST" % left, Vector2(cx, 88), 20, Color(gold.r, gold.g, gold.b, pul))
+		else:
+			text("BEST %d m" % int(best_m), Vector2(cx, 88), 16, Color(1, 1, 1, 0.55))
+	# coins (the coin picture) + crystals, top left
+	if wtex.has("coin_0"):
+		draw_texture_rect(wtex["coin_0"], Rect2(18, 18, 30, 30), false)
+	else:
+		draw_circle(Vector2(33, 33), 14, Color(1, 0.82, 0.2))
+	text_l("%d" % coins_run, Vector2(56, 30), 26, Color(1, 0.86, 0.3))
+	draw_items_bar(Vector2(22, 64))
+
+
 func draw_items_bar(p: Vector2) -> void:
 	## D67: crystal shards and how far to the next form (fills up)
 	var f := gappi_form()
@@ -4431,17 +4492,16 @@ func draw_items_bar(p: Vector2) -> void:
 	else:
 		text_l("%d  %s" % [crystals_ever, Tuning.FORMS[f]["name"]], p + Vector2(24, 4), 16, c)
 	if item_streak > 0 and state == "play":
-		text_l("perfect %d/%d" % [item_streak, Tuning.ITEM_STREAK], p + Vector2(196, 4), 14, Color(1, 0.85, 0.4, 0.8))
+		# step 4b: Perfects toward the next crystal as small dots (was the text "perfect 2/5")
+		for i in Tuning.ITEM_STREAK:
+			draw_circle(p + Vector2(200 + i * 13, 18), 4.0, Color(1, 0.85, 0.4, 0.95) if i < item_streak else Color(1, 1, 1, 0.18))
 
 
 func draw_hud(v: Dictionary) -> void:
 	var size: Vector2 = v["size"]
 	var white := Color.WHITE
 	# D127 owner: metres everywhere (home, game over and here showed different numbers before)
-	text_l("BEST %d m" % int(maxf(best_m, run_m())), Vector2(20, 28), 22, Color(0.8, 0.8, 0.9))
-	text_l("YOU %d m" % maxi(int(run_m()), 0), Vector2(20, 60), 30, white)
-	text_l("COINS %d" % coins_run, Vector2(20, 94), 20, Color(1, 0.82, 0.2))
-	draw_items_bar(Vector2(20, 150))        # step 4: top left (the ovals now live at the bottom)
+	draw_top_hud(size)
 	if show_debug:
 		if fever_t > 0.0:
 			text("STREAK BONUS x2  %.1f" % fever_t, Vector2(size.x * 0.5, 30), 22, Color(1.0, 0.8, 0.25))
@@ -4472,8 +4532,6 @@ func draw_hud(v: Dictionary) -> void:
 		iy += 48.0
 	if bot_on:
 		text_l("AUTOPILOT: %s%s" % [Tuning.SKILLS[bot_skill]["name"], "  (batch)" if batch_on else ""], Vector2(20, size.y - 44), 18, Color(0.6, 1.0, 0.8))
-	if combo > 1:
-		text_l("COMBO x%d" % combo, Vector2(20, 122), 20, Color(1, 0.85, 0.2))
 
 	# controls: step 4: horizontal glass ovals under the land (Mode B = the buttons; Mode A = a guide)
 	if state == "play" or state == "edit":
@@ -4533,63 +4591,34 @@ func draw_hud(v: Dictionary) -> void:
 		text(death_cause, Vector2(size.x * 0.5, 40), 28, Color(1, 0.45, 0.45))
 
 
-func oval_points(c: Vector2, rx: float, ry2: float, cut_x := INF) -> PackedVector2Array:
-	var pts := PackedVector2Array()
-	for i in 48:
-		var a := TAU * float(i) / 48.0
-		var q := c + Vector2(cos(a) * rx, sin(a) * ry2)
-		q.x = minf(q.x, cut_x)
-		pts.append(q)
-	return pts
-
-
 func draw_oval_button(which: String) -> void:
-	## step 4: a horizontal glass oval with the owner's round icon inside; squash + ripple when pressed;
-	## the hole oval fills with galaxy light from left to right while it recharges
+	## step 4 (owner): only the owner's own button picture, stretched to the oval size set in Settings >
+	## Buttons. Pressed: the picture squashes a little. Hole button: dimmer while it recharges.
 	var r := frac_rect(btn_jump if which == "jump" else btn_throw)
 	var al := btn_alpha if state != "edit" else maxf(btn_alpha, 0.35)
 	if al <= 0.01:
 		return
-	var since := float(Time.get_ticks_msec() - int(btn_press.get(which, -100000))) / 1000.0
-	var held := which == "jump" and jump_held() and state == "play"
-	var pk := clampf(1.0 - since / 0.18, 0.0, 1.0)                  # 1 right after a press -> 0
-	var sx := 1.0 + 0.04 * pk
-	var sy := 1.0 - 0.08 * pk + (0.06 if held else 0.0)
-	var c := r.get_center()
-	var rx := r.size.x * 0.5 * sx
-	var ryy := r.size.y * 0.5 * sy
-	var hot := pk > 0.0 or held
-	var a2 := clampf(al * (1.4 if hot else 1.0), 0.0, 1.0)
-	var violet := Color(0.72, 0.5, 1.0) if which == "throw" else Color(0.45, 0.9, 1.0)
-	draw_colored_polygon(oval_points(c + Vector2(0, 5), rx, ryy), Color(0, 0, 0.05, 0.25 * a2))           # soft shadow
-	draw_colored_polygon(oval_points(c, rx, ryy), Color(0.06, 0.05, 0.18, 0.55 * a2))
-	if which == "throw" and state == "play":
-		var ready := recharge <= 0.0
-		var fill := 1.0 if ready else clampf(1.0 - recharge / maxf(recharge_total, 0.01), 0.0, 1.0)
-		var cut := c.x - rx + 2.0 * rx * fill
-		draw_colored_polygon(oval_points(c, rx * 0.94, ryy * 0.9, cut), Color(violet.r, violet.g, violet.b, (0.38 if ready else 0.2) * a2))
-	draw_polyline(oval_points(c, rx, ryy) + PackedVector2Array([c + Vector2(rx, 0)]), Color(violet.r, violet.g, violet.b, 0.85 * a2), 3.0, true)
-	draw_arc(c + Vector2(0, -ryy * 0.18), 1.0, 0, 0, 2, Color(0, 0, 0, 0))
-	# shine on the top edge
-	var shine := PackedVector2Array()
-	for i in 13:
-		var ang := PI * 1.15 + PI * 0.7 * float(i) / 12.0
-		shine.append(c + Vector2(cos(ang) * rx * 0.86, sin(ang) * ryy * 0.78))
-	draw_polyline(shine, Color(1, 1, 1, 0.35 * a2), 2.0, true)
 	var bt = btn_tex.get(which)
 	if bt == null:
 		bt = load("res://art/ui/%s.png" % ("btn_jump" if which == "jump" else "btn_hole"))
 		btn_tex[which] = bt
-	var d := minf(rx * 2.0, ryy * 2.0) * 0.82
-	if bt is Texture2D:
-		draw_texture_rect(bt, Rect2(c - Vector2(d, d) * 0.5, Vector2(d, d)), false, Color(1, 1, 1, clampf(a2 * 1.3, 0.0, 1.0)))
-	if not DisplayServer.is_touchscreen_available():
-		# PC: the key under the icon
-		var kx := rx * 0.66 if which == "jump" else -rx * 0.66
-		text("SPACE" if which == "jump" else "D", c + Vector2(kx, 0), 16, Color(1, 1, 1, 0.75 * clampf(al * 1.5, 0.3, 1.0)))
-	if pk > 0.0:
-		var rk := 1.0 - pk
-		draw_polyline(oval_points(c, rx * (1.0 + 0.35 * rk), ryy * (1.0 + 0.35 * rk)) + PackedVector2Array([c + Vector2(rx * (1.0 + 0.35 * rk), 0)]), Color(violet.r, violet.g, violet.b, 0.7 * pk), 3.0, true)
+	if not (bt is Texture2D):
+		return
+	var since := float(Time.get_ticks_msec() - int(btn_press.get(which, -100000))) / 1000.0
+	var held := which == "jump" and jump_held() and state == "play"
+	var pk := clampf(1.0 - since / 0.16, 0.0, 1.0)
+	var sq := pk if not held else maxf(pk, 0.5)
+	var sz := r.size * Vector2(1.0 + 0.03 * sq, 1.0 - 0.07 * sq)
+	var c := r.get_center()
+	var col := Color(1, 1, 1, al)
+	if which == "throw" and state == "play" and recharge > 0.0:
+		col = Color(0.55, 0.55, 0.68, al * 0.85)
+	elif pk > 0.0 or held:
+		col = Color(1.15, 1.15, 1.2, minf(al * 1.25, 1.0))
+	draw_texture_rect(bt, Rect2(c - sz * 0.5 + Vector2(0, 4.0 * sq), sz), false, col)
+	if not DisplayServer.is_touchscreen_available() and state == "play" and runs_done < FIRST_RUNS_HINTS + 2:
+		# PC, first runs: the key, small, above the button
+		text("SPACE" if which == "jump" else "D", c + Vector2(0, -r.size.y * 0.5 - 12), 16, Color(1, 1, 1, 0.7))
 
 
 func button_center(which: String) -> Vector2:
@@ -4607,8 +4636,6 @@ func draw_arrow_hint(which: String, label: String, now: bool) -> void:
 	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-w, -w * 1.1), tip + Vector2(-w * 0.4, -w * 1.1),
 		tip + Vector2(-w * 0.4, -w * 2.4), tip + Vector2(w * 0.4, -w * 2.4), tip + Vector2(w * 0.4, -w * 1.1), tip + Vector2(w, -w * 1.1)]), col)
 	text(label, tip + Vector2(0, -w * 2.4 - 20), 30 if now else 22, Color(1, 1, 1, 1.0 if now else 0.85))
-	if now:
-		draw_polyline(oval_points(c, r.size.x * 0.56, r.size.y * 0.58) + PackedVector2Array([c + Vector2(r.size.x * 0.56, 0)]), col, 5.0, true)
 
 
 func coach_hint(v: Dictionary) -> void:
