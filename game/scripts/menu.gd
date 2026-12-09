@@ -792,7 +792,7 @@ func draw_unlock() -> void:
 
 
 func settings_icon(id: String) -> String:
-	return {"set_sound": "sound", "set_music": "music", "set_vib": "vibrate", "set_controls": "controls",
+	return {"set_sound": "sound", "set_music": "music", "set_vib": "vibrate", "set_tough": "trophy", "set_controls": "controls",
 		"set_zone": "gap", "set_layout": "move", "set_tutorial": "replay", "set_debug": "code", "set_lang": "globe", "set_privacy": "lock"}.get(id, "")
 
 
@@ -821,6 +821,8 @@ func draw_settings() -> void:
 				switch_at(r, m.sound_on)
 			"set_vib":
 				switch_at(r, m.vib_on)
+			"set_tough":
+				switch_at(r, m.tough_talk)
 			"set_debug":
 				switch_at(r, m.show_debug)
 			"set_music":

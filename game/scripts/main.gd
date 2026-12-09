@@ -183,6 +183,7 @@ var spr_gold := {}               # D89: the gold skin's pictures (art/gappi/gold
 var spr_skins := {}              # D94: skin -> {frame: texture} (art/gappi/<skin>/)
 var skins_owned: Array = ["normal"]   # D94 (saved)
 var sound_on := true             # D94 settings (saved)
+var tough_talk := true           # owner: the hard game-over lines (On by default); Off = gentle lines
 var music_vol := 0.7
 var vib_on := true
 var settings_back := "ready"     # D94: where the settings screen returns to
@@ -450,6 +451,7 @@ func load_save(text := "") -> void:
 	if gold_unlocked and not skins_owned.has("gold"):
 		skins_owned.append("gold")
 	sound_on = cf.get_value("p", "sound_on", true)
+	tough_talk = cf.get_value("p", "tough_talk", true)
 	music_vol = cf.get_value("p", "music_vol", 0.7)
 	vib_on = cf.get_value("p", "vib_on", true)
 	upgrades = cf.get_value("p", "upgrades", {})
@@ -494,6 +496,7 @@ func write_save() -> void:
 	cf.set_value("p", "skin", skin)
 	cf.set_value("p", "skins_owned", skins_owned)
 	cf.set_value("p", "sound_on", sound_on)
+	cf.set_value("p", "tough_talk", tough_talk)
 	cf.set_value("p", "music_vol", music_vol)
 	cf.set_value("p", "vib_on", vib_on)
 	cf.set_value("p", "upgrades", upgrades)
@@ -1401,7 +1404,7 @@ func settings_panel() -> Rect2:
 
 
 func settings_rows() -> Array:
-	var rows := [["set_sound", "Sound"], ["set_music", "Music"], ["set_vib", "Vibration"], ["set_controls", "Controls"]]
+	var rows := [["set_sound", "Sound"], ["set_music", "Music"], ["set_vib", "Vibration"], ["set_tough", "Tough talk"], ["set_controls", "Controls"]]
 	if control_mode == "split":
 		rows.append(["set_zone", "Middle gap"])
 	rows.append(["set_layout", "Buttons"])       # step 4: size, see-through, place (both modes)
@@ -1561,6 +1564,9 @@ func ui_press(id: String) -> void:
 				if b["id"] == "set_music":
 					sr = music_slider(b["rect"])
 			music_vol = clampf((last_ui_pos.x - sr.position.x) / sr.size.x, 0.0, 1.0)
+			write_save()
+		"set_tough":
+			tough_talk = not tough_talk
 			write_save()
 		"set_vib":
 			vib_on = not vib_on
@@ -3215,6 +3221,8 @@ func pick_line(rm: float, cause: String) -> Dictionary:
 		id = "anger" if randf() < 0.6 else ("motivation" if randf() < 0.33 else "general")
 	elif randf() < 0.33:
 		id = "motivation"
+	if not tough_talk and not id in ["best", "shock", "chain", "motivation"]:
+		id = "gentle_near" if id == "near_best" else "gentle"     # Settings > Tough talk: Off
 	var g: Dictionary = Lines.group(id)
 	if g.get("mock", false) and runs_done - last_mock_run < 3:
 		g = Lines.group("anger" if not death_wall.is_empty() else "general")   # mocking / funny: at most every 3 games

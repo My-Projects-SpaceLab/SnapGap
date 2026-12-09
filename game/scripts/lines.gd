@@ -10,6 +10,9 @@ extends RefCounted
 ## come back ONLY when the game has real friend / leaderboard data (docs/TODO.md).
 ## box: ribbon (gold: respect, shock, motivation), plate (anger, revenge, ego, challenge, long run lost),
 ## bubble (rush, funny, mocking, normal). col: red = anger / revenge / ego, gold = respect, white = the rest.
+## Owner: no line names a specific obstacle (wall, hurdle, jump, ground, hole): what stops you changes every run.
+## Settings > Tough talk (On by default): Off = the gentle groups below for everything that is not respect /
+## motivation; they still push you to run again.
 
 const GROUPS := [
 	{"id": "shock", "box": "ribbon", "col": "gold", "lines": [
@@ -30,8 +33,8 @@ const GROUPS := [
 	{"id": "revenge", "box": "plate", "col": "red", "lines": [
 		"DIE HERE AGAIN? I DARE YOU.", "That obstacle needs to pay.", "Go back. Settle the score.",
 		"Don't give it another victory.", "NOT THIS OBSTACLE AGAIN.", "It knows your weak spot now.",
-		"{n} times. It's starting to enjoy this.", "Same wall. Same ending. Change it.", "Go back. Look it in the eye.",
-		"This obstacle is keeping score.", "It beat you {n} times. Make it the last.", "That jump owns you. For now."]},
+		"{n} times. It's starting to enjoy this.", "Same place. Same ending. Change it.", "Go back. Look it in the eye.",
+		"This obstacle is keeping score.", "It beat you {n} times. Make it the last.", "That one owns you. For now."]},
 	{"id": "long_lost", "box": "plate", "col": "white", "lines": [
 		"ALL THAT DISTANCE. ALL FOR NOTHING.", "You will think about this run.", "You were doing so well. What happened?",
 		"You were flying. Then you looked down.", "That was your run. You dropped it.", "{m} m of work. One second to lose it.",
@@ -44,14 +47,14 @@ const GROUPS := [
 		"That one doesn't count. Right?", "Shake it off. Again.", "Fast exit. Faster comeback?"]},
 	{"id": "funny", "box": "bubble", "col": "white", "mock": true, "lines": [
 		"The obstacle wasn't even trying.", "Gravity sends its regards.", "Even gravity is surprised.",
-		"That jump was personal.", "Tripped? YOU?", "Gappi is pretending he didn't see that.",
-		"The hurdle is celebrating right now.", "That's going in the blooper reel.", "The ground came up to say hi.",
+		"That one was personal.", "Tripped? YOU?", "Gappi is pretending he didn't see that.",
+		"The obstacle is celebrating right now.", "That's going in the blooper reel.", "Gappi is still seeing stars.",
 		"One small hop. One big fall.", "Your feet had other plans.", "Gappi needs a minute."]},
 	{"id": "anger", "box": "plate", "col": "red", "lines": [
 		"You blinked. It didn't.", "You really let THAT stop you?", "One mistake. That's all it took.",
 		"You know exactly where it went wrong.", "You saw it coming. And still.", "You had it. Then you gave it away.",
-		"Say it. That one was on you.", "The wall didn't move. You did.", "That hole was open for you. Was.",
-		"THE WALL WINS THIS ROUND.", "Half a second. That's the whole story.", "You're better than that ending."]},
+		"Say it. That one was on you.", "It didn't move. You did.", "The way was open. Was.",
+		"IT WINS THIS ROUND.", "Half a second. That's the whole story.", "You're better than that ending."]},
 	{"id": "short_streak", "box": "plate", "col": "red", "lines": [
 		"Prove this run was a fluke.", "One more run. I dare you.", "Take the challenge. No excuses.",
 		"Think you can beat this without dying?", "Three tries. You're better than this. Show it.", "Stop warming up. Run like you mean it.",
@@ -79,7 +82,22 @@ const GROUPS := [
 ]
 
 
+# Tough talk OFF: gentle, but every line still pulls you into the next run
+const GENTLE := {"id": "gentle", "box": "bubble", "col": "white", "lines": [
+	"Good try! The next run is the one.", "Shake it off. You've got this.", "That's a warm-up. Now the real run.",
+	"Every run makes you stronger. Again!", "Gappi believes in you. Go!", "You're getting better. Keep going!",
+	"Almost! One more try.", "Ready? The next one is yours.", "Fresh start. Fresh record?",
+	"Learn it. Beat it. Run!", "Nice moves. Now go further!", "Your best run is still ahead."]}
+const GENTLE_NEAR := {"id": "gentle_near", "box": "ribbon", "col": "gold", "lines": [
+	"So close! {gap} m to your record.", "Your record is right there. Go get it!", "Just {gap} m more. You can do it!",
+	"Almost a new record! Try again!", "The record is shaking. One more run!", "That close? Next run, it's yours!"]}
+
+
 static func group(id: String) -> Dictionary:
+	if id == "gentle":
+		return GENTLE
+	if id == "gentle_near":
+		return GENTLE_NEAR
 	for g in GROUPS:
 		if g["id"] == id:
 			return g
