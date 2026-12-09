@@ -22,6 +22,7 @@ sys.path.insert(0, HERE)
 from cutout import components, cut  # noqa: E402
 from make_sprites import belly  # noqa: E402
 import paint_form_skin  # noqa: E402
+import skin_match  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "game", "art", "gappi", "gapster")
 RAW = os.path.join(HERE, "..", "art_source", "gapster_raw")       # not in the game: source for the skins
@@ -151,6 +152,10 @@ def main():
                 finish(src.resize((w, h), Image.LANCZOS)).save(os.path.join(d, name + ".png"))
                 continue
             paint_form_skin.paint(os.path.join(RAW, name + ".png"), os.path.join(d, name + ".png"), hue, s_k, v_k, s_add, None, ears)
+            # D139 owner: the same colour depth as this skin on the home picture
+            skin_match.match(os.path.join(d, name + ".png"), os.path.join(RAW, name + ".png"),
+                             os.path.join(FORMS, "gapster_stand_%s.png" % sk), os.path.join(FORMS, "gapster_stand.png"),
+                             os.path.join(d, name + ".png"))
         print("skin", sk, "done")
 
 

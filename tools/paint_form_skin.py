@@ -53,8 +53,15 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False, match=None):
         sz = ndimage.sum(gm, lab, range(1, n + 1)); mv = ndimage.mean(v, lab, range(1, n + 1))
         keep = np.zeros_like(gm)
         for i in range(n):
-            if sz[i] == sz.max() or (sz[i] > 0.05 * sz.max() and mv[i] < 0.72):
-                keep |= lab == (i + 1)
+            comp = lab == (i + 1)
+            if sz[i] == sz.max() or sz[i] > 0.25 * sz.max():
+                keep |= comp                 # the belly (and a big blown stream)
+            elif sz[i] > 0.05 * sz.max() and mv[i] < 0.72:
+                # an extra dark shape counts as galaxy (the blown stream) only if it is NOT surrounded by fur
+                ring = ndimage.binary_dilation(comp, iterations=3) & ~comp
+                open_bg = (~vis)[ring].mean() if ring.any() else 0.0
+                if open_bg > 0.25:
+                    keep |= comp
         gm = keep
     gm = ndimage.binary_fill_holes(ndimage.binary_closing(gm, structure=np.ones((15, 15))))
     gm = ndimage.binary_dilation(gm, iterations=2)
@@ -70,18 +77,26 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False, match=None):
             if sz[i] < 40:
                 continue
             ys, xs = np.where(lab == i + 1)
+            bh, bw = ys.max() - ys.min() + 1, xs.max() - xs.min() + 1
+            if max(bh, bw) / max(min(bh, bw), 1) > 1.7 or sz[i] / float(bh * bw) < 0.45:
+                continue                     # D139: an eye is round; a long dark patch (ear shadow) is not
+            if v[lab == i + 1].min() > 0.24:
+                continue                     # D139: an eye has a really dark pupil
             cy, cx = ys.mean(), xs.mean()
             ry = (ys.max() - ys.min()) * 0.5 * 1.45 + 3
             rx = (xs.max() - xs.min()) * 0.5 * 1.35 + 3
             em |= ((yy - cy) / ry) ** 2 + ((xx - cx) / rx) ** 2 <= 1.0
     em = em & ~((h > 0.38) & (h < 0.56) & (s > 0.06))     # teal fur (and the nose) inside the circle is still fur
     protect = cm | gm | em
+    if os.environ.get('PFS_DEBUG'):
+        for nm_, mk_ in (('cm', cm), ('gm', gm), ('em', em)):
+            Image.fromarray((mk_ * 255).astype(np.uint8)).save(os.environ['PFS_DEBUG'] + '_' + nm_ + '.png')
     # fur weight: 1 in the teal band, fading out towards purple (0.56 .. 0.66)
     w = np.clip((0.76 - h) / 0.04, 0, 1) * np.clip((h - 0.28) / 0.05, 0, 1)
     w = np.where(s < 0.06, 1.0, w)                     # near-grey fur highlights / shadows too
     w = w * vis * (~protect)
     # D138: dark grey / black lines (swirl eyes, mouth, outlines) are never recoloured: they stay crisp
-    w = w * np.where(s < 0.3, np.clip((v - 0.38) / 0.17, 0, 1), 1.0)
+    w = w * np.where(s < 0.16, np.clip((v - 0.38) / 0.17, 0, 1), 1.0)   # only real grey/black lines; dark teal fur shadow still changes
     # D138: near the crown only clear teal fur changes; pale / white / pink crystal bits keep their colour
     if cm.any():
         cy1 = np.where(cm)[0].max() + 3
