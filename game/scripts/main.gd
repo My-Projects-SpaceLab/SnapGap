@@ -41,6 +41,12 @@ var run_best_chain := 0
 var runs_since_best := 0         # runs without a new best (saved)
 var go_line := {}                # this game over's line: {text, box, col}
 var revenge_next := false
+# D137 owner (replaces the revenge run): the section that beat you comes back in the next run, at the
+# same distance, until you get through it (max NEMESIS_TRIES runs). No button: it just comes.
+const NEMESIS_TRIES := 3
+var nemesis := {}                # {name, m, tries}
+var nem_spans: Array = []        # this run's hand-made sections: {name, x0, x1}
+var nem_live := {}               # the nemesis placed in this run: {x0, x1, warned, done}
 var revenge := false             # retried within 3 s: x2 points for the first REVENGE_M metres
 const REVENGE_M := 300.0
 var run_mood := "mixed"          # step 6
@@ -589,7 +595,53 @@ func portal_data(text: String) -> void:
 
 
 # ================= run setup =================
+func nemesis_on_death() -> void:
+	## D137: died inside a hand-made section -> it comes back next run at the same distance
+	if tutorial or not test_tpl.is_empty() or batch_on:
+		return
+	if not nem_live.is_empty() and not nem_live.get("done", false) and px >= float(nem_live["x0"]) - 3.0 \
+			and (float(nem_live["x1"]) < 0.0 or px <= float(nem_live["x1"]) + 2.0):
+		nemesis["tries"] = int(nemesis.get("tries", 1)) + 1        # the same one got you again
+		if badgesim_n > 0:
+			print("NEMESIS got you again: %s (try %d)" % [nemesis.get("name", ""), int(nemesis["tries"])])
+		if int(nemesis["tries"]) > NEMESIS_TRIES:
+			nemesis = {}
+		return
+	for sp in nem_spans:
+		if px >= float(sp["x0"]) - 3.0 and px <= float(sp["x1"]) + 2.0:
+			var m0: float = float(sp["x0"]) - origin
+			if m0 >= Tuning.WATER_FROM_M and m0 < Tuning.WATER_TO_M:
+				return
+			nemesis = {"name": sp["name"], "m": m0, "tries": 1}
+			if badgesim_n > 0:
+				print("NEMESIS set: %s at %d m" % [sp["name"], int(m0)])
+			return
+
+
+func update_nemesis() -> void:
+	## D137: a warning just before the section that beat you, a cheer when you get through it
+	if nem_live.is_empty() or nem_live.get("done", false) or state != "play":
+		return
+	if not nem_live["warned"] and float(nem_live["x0"]) - px < 4.0 * maxf(speed, 1.0):
+		nem_live["warned"] = true
+		if badgesim_n > 0:
+			print("NEMESIS coming back at %d m" % int(nem_live["x0"] - origin))
+		show_banner("THIS ONE GOT YOU LAST TIME")
+		play("hole_warn" if sfx.has("hole_warn") else "whoosh", 0.8)
+	if float(nem_live["x1"]) > 0.0 and px > float(nem_live["x1"]) + 0.5:
+		nem_live["done"] = true
+		if badgesim_n > 0:
+			print("NEMESIS beaten: %s" % nemesis.get("name", ""))
+		nemesis = {}
+		points += 50
+		popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 2.3, "BEATEN!  +50", Color(0.55, 1.0, 0.6), 44, true)
+		play("streak_bonus" if sfx.has("streak_bonus") else "bullseye", 1.1)
+		haptic(Tuning.HAPTIC_BEST)
+
+
 func reset_world() -> void:
+	nem_spans.clear()
+	nem_live = {}
 	px = 0.0
 	ry = 0.0
 	vy = 0.0
@@ -833,6 +885,13 @@ func spawn_loop() -> void:
 				continue
 		# a hand-made section, or a generated pattern
 		var tpl: Dictionary = test_tpl
+		if tpl.is_empty() and not nemesis.is_empty() and nem_live.is_empty() and test_tpl.is_empty() and not tutorial \
+				and m >= float(nemesis["m"]) - 2.0 and m < float(nemesis["m"]) + 60.0:
+			for t in sections:
+				if t["name"] == nemesis["name"] and t["zone"] == "land":
+					tpl = t
+					nem_live = {"x0": next_spawn_x, "x1": -1.0, "warned": false, "done": false}
+					break
 		if tpl.is_empty():
 			queue_intros(si)
 			if not intro_queue.is_empty():
@@ -841,8 +900,12 @@ func spawn_loop() -> void:
 			elif rng.randf() < float(st.get("sections", Tuning.SECTION_SHARE)):
 				tpl = pick_section(si)
 		if not tpl.is_empty():
+			var start_s := next_spawn_x
 			var end_s := place_section(tpl, next_spawn_x, st, v)
 			last_section = tpl["name"]
+			nem_spans.append({"name": tpl["name"], "x0": start_s, "x1": end_s})
+			if not nem_live.is_empty() and float(nem_live["x1"]) < 0.0 and is_equal_approx(float(nem_live["x0"]), start_s):
+				nem_live["x1"] = end_s
 			last_kinds.clear()
 			wall_streak = 0
 			last_pattern = ""
@@ -1245,7 +1308,7 @@ func can_retry() -> bool:
 func retry() -> void:
 	## every "again" goes through here (tap, Space, R, Play Again): the between-games ad keeps its rule,
 	## but never right after a new best (that moment belongs to the player)
-	revenge_next = dead_t < 3.0 and run_m() >= 80.0       # step 5: angry instant retry = revenge run
+	revenge_next = false                                 # D137 owner: the nemesis section replaces the revenge run
 	if ads != null and not new_best_run and ads.interstitial_due(runs_done):
 		ads.show_interstitial(_after_break_ad)
 	else:
@@ -2237,6 +2300,7 @@ func step(dt: float) -> void:
 
 	if not tutorial and test_tpl.is_empty():
 		update_gauntlet(dt)
+		update_nemesis()
 	if bot_on and not tutorial:
 		bot_think()
 	if fever_t > 0.0:
@@ -3328,6 +3392,7 @@ func die(cause: String, o) -> void:
 			prog.add("crushes")
 	daze_pick = ["dazed", "dazed_head", "dazed_flat", "dazed_flat"][randi() % 4]   # owner: falls asleep more often
 	death_wall = o if (o != null and o["t"] == "wall") else {}
+	nemesis_on_death()
 	state = "dead"
 	dead_t = 0.0
 	new_best_run = false
