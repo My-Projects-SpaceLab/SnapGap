@@ -15,7 +15,7 @@ const BADGE_VERSION := 2
 const BADGES = [
 	# ---- Journey: how far, how loyal ----
 	{"id": "starpath", "name": "Starpath", "tab": "journey", "stat": "best_run_m", "reveal": 0,
-		"levels": [500, 1000, 2500, 4000, 5000, 7000, 10000],
+		"levels": [300, 1000, 2500, 4000, 5000, 7000, 10000],   # D136 owner: first step 300 m (beginners)
 		"names": ["First Light", "Frostborn", "Into the Violet", "Stoneglow", "Moonshore", "Starseeker", "Skyborne"],
 		"tiers": ["common", "common", "common", "rare", "rare", "epic", "legendary"],
 		"art": ["starpath_0", "starpath_1", "starpath_2", "starpath_4", "starpath_5", "starpath_7", "starpath_8"], "what": "metres in one run"},
@@ -438,7 +438,7 @@ func end_run(run_m: float, run_coins: int, was_best: bool, crystals: int) -> int
 	add("coins", run_coins)
 	best("best_run_m", run_m)
 	best("best_run_coins", run_coins)
-	if run_m >= 4000.0:
+	if run_m >= 3600.0:                  # D136: the third land now starts at 3,600 m
 		flag("three_lands")
 	if run_m >= 7000.0:
 		flag("sea_crossed")

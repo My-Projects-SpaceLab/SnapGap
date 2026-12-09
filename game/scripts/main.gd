@@ -115,6 +115,9 @@ var last_haptic := 0
 var close_chain := 0             # close calls in a row
 var zoom_kick := 0.0
 var near_miss_n := 0             # close calls this run
+var tip_t := -1.0                # D136: the gold tip at the start of a run (seconds shown)
+var tip_text := ""
+var form_chip_t := -1.0          # D136: "GAPSTER BONUS" chip at the start of a run
 var od_perfects := 0             # D132 badge: Perfects in a row while the combo is x5 (overdrive)
 var bad_throws := 0              # D132 badge: early or late throws this run (Clean Hands)
 var greed_total := {}            # D132 badge: greed arc id -> coins in it
@@ -683,6 +686,10 @@ func start_run() -> void:
 	next_gauntlet_m = Tuning.GAUNTLET_EVERY_M + randf_range(-Tuning.GAUNTLET_JITTER_M, Tuning.GAUNTLET_JITTER_M)
 	if revenge:
 		show_banner("REVENGE RUN  -  x2 POINTS FOR %d m" % int(REVENGE_M))
+	# D136 owner: a short gold tip in the middle; the evolution bonus chip at the top
+	tip_t = 0.0 if test_tpl.is_empty() and not batch_on else -1.0
+	tip_text = String(Tuning.TIPS[randi() % Tuning.TIPS.size()])
+	form_chip_t = 0.0 if form_bonus_cells() > 0 else -1.0
 	assist = assist_level()
 	lives_used = 0
 	life_ads_left = 0
@@ -1478,7 +1485,7 @@ func go_layout() -> Dictionary:
 
 func dead_panel() -> Rect2:
 	var s := get_viewport_rect().size
-	var h := 590.0
+	var h := minf(626.0, s.y - 70.0)      # D136: room under Extra Life, inside the frame
 	return Rect2(s.x * 0.5 - 360, s.y * 0.5 - h * 0.5 - 12.0, 720, h)      # owner's card: title + line inside
 
 
@@ -2249,7 +2256,7 @@ func step(dt: float) -> void:
 		for o in objs:
 			if o["t"] == "coin" and not o["taken"]:
 				var d := Vector2(cx - o["x"], cy - o["y"])
-				if d.length() < Tuning.MAGNET_R and d.length() > 0.01:
+				if d.length() < Tuning.MAGNET_R + float(Tuning.FORM_MAGNET_R.get(gappi_form(), 0.0)) and d.length() > 0.01:
 					var mv := d.normalized() * Tuning.MAGNET_PULL * dt
 					o["x"] += mv.x
 					o["y"] += mv.y
@@ -2713,10 +2720,49 @@ func counting() -> bool:
 	return not tutorial and not batch_on and test_tpl.is_empty()
 
 
+func draw_run_tip(size: Vector2) -> void:
+	## D136 owner: a small gold tip in the middle of the screen (fades in and out, ~3.5 s), and the
+	## "GAPSTER BONUS" chip at the top for 2.5 s when a run starts
+	if tip_t >= 0.0 and not tutorial and state == "play":
+		var a := clampf(minf(tip_t / 0.35, (Tuning.TIP_S - tip_t) / 0.8), 0.0, 1.0)
+		var p := Vector2(size.x * 0.5, size.y * 0.42)
+		for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+			text(tip_text, p + o, 22, Color(0.06, 0.03, 0.12, 0.85 * a))
+		text(tip_text, p, 22, Color(1.0, 0.85, 0.45, a))
+	if form_chip_t >= 0.0 and state == "play":
+		var a2 := clampf(minf(form_chip_t / 0.25, (2.5 - form_chip_t) / 0.5), 0.0, 1.0)
+		var r := Rect2(size.x * 0.5 - 150, 104, 300, 46)
+		draw_style_box(sbox_gold(a2), r)
+		var nm: String = String(Tuning.FORMS[gappi_form()]["name"])
+		text(nm + " BONUS", r.get_center() + Vector2(0, -7), 20, Color(1.0, 0.84, 0.42, a2))
+		for i in form_bonus_cells():
+			var cr := Rect2(r.get_center().x - 60 + i * 24, r.get_center().y + 7, 20, 10)
+			draw_rect(cr, Color(1.0, 0.8, 0.35, a2))
+		text_l("power-ups last longer", Vector2(r.get_center().x - 60 + form_bonus_cells() * 24 + 4, r.get_center().y + 12), 13, Color(1.0, 0.92, 0.75, a2))
+
+
+func sbox_gold(a: float) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.16, 0.1, 0.03, 0.9 * a)
+	sb.border_color = Color(1.0, 0.84, 0.42, a)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(23)
+	return sb
+
+
+func form_bonus_cells() -> int:
+	## D136: the evolution advantage: extra seconds (gold cells) on the timed power-ups
+	return int(Tuning.FORM_BONUS_CELLS.get(gappi_form(), 0))
+
+
 func power_time(k: String) -> float:
-	## D98: how long a power-up lasts, with the store upgrade level
+	## D98: how long a power-up lasts, with the store upgrade level (+ the evolution bonus, D136)
 	if k in ["magnet", "double", "auto"]:
-		return Tuning.UPGRADE_BASE_S + float(clampi(int(upgrades.get(k, 0)), 0, Tuning.UPGRADE_CELLS))
+		var cells := float(clampi(int(upgrades.get(k, 0)), 0, Tuning.UPGRADE_CELLS))
+		var bought := Tuning.UPGRADE_BASE_S + cells
+		if k == "auto":                     # D136: Auto Hole is strong: its 12 cells reach 14 s, not 19 s
+			bought = Tuning.UPGRADE_BASE_S + cells * (Tuning.AUTO_MAX_S - Tuning.UPGRADE_BASE_S) / float(Tuning.UPGRADE_CELLS)
+		return bought + float(form_bonus_cells())
 	return float(Tuning.POWERS[k]["time"])
 
 
@@ -3586,6 +3632,11 @@ func _process(delta: float) -> void:
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
 	update_sky_fx(delta)
+	if state == "play":
+		if tip_t >= 0.0:
+			tip_t = tip_t + delta if tip_t < Tuning.TIP_S else -1.0
+		if form_chip_t >= 0.0:
+			form_chip_t = form_chip_t + delta if form_chip_t < 2.5 else -1.0
 	reward_t += delta
 	if state == "dead" and dead_t > 0.6 and not tutorial and unlock_pending == "" and not prog.queue.is_empty():
 		if not reward_heard:
@@ -5175,11 +5226,16 @@ func draw_hud(v: Dictionary) -> void:
 		draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
 		draw_arc(c2, 19, 0, TAU, 32, Color(1, 1, 1, 0.12), 3, true)
 		draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * frac, 32, Color.WHITE if warn else col, 3, true)
+		if power_t.has(k) and k in ["magnet", "double", "auto"] and form_bonus_cells() > 0 and not warn:
+			# D136: the evolution bonus time is the gold end of the ring (it runs out last)
+			var bf := clampf(float(form_bonus_cells()) / power_time(k), 0.0, 1.0)
+			draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * minf(frac, bf), 16, Color(1.0, 0.84, 0.42), 3, true)
 		if wtex.has("power_" + str(k)):
 			draw_texture_rect(wtex["power_" + str(k)], Rect2(c2 - Vector2(15, 15), Vector2(30, 30)), false)
 		else:
 			text(Tuning.POWER_LABELS[k], c2, 16, Color.WHITE)
 		ix += 46.0
+	draw_run_tip(size)
 	if bot_on:
 		text_l("AUTOPILOT: %s%s" % [Tuning.SKILLS[bot_skill]["name"], "  (batch)" if batch_on else ""], Vector2(20, size.y - 44), 18, Color(0.6, 1.0, 0.8))
 

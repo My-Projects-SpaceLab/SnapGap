@@ -171,7 +171,7 @@ const POWER_EVERY_M := [140.0, 220.0]   # (old rule, kept for the coin lab)
 # whatever comes next (section or pattern); random type. In the Hard area (from HARD_FROM_M) one every
 # HARD_POWER_M, mostly shields. Mercy: die in the same section MERCY_DEATHS (5-7) times and the next
 # time it comes, a shield waits in it (once, then the count starts again).
-const POWER_SPACING := [350.0, 450.0, 550.0]   # step 6: rarer (was 200 / 350 / 400): power-ups are a prize, not a habit
+const POWER_SPACING := [280.0, 350.0, 400.0]   # D136 owner (was 350 / 450 / 550): a little more often
 const HARD_FROM_M := 2600.0           # step 1: hard area earlier (was 3,500 m)
 const HARD_POWER_M := 500.0
 const HARD_SHIELD_P := 0.6
@@ -457,7 +457,7 @@ static func wide_open_m(base_open_m: float, w: float) -> float:
 
 # D89 owner: the land style by distance (looks only, same rules): frost, then purple crystal, then
 # stone with tiles (also around the sea); after 7 km it starts again with frost
-const LANDS := [[0.0, "frost"], [2000.0, "purple"], [4000.0, "tile"]]
+const LANDS := [[0.0, "frost"], [1800.0, "purple"], [3600.0, "tile"]]   # D136 owner (was 2,000 / 4,000)
 const LAND_LOOP_M := 7000.0
 const GOLD_SKIN_ITEMS := 10          # D130 owner: 10 crystals in total unlock gold Gappi (a surprise)
 # D94 menus
@@ -494,6 +494,25 @@ const FORM_COINS := {}               # D130 owner: forms are earned by crystals 
 const UPGRADABLE := ["magnet", "double", "auto", "shield", "coins"]
 const UPGRADE_CELLS := 12
 const UPGRADE_BASE_S := 7.0
+const AUTO_MAX_S := 14.0               # D136: Auto Hole full = 14 s (its 12 cells give 7 s more, not 12)
+# D136 owner: evolution advantage (Gapster only for now; Gaplord later): extra gold cells on the timed
+# power-ups (1 cell = 1 s), shown in the store and as gold at the end of the ring in a run
+const FORM_BONUS_CELLS := {1: 2, 2: 0}
+const FORM_MAGNET_R := {1: 0.6, 2: 0.0}   # extra magnet reach (metres)
+# D136 owner: a short gold tip in the middle of the screen when a run starts (fades after ~3.5 s)
+const TIP_S := 3.5
+const TIPS := [
+	"Throw the hole late for a PERFECT",
+	"Perfects in a row raise your combo",
+	"Hold jump to fly higher",
+	"Gold walls pay big for a Perfect",
+	"3 CLOSE! in a row = MADNESS x2",
+	"Shields catch you once. Use them well",
+	"Gold coins on risky arcs are worth more",
+	"Survive the GAUNTLET for a bonus",
+	"Watch the countdown marks before your best",
+	"Upgrades in the Store make power-ups last longer",
+]
 const UPGRADE_STEP_PRICES := {"default": [1000, 2000, 3000, 5000], "auto": [1500, 3000, 5000, 7500]}
 const STORE_OPEN := {"auto": {"best_m": 1000}, "shield": {"games": 10, "best_m": 2000}, "coins": {"best_m": 2000}}   # any one is enough
 # D103 shield upgrade (owner: not more often): cells 1-6: a gentler save (the speed comes back 8% faster

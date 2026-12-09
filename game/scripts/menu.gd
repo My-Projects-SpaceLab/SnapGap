@@ -628,9 +628,9 @@ func draw_game_over() -> void:
 		txt(m.death_info, Vector2(s.x * 0.5, y0 + 172), 20, 6, Color(1.0, 0.62, 0.55), "c", false)
 	if not gl.is_empty():
 		if top_box:
-			draw_go_line(Vector2(s.x * 0.5, dp.position.y + 126), 600.0, 104.0)
+			draw_go_line(Vector2(s.x * 0.5, dp.position.y + 126), 540.0, 100.0)   # D136: inside the frame
 		else:
-			draw_go_line(Vector2(s.x * 0.5 - 10, y0 + 144 + 74 + ih), 610.0, 92.0)
+			draw_go_line(Vector2(s.x * 0.5 - 10, y0 + 144 + 74 + ih), 560.0, 92.0)
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
 	# step 1: instant retry: a tap anywhere outside the card runs again (Space / R on PC)
 	var pul = 0.55 + 0.35 * sin(float(Time.get_ticks_msec()) / 260.0)
@@ -916,7 +916,20 @@ func draw_gappi() -> void:
 		draw_texture_rect(g, Rect2(foot.x - w * 0.5, foot.y + 18 - h, w, h), false, Color.WHITE if owned else Color(0.45, 0.45, 0.58))
 		if not owned:
 			icon("lock", Vector2(foot.x, foot.y - 160), 76)
-	txt(String(d.get("name", "")), Vector2(foot.x, 556), 34, 7)
+	var nm0 := String(d.get("name", ""))
+	var shown_form: int = m.skin_form(sel)
+	if shown_form == 0 and m.gappi_form() > 0 and form_tex("stand", sel) != null:
+		shown_form = m.gappi_form()
+		nm0 = String(Tuning.FORMS[shown_form]["name"]).capitalize()      # D136: the picture is the form
+	txt(nm0, Vector2(foot.x, 556), 34, 7)
+	var fb2 := int(Tuning.FORM_BONUS_CELLS.get(shown_form, 0))
+	if fb2 > 0:
+		# D136: the evolution advantage as a small gold pill under the name
+		var pr = Rect2(foot.x - 140, 578, 280, 30)
+		draw_style_box(sbox(Color(0.16, 0.1, 0.03, 0.92), GOLD, 2, 15), pr)
+		for c in fb2:
+			gold_cell(Rect2(pr.position.x + 16 + c * 24, pr.position.y + 9, 20, 12))
+		txt("bonus on power-ups", Vector2(pr.position.x + 24 + fb2 * 24, pr.get_center().y), 18, 5, Color(1.0, 0.93, 0.75), "l", false)
 	var ar = btn("skin_action")
 	var sf = m.skin_form(sel)
 	if not m.form_unlocked(sf):
@@ -969,6 +982,13 @@ func draw_gappi() -> void:
 		if not got and Tuning.FORM_COINS.has(i):
 			sub = "%d crystals or %s coins" % [int(forms[i]["items"]), _num(int(Tuning.FORM_COINS[i]))]
 		txt(sub, Vector2(gx.x, gx.y + 88), 15, 5, GOLD if i == cur else SOFT, "c", false)
+		var fb := int(Tuning.FORM_BONUS_CELLS.get(i, 0))
+		if fb > 0:
+			# D136: the evolution advantage under the form (gold cells, never seconds)
+			var w0 = fb * 17.0 + 26.0
+			for c in fb:
+				gold_cell(Rect2(gx.x - w0 * 0.5 + c * 17.0, gx.y + 101, 14, 9))
+			txt("+%d" % fb, Vector2(gx.x - w0 * 0.5 + fb * 17.0 + 4, gx.y + 106), 14, 5, GOLD, "l", false)
 	txt("SKINS", Vector2(gp.position.x + 40, gp.position.y + 236), 16, 6, SOFT, "l", false)
 	for sd in m.skin_list():
 		var id: String = sd["id"]
@@ -1006,6 +1026,13 @@ func draw_gappi() -> void:
 		else:
 			crystal(Vector2(tx + 10, ly), 18)
 			txt("%d" % int(sd.get("crystals", sd.get("unlock", 0))), Vector2(tx + 26, ly), 18, 6, Color.WHITE, "l", false)
+
+
+func gold_cell(r: Rect2) -> void:
+	## D136: one gold cell (the evolution bonus): a soft glow, a gold body, a light line on top
+	draw_style_box(sbox(Color(1.0, 0.78, 0.3, 0.25), Color(0, 0, 0, 0), 0, 6), r.grow(3))
+	draw_style_box(sbox(Color(0.98, 0.74, 0.22), Color(1.0, 0.94, 0.72), 1, 4), r)
+	draw_line(r.position + Vector2(4, 3), Vector2(r.end.x - 5, r.position.y + 3), Color(1.0, 1.0, 0.85, 0.75), 2.0)
 
 
 func _evo_fill(x0: float, x1: float) -> float:
@@ -1152,6 +1179,14 @@ func draw_shop() -> void:
 			if nxt:
 				var a = 0.35 + 0.3 * (0.5 + 0.5 * sin(t * 4.0))
 				draw_style_box(sbox(Color(SKY.r, SKY.g, SKY.b, a), Color(1, 1, 1, 0.8), 1, 4), cr)
+		var fb3 = m.form_bonus_cells()
+		if fb3 > 0 and id in ["magnet", "double", "auto"]:
+			# D136: the evolution advantage: gold cells after the 12 (always full, a gift, not bought)
+			var gx0 = cx0 + 12 * 31.0 + 3 * 6.0 + 10.0
+			draw_line(Vector2(gx0 - 6, cy0 - 1), Vector2(gx0 - 6, cy0 + 18), Color(GOLD.r, GOLD.g, GOLD.b, 0.6), 1.0)
+			for c in fb3:
+				gold_cell(Rect2(gx0 + c * 31.0, cy0, 27, 17))
+			txt(String(Tuning.FORMS[m.gappi_form()]["name"]).capitalize() + " bonus", Vector2(gx0, cy0 - 12), 14, 5, GOLD, "l", false)
 		var b = btn("up_" + id)
 		if not open:
 			icon("lock", Vector2(b.position.x + 20, b.get_center().y), 52)
