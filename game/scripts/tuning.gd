@@ -27,11 +27,13 @@ const GROUND_FRAC := 0.75             # (old fixed ground line; the view now kee
 # always see far enough ahead: 9.5 m tall at 8 m/s (1.65 s ahead), 12.5 m at 14 m/s (1.24 s ahead).
 # D92 owner: "zoom a little": ~10% closer (9.0 / 11.25 m) and the runner a bit further left (18%), so
 # you still see nearly as far ahead: 1.64 s at 8 m/s, 1.17 s at 14 m/s.
-const ZOOM_NEAR_H := 9.0
-const ZOOM_FAR_H := 11.25
+# Step 2 (owner: "closer, things bigger"): 8.0 m tall at 9 m/s, 10.2 m at 16 m/s, runner at 15%
+# (you still see ~1.0 s ahead at 16 m/s and ~1.4 s at 9 m/s)
+const ZOOM_NEAR_H := 8.0
+const ZOOM_FAR_H := 10.2
 const ZOOM_RATE := 0.6                # metres of view per second the zoom may change (smooth)
 const VIEW_BELOW_M := 3.0             # always this much visible under the ground (under-ground layers)
-const RUNNER_FRAC := 0.18             # D92: runner at 18% of the width (was 22%)
+const RUNNER_FRAC := 0.15             # step 2: runner at 15% of the width (D92: 18%)
 
 # ============================ RUNNER ============================
 const HITBOX_W := 0.44
@@ -76,7 +78,7 @@ const AIR_ASSIST := 0.12              # gravity 12% lighter while in the air nea
 const AIR_ASSIST_M := 3.0             # ...from this far before it until you are through
 
 # ============================ MAGIC HOLE ============================
-const THROW_RANGE := 8.0
+const THROW_RANGE := 10.0              # step 2 (owner's friend): you can throw from a bit further (was 8)
 const RECHARGE_M := 2.1               # recharge = this many metres of running...
 const RECHARGE_MIN := 0.12            # ...but never less than this (s)
 const RECHARGE_MAX_FRAC := 0.45       # ...and never more than 45% of the time to the next wall
@@ -209,14 +211,35 @@ const FEVER_SPEED := 1.06             # small eased speed boost
 const FEVER_POINTS := 2
 
 # ============================ FEEL ============================
-const FREEZE_THROW := 0.0
-const FREEZE_PERFECT := 0.0
+# Step 2 (2026-12-09): hit-stop on (tiny freezes make hits feel heavy), CLOSE! for everyone, short haptics
+const FREEZE_THROW := 0.016
+const FREEZE_PERFECT := 0.045
+const FREEZE_SNAP := 0.03             # the hole slams shut right behind you
+const DEATH_FREEZE := 0.08            # the crash: a frozen moment, then slow motion
+const DEATH_SLOW_S := 0.33            # ...particles move at 25% until this
 const NEAR_MISS_S := 0.12
 const NEAR_MISS_SCALE := 0.3
-const NEAR_MISS_TIME := 0.5
+const NEAR_MISS_TIME := 0.35
+const NEAR_MISS_POINTS := 10
+const CLOSE_CHAIN := 3                # 3 close calls in a row = MADNESS (the x2 streak bonus)
+const NEAR_MISS_ZOOM := 0.05          # the view moves 5% closer during the CLOSE! slow motion
+# Haptics in milliseconds (phones only, and only when Vibration is on; never two within HAPTIC_GAP_MS)
+# Owner (2026-12-09): light and smooth: felt, never heavy (a small pulse under the action). Tune here.
+const HAPTIC_JUMP := 5
+const HAPTIC_THROW := 7
+const HAPTIC_PERFECT := 10
+const HAPTIC_SNAP := 12
+const HAPTIC_CLOSE := 15
+const HAPTIC_POWER := 12
+const HAPTIC_SHIELD := 18
+const HAPTIC_BEST := 20
+const HAPTIC_DEATH := 30
+const HAPTIC_GAP_MS := 70
+const HAPTIC_AMP := 0.45              # strength 0..1 (Android): soft
+const HAPTIC_AMP_DEATH := 0.7
 const SLOWMO_IN_RATE := 8.0
 const SLOWMO_OUT_RATE := 3.0
-const DEATH_SHAKE := 0.35
+const DEATH_SHAKE := 0.8              # step 2: shake = trauma (offset grows with its square)
 
 # ============================ PLACEMENT ============================
 const REACTION_S := 0.5               # time to see the next piece and act

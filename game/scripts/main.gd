@@ -77,6 +77,13 @@ var leg_t := 0.0
 var spring_air := false         # D68: launched by a spring pad: light gravity until the top
 var belly_t := 0.0               # the belly galaxy flares when a hole is thrown
 var shake_off := Vector2.ZERO
+var kick := Vector2.ZERO         # step 2: a short camera punch in one direction (px)
+var fx: Array = []               # step 2: rings, comets, wall flashes (world positions)
+var last_haptic := 0
+var close_chain := 0             # close calls in a row
+var zoom_kick := 0.0
+var near_miss_n := 0             # close calls this run
+var last_close_t := -99.0
 var form_seen := -1              # D64: evolution banner once per new form
 var items := 0                   # D67: crystal shards (D130: the crystals you can SPEND on skins)
 var crystals_ever := 0           # D130: every crystal ever earned (evolution + gold Gappi; never goes down)
@@ -479,6 +486,11 @@ func reset_world() -> void:
 	squash = 0.0
 	shake = 0.0
 	perfect_streak = 0
+	close_chain = 0
+	near_miss_n = 0
+	last_close_t = -99.0
+	fx.clear()
+	kick = Vector2.ZERO
 	item_streak = 0
 	items_run = 0
 	fever_t = 0.0
@@ -1419,7 +1431,7 @@ func ui_press(id: String) -> void:
 		"set_vib":
 			vib_on = not vib_on
 			if vib_on:
-				Input.vibrate_handheld(60)
+				Input.vibrate_handheld(Tuning.HAPTIC_SHIELD, Tuning.HAPTIC_AMP)
 			write_save()
 		"set_controls", "mode":
 			control_mode = "buttons" if control_mode == "split" else "split"
@@ -1939,7 +1951,8 @@ func step(dt: float) -> void:
 		passed_best = true
 		victory_t = 0.0
 		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
-		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6))
+		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6), 46, true)
+		haptic(Tuning.HAPTIC_BEST)
 		play("bullseye", 1.2)
 	if batch_on and run_m() > Tuning.BATCH_CAP_M:
 		batch_record()
@@ -1976,7 +1989,8 @@ func step(dt: float) -> void:
 				o["dropping"] = true
 				o["drop_y"] = maxf(0.0, float(o["drop_y"]) - Tuning.DROP_FROM_Y / Tuning.DROP_FALL_S * dt)
 				if o["drop_y"] <= 0.0:
-					shake = maxf(shake, 0.25)
+					shake = maxf(shake, 0.45)
+					haptic(Tuning.HAPTIC_SNAP)
 					play("bonk", 0.6)
 					burst(o["x"] + o["w"] * 0.5, 0.1, Color(0.8, 0.7, 0.6, 0.8), 14, 3.0)
 		elif o["t"] == "block" and o.has("crumble_t") and not o.get("gone", false):
@@ -2000,9 +2014,22 @@ func step(dt: float) -> void:
 				lock_hole(hh)
 			if hh["open_m"] > 0.0 and not hh.get("snapped", false) and hh["ran"] >= hh["open_m"]:
 				hh["snapped"] = true
-				if absf(o["x"] - px) < 25.0:
+				if absf(o["x"] - px) < 22.0:
+					# step 2: the SNAP slams: a flat ring of sparks, a white flash on the wall, a camera punch
 					play("snap")
-					burst(o["x"] + o["w"] * 0.5, 0.7, Color(0.8, 0.4, 1.0), 8, 2.5)
+					var mid: float = o["x"] + o["w"] * 0.5
+					var b0h: float = float(o.get("base", 0.0))
+					for i in 16:
+						var sgn := -1.0 if i % 2 == 0 else 1.0
+						particles.append({"x": mid, "y": b0h + 0.7, "vx": sgn * randf_range(2.5, 6.0), "vy": randf_range(-0.5, 2.0),
+							"t": 0.0, "life": 0.35 + randf() * 0.2, "col": Color(0.85, 0.55, 1.0)})
+					add_fx("flash", o["x"], b0h, 0.1, {"w": o["w"]})
+					add_fx("ring", mid, b0h + 0.7, 0.22, {"r0": 0.3, "r1": 1.8, "col": Color(0.85, 0.55, 1.0)})
+					var behind: bool = o["passed"] and px - (o["x"] + o["w"]) < 4.0
+					kick = Vector2(0, 6.0 if behind else 3.0)
+					if behind:
+						freeze = maxf(freeze, Tuning.FREEZE_SNAP)
+						haptic(Tuning.HAPTIC_SNAP)
 
 	collide()
 	if state != "play":
@@ -2165,6 +2192,7 @@ func runner_physics(dt: float) -> void:
 				squash = -0.3
 				sp["push"] = 0.25
 				play("jump", 0.7)
+				haptic(Tuning.HAPTIC_POWER)
 				burst(px + Tuning.HITBOX_W * 0.5, ry, Color(0.5, 1.0, 0.7), 10, 3.0)
 				break
 	if jbuffer > 0.0:
@@ -2183,6 +2211,7 @@ func runner_physics(dt: float) -> void:
 		jump_released = false
 		squash = -0.22
 		play("jump")
+		haptic(Tuning.HAPTIC_JUMP)
 	var prev_ry := ry
 	if not on_ground:
 		var gk := 1.0 - float(Tuning.stage_at(run_m()).get("air_assist", Tuning.AIR_ASSIST)) if near_holed_wall() else 1.0
@@ -2326,6 +2355,7 @@ func power_time(k: String) -> float:
 
 func activate_power(k: String) -> void:
 	var col: Color = Tuning.POWERS[k]["color"]
+	haptic(Tuning.HAPTIC_POWER)
 	if k == "shield":
 		shield_on = true
 		shield_held = false
@@ -2451,6 +2481,7 @@ func do_throw() -> void:
 	var o: Dictionary = find_target()
 	if o.is_empty():
 		play("fizz")
+		burst(px + Tuning.HITBOX_W + 0.4, ry + Tuning.HITBOX_H * 0.5, Color(0.7, 0.5, 1.0, 0.6), 5, 1.2)   # a little puff: nothing in range
 		return
 	var st: Dictionary = Tuning.stage_at(run_m())
 	var front := px + Tuning.HITBOX_W
@@ -2485,6 +2516,10 @@ func do_throw() -> void:
 
 	var hy: float = ry + Tuning.HITBOX_H * 0.5
 	belly_t = 0.25                                       # the hole comes out of the belly galaxy
+	# step 2 (owner's friend): you SEE the hole fly from Gappi's belly to the wall
+	add_fx("comet", px + Tuning.HITBOX_W * 0.6, hy, 0.12, {"x1": o["x"], "y1": hy})
+	if grade != "perfect":
+		haptic(Tuning.HAPTIC_THROW)
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
 	if o["mat"] == "glass":
 		burst(o["x"], hy, Color(0.7, 0.9, 1.0), 6, 2.0)     # a clean cut, not a blast
@@ -2525,7 +2560,10 @@ func do_throw() -> void:
 			play("good")
 		"perfect":
 			points += 5 * combo * mult
-			popup(o["x"], py, "PERFECT x%d" % combo, Color(1.0, 0.85, 0.2))
+			# step 2: the Perfect pops right at Gappi, big, with a gold ring and a tiny buzz
+			popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 1.9, "PERFECT x%d" % combo if combo > 1 else "PERFECT", Color(1.0, 0.85, 0.2), 38, true)
+			add_fx("ring", px + Tuning.HITBOX_W * 0.5, ry + 0.5, 0.18, {"r0": 0.3, "r1": 1.6, "col": Color(1.0, 0.85, 0.3)})
+			haptic(Tuning.HAPTIC_PERFECT)
 			play("perfect", pow(2.0, float(mini(combo - 1, 5)) * 2.0 / 12.0))   # one step higher per combo
 			combo = mini(combo + 1, st["max_combo"])
 			flash_t = 0.12
@@ -2705,11 +2743,25 @@ func near_miss_check(o: Dictionary) -> void:
 		slowmo_t = Tuning.NEAR_MISS_TIME
 		if counting():
 			prog.add("escapes")
-		if show_debug:
-			say("CLOSE CALL", Color(1.0, 0.5, 1.0))
+		# step 2: CLOSE! for everyone: big punch near Gappi, bonus points, a buzz; 3 in a row = MADNESS
+		close_chain += 1
+		near_miss_n += 1
+		last_close_t = run_time
+		points += Tuning.NEAR_MISS_POINTS * (2 if power_t.has("double") else 1)
+		var cx2 := px + Tuning.HITBOX_W * 0.5
+		popup(cx2 + 0.4, ry + 2.1, "CLOSE!  +%d" % Tuning.NEAR_MISS_POINTS, Color(1.0, 0.45, 0.85), 44, true)
+		add_fx("ring", cx2, ry + 0.5, 0.25, {"r0": 0.4, "r1": 2.2, "col": Color(1.0, 0.45, 0.85)})
+		haptic(Tuning.HAPTIC_CLOSE)
+		if close_chain >= Tuning.CLOSE_CHAIN and fever_t <= 0.0 and not tutorial:
+			close_chain = 0
+			fever_t = Tuning.FEVER_TIME
+			show_banner("MADNESS!  x2")
+			play("bullseye", 0.7)
 		play("whoosh")
-	elif tutorial:
-		say("NICE!", Color(0.5, 1.0, 0.6))
+	else:
+		close_chain = 0
+		if tutorial:
+			say("NICE!", Color(0.5, 1.0, 0.6))
 
 
 func draw_shield(v: Dictionary) -> void:
@@ -2772,10 +2824,12 @@ func die(cause: String, o) -> void:
 			shield_bounce()
 		burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Tuning.POWERS["shield"]["color"], 24, 5.0)
 		play("shatter")
+		haptic(Tuning.HAPTIC_SHIELD)
+		kick = Vector2(-6.0, 2.0)
 		show_banner("SHIELD SAVED YOU")
 		return
-	Input.vibrate_handheld(60)
 	shake = Tuning.DEATH_SHAKE
+	kick = Vector2(-12.0, 4.0)          # step 2: the camera jolts back, away from the hit
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, 0.4), 22, 6.0)
 	play("bonk")
 	if tutorial and o != null:
@@ -2813,8 +2867,7 @@ func die(cause: String, o) -> void:
 	state = "dead"
 	dead_t = 0.0
 	new_best_run = false
-	if vib_on and not batch_on:
-		Input.vibrate_handheld(90)
+	haptic(Tuning.HAPTIC_DEATH, Tuning.HAPTIC_AMP_DEATH)          # step 2: one short buzz (was 60 ms + 90 ms, and ignored the setting)
 	var sc := score()
 	if not tutorial and not batch_on and test_tpl.is_empty() and sc > best:
 		best = sc
@@ -2872,8 +2925,25 @@ func burst(x: float, y: float, col: Color, n: int, spd: float) -> void:
 			"t": 0.0, "life": 0.4 + randf() * 0.3, "col": col})
 
 
-func popup(x: float, y: float, s: String, col: Color) -> void:
-	popups.append({"x": x, "y": y, "text": s, "t": 0.0, "col": col})
+func popup(x: float, y: float, s: String, col: Color, sz := 26, punch := false) -> void:
+	popups.append({"x": x, "y": y, "text": s, "t": 0.0, "col": col, "sz": sz, "punch": punch})
+
+
+func haptic(ms: int, amp := -1.0) -> void:
+	## step 2: short buzzes, only on phones with Vibration on; never two within HAPTIC_GAP_MS
+	if not vib_on or batch_on or shot_dir != "":
+		return
+	var now := Time.get_ticks_msec()
+	if now - last_haptic < Tuning.HAPTIC_GAP_MS:
+		return
+	last_haptic = now
+	Input.vibrate_handheld(ms, amp if amp > 0.0 else Tuning.HAPTIC_AMP)
+
+
+func add_fx(kind: String, x: float, y: float, life: float, extra := {}) -> void:
+	var f := {"k": kind, "x": x, "y": y, "t": 0.0, "life": life}
+	f.merge(extra)
+	fx.append(f)
 
 
 func build_sounds() -> void:
@@ -2953,15 +3023,27 @@ func _process(delta: float) -> void:
 		blur_rect.visible = blur_on()
 		blur_rect.size = get_viewport_rect().size
 	# D86 smart zoom: closer when slow, further out at speed (smooth)
-	var zk := clampf((speed - 8.0) / 6.0, 0.0, 1.0)
+	var zk := clampf((speed - 9.0) / 7.0, 0.0, 1.0)
 	view_h = move_toward(view_h, lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk), Tuning.ZOOM_RATE * delta)
+	zoom_kick = move_toward(zoom_kick, Tuning.NEAR_MISS_ZOOM if slowmo_t > 0.0 else 0.0, delta * (0.4 if slowmo_t > 0.0 else 0.2))
+	kick = kick.move_toward(Vector2.ZERO, delta * 60.0)
+	var keep_fx: Array = []
+	for f in fx:
+		f["t"] += delta
+		if f["t"] < f["life"]:
+			keep_fx.append(f)
+	fx = keep_fx
 	# visual-only updates (keep animating on the death screen)
+	var pdelta := delta
+	if state == "dead":
+		# step 2: the crash freezes for a moment, then plays in slow motion
+		pdelta = 0.0 if dead_t < Tuning.DEATH_FREEZE else (delta * 0.25 if dead_t < Tuning.DEATH_SLOW_S else delta)
 	var keep: Array = []
 	for q in particles:
-		q["t"] += delta
-		q["vy"] -= 9.0 * delta
-		q["x"] += q["vx"] * delta
-		q["y"] += q["vy"] * delta
+		q["t"] += pdelta
+		q["vy"] -= 9.0 * pdelta
+		q["x"] += q["vx"] * pdelta
+		q["y"] += q["vy"] * pdelta
 		if q["t"] < q["life"]:
 			keep.append(q)
 	particles = keep
@@ -2978,10 +3060,34 @@ func _process(delta: float) -> void:
 		victory_t += delta
 		if victory_t > 0.8:
 			victory_t = -1.0
-	shake = move_toward(shake, 0.0, delta * 1.2)
+	shake = move_toward(shake, 0.0, delta * 2.2)
 	if state == "play" and on_ground:
 		leg_t += speed * delta
 	queue_redraw()
+
+
+func draw_fx_list(v: Dictionary) -> void:
+	## step 2: rings (Perfect, CLOSE!, SNAP), the throw comet and the wall flash
+	var ppm: float = v["ppm"]
+	for f in fx:
+		var k: float = f["t"] / f["life"]
+		match f["k"]:
+			"ring":
+				var c: Color = f["col"]
+				c.a = 0.9 * (1.0 - k)
+				var rr: float = lerpf(f["r0"], f["r1"], 1.0 - (1.0 - k) * (1.0 - k)) * ppm
+				draw_arc(w2s(v, f["x"], f["y"]), rr, 0.0, TAU, 40, c, 4.0 * (1.0 - k) + 1.0, true)
+			"comet":
+				var a := w2s(v, f["x"], f["y"])
+				var b := w2s(v, f["x1"], f["y1"])
+				var head := a.lerp(b, minf(k * 1.4, 1.0))
+				var tail := a.lerp(b, maxf(k * 1.4 - 0.45, 0.0))
+				draw_line(tail, head, Color(0.75, 0.45, 1.0, 0.55), 10.0, true)
+				draw_line(tail, head, Color(1.0, 0.9, 1.0, 0.95), 3.0, true)
+				draw_circle(head, 7.0, Color(1.0, 0.92, 1.0, 0.95))
+			"flash":
+				var r := wrect(v, f["x"], f["y"], f["w"], Tuning.WALL_H)
+				draw_rect(r, Color(1, 1, 1, 0.55 * (1.0 - k)))
 
 
 func shots(delta: float) -> void:
@@ -3012,7 +3118,7 @@ func shots(delta: float) -> void:
 
 func view() -> Dictionary:
 	var size := get_viewport_rect().size
-	var ppm := size.y / view_h
+	var ppm := size.y / (view_h * (1.0 - zoom_kick))
 	return {"size": size, "ppm": ppm, "gy": size.y - Tuning.VIEW_BELOW_M * ppm,
 		"cam": px - Tuning.RUNNER_FRAC * size.x / ppm}
 
@@ -3041,8 +3147,11 @@ func _draw() -> void:
 	var size: Vector2 = v["size"]
 	var ppm: float = v["ppm"]
 	shake_off = Vector2.ZERO
-	if shake > 0.0:
-		shake_off = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake * 28.0
+	if shake > 0.0 or kick != Vector2.ZERO:
+		# step 2: smooth trauma shake (grows with its square) + a directional punch
+		var tt := float(Time.get_ticks_msec()) / 1000.0
+		var tr := minf(shake, 1.0)
+		shake_off = Vector2(sin(tt * 53.0) + 0.5 * sin(tt * 31.0), cos(tt * 47.0) + 0.5 * cos(tt * 29.0)) * 0.67 * tr * tr * 22.0 + kick
 		draw_set_transform(shake_off)
 	if wtex.has("bg_sky"):
 		draw_background(v)                     # D87: sky, hills, floating islands, shooting stars
@@ -3057,8 +3166,8 @@ func _draw() -> void:
 			draw_rect(Rect2(bx + 80, v["gy"] - 300, 60, 80), Color(0.18, 0.15, 0.3))
 	# speed lines: the faster you go, the more you see them
 	if speed > 8.0:
-		var a := clampf((speed - 8.0) / 5.0, 0.0, 1.0) * 0.18
-		for i in 12:
+		var a := clampf((speed - 8.0) / 6.0, 0.0, 1.0) * (0.34 if fever_t > 0.0 else 0.26)
+		for i in (22 if fever_t > 0.0 else 16):
 			var ly := fposmod(i * 97.3, size.y * 0.7)
 			var lx := fposmod(-px * ppm * 1.6 + i * 331.0, size.x + 200.0) - 100.0
 			draw_line(Vector2(lx, ly), Vector2(lx + (speed - 7.0) * 14.0, ly), Color(1, 1, 1, a), 2.0)
@@ -3201,10 +3310,24 @@ func _draw() -> void:
 		c.a *= 1.0 - q["t"] / q["life"]
 		var qp := w2s(v, q["x"], q["y"])
 		draw_rect(Rect2(qp - Vector2(3, 3), Vector2(6, 6)), c)
+	draw_fx_list(v)
 	for q in popups:
 		var pc: Color = q["col"]
 		pc.a = clampf(1.6 - q["t"] * 1.8, 0.0, 1.0)
-		text(q["text"], w2s(v, q["x"], q["y"]), 26, pc)
+		var psz := float(q.get("sz", 26))
+		if q.get("punch", false):
+			psz *= 1.0 + 0.6 * clampf(1.0 - q["t"] / 0.12, 0.0, 1.0)   # step 2: pops in big, settles
+			var sh := Color(0.05, 0.02, 0.12, pc.a * 0.7)
+			text(q["text"], w2s(v, q["x"], q["y"]) + Vector2(2, 3), int(psz), sh)
+		text(q["text"], w2s(v, q["x"], q["y"]), int(psz), pc)
+	if state == "dead" and dead_t < 0.9:
+		# step 2: a red edge that fades out after the crash
+		var va := 0.35 * clampf(1.0 - dead_t / 0.9, 0.0, 1.0)
+		draw_set_transform(Vector2.ZERO)
+		for i in 6:
+			var e := float(i) * 14.0
+			draw_rect(Rect2(Vector2(e, e), size - Vector2(e, e) * 2.0), Color(0.9, 0.1, 0.15, va / 6.0), false, 14.0)
+		draw_set_transform(shake_off)
 	draw_set_transform(Vector2.ZERO)
 	draw_hud(v)
 
