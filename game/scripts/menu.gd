@@ -541,18 +541,21 @@ func draw_pause() -> void:
 
 
 func draw_game_over() -> void:
+	## Owner's card (2026-12-09): "Game Over" inside the card; a ribbon / plate line under the title;
+	## a bubble line (Gappi talking) between the numbers and Play Again
 	if m.dead_t < 0.6 or m.tutorial:
 		return
 	var s: Vector2 = get_viewport_rect().size
 	var dp: Rect2 = m.dead_panel()
-	if m.go_line.is_empty():
-		txt("Game Over", Vector2(s.x * 0.5, dp.position.y - 42), 46, 7)
 	panel(dp, 34)
+	var gl: Dictionary = m.go_line
+	var top_box: bool = not gl.is_empty() and gl["box"] != "bubble"
+	txt("Game Over", Vector2(s.x * 0.5, dp.position.y + 52), 42, 7)
 	var lx = dp.position.x + 56
 	var vx = dp.position.x + 400
 	if m.new_best_run:
-		draw_style_box(sbox(Color(1.0, 0.8, 0.35, 0.16), Color(1.0, 0.86, 0.5, 0.6), 1, 15), Rect2(lx - 6, dp.position.y + 30, 140, 32))
-		txt("NEW BEST", Vector2(lx + 64, dp.position.y + 46), 18, 6, GOLD, "c", false)
+		draw_style_box(sbox(Color(1.0, 0.8, 0.35, 0.16), Color(1.0, 0.86, 0.5, 0.6), 1, 15), Rect2(lx - 6, dp.position.y + 36, 140, 32))
+		txt("NEW BEST", Vector2(lx + 64, dp.position.y + 52), 18, 6, GOLD, "c", false)
 	# D112: the run's coins count up on the card (and again after x2 Coins)
 	if m.dead_t < 0.7 or go_shown > m.coins_run:
 		go_shown = 0.0
@@ -561,27 +564,28 @@ func draw_game_over() -> void:
 	var counting = go_shown < m.coins_run
 	var rows = [["Distance", "%s m" % _num(int(m.run_m()))], ["Best distance", "%s m" % _num(int(m.best_m))],
 		["Coins", "+%d" % int(go_shown)], ["Crystals", "+%d" % m.items_run]]
+	var y0: float = dp.position.y + (190.0 if top_box else 116.0)
 	for i in rows.size():
-		var y = dp.position.y + 104 + i * 56
+		var y = y0 + i * 48
 		txt(rows[i][0], Vector2(lx, y), 26, 5, SOFT, "l", false)
 		txt(rows[i][1], Vector2(vx, y), 28, 7, GOLD, "r")
-	coin(Vector2(vx - 112, dp.position.y + 216), 28 * (1.2 if counting else 1.0))
-	crystal(Vector2(vx - 104, dp.position.y + 272), 24)
+	coin(Vector2(vx - 112, y0 + 96), 28 * (1.2 if counting else 1.0))
+	crystal(Vector2(vx - 104, y0 + 144), 24)
 	var dzt = form_tex("dizzy", m.skin)
 	if dzt == null:
 		dzt = tex.get("dizzy")
 	if dzt != null:
 		var dt: Texture2D = dzt
-		var h = 225.0
+		var h = 190.0
 		var w = h * dt.get_size().x / dt.get_size().y
-		var gx = dp.end.x - 200
-		var top = dp.position.y + 96
-		var head = Vector2(gx, top + 16)
+		var gx = dp.end.x - 190
+		var top = y0 - 16
+		var head = Vector2(gx, top + 14)
 		var t = float(Time.get_ticks_msec()) / 1000.0
 		var stars = []
 		for i in 5:
 			var ang = t * 2.2 + i * TAU / 5.0
-			stars.append([ang, head + Vector2(cos(ang) * 90, sin(ang) * 20)])
+			stars.append([ang, head + Vector2(cos(ang) * 80, sin(ang) * 18)])
 		for st in stars:
 			if sin(st[0]) < 0.0:
 				star5(st[1], 10, Color(1.0, 0.85, 0.35, 0.8))
@@ -589,7 +593,11 @@ func draw_game_over() -> void:
 		for st in stars:
 			if sin(st[0]) >= 0.0:
 				star5(st[1], 12, Color(1.0, 0.88, 0.4))
-	draw_go_line(s, dp)
+	if not gl.is_empty():
+		if top_box:
+			draw_go_line(Vector2(s.x * 0.5, dp.position.y + 126), 600.0, 104.0)
+		else:
+			draw_go_line(Vector2(s.x * 0.5 - 10, y0 + 144 + 74), 610.0, 92.0)
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
 	# step 1: instant retry: a tap anywhere outside the card runs again (Space / R on PC)
 	var pul = 0.55 + 0.35 * sin(float(Time.get_ticks_msec()) / 260.0)
@@ -646,31 +654,45 @@ func slice5(t: Texture2D, r: Rect2) -> void:
 		x += w
 
 
-func draw_go_line(s: Vector2, dp: Rect2) -> void:
-	## step 5: the game-over line in the owner's box (ribbon / plate / bubble), popping in over the card
-	if m.go_line.is_empty():
-		return
+func draw_go_line(c: Vector2, bw: float, bh: float) -> void:
+	## the line in the owner's box. Each game over picks one of 3 entrances at random (fx):
+	## 0 pop (grows past full size, settles), 1 slam (drops in, bounces, a little shake),
+	## 2 slide (slides in from the left with a wobble). The words type in fast.
 	var gl: Dictionary = m.go_line
-	var t: float = m.dead_t - 0.6
+	var t: float = m.dead_t - 0.65
 	if t < 0.0:
 		return
 	var k := clampf(t / 0.32, 0.0, 1.0)
-	var pop := 1.0 + 0.18 * sin(k * PI) if k < 1.0 else 1.0        # grows past full size, settles
-	var sc := ease(k, 0.35) * pop
+	var off := Vector2.ZERO
+	var rot := 0.0
+	var sc := 1.0
+	match int(gl.get("fx", 0)):
+		0:
+			sc = ease(k, 0.35) * (1.0 + 0.16 * sin(k * PI))
+		1:
+			var b := 1.0 - k
+			off.y = -150.0 * b * b + (sin(k * PI * 3.0) * 10.0 * (1.0 - k) if k > 0.5 else 0.0)
+			if t > 0.32 and t < 0.5:
+				off.x = sin(t * 90.0) * 5.0 * (0.5 - t) / 0.18
+		2:
+			off.x = -(1.0 - ease(k, 0.3)) * (bw + 200.0)
+			rot = sin(t * 14.0) * 0.06 * clampf(1.0 - t / 0.6, 0.0, 1.0)
+	draw_set_transform(c + off, rot, Vector2(sc, sc))
 	var tx = tex.get("line_" + String(gl["box"]))
-	var bh := 104.0
-	var bw := minf(640.0, s.x - 40.0)
-	var c := Vector2(s.x * 0.5, dp.position.y - 22)
-	draw_set_transform(c, sin(t * 9.0) * 0.03 * (1.0 - k), Vector2(sc, sc))
-	var r := Rect2(-bw * 0.5, -bh * 0.5, bw, bh)
 	if tx != null:
-		slice5(tx, r)
-	var col := Color(1.0, 0.42, 0.4) if gl["col"] == "red" else (Color(1.0, 0.86, 0.5) if gl["col"] == "gold" else Color.WHITE)
-	if gl["box"] == "ribbon":
+		slice5(tx, Rect2(-bw * 0.5, -bh * 0.5, bw, bh))
+	var col := Color(1.0, 0.45, 0.42) if gl["col"] == "red" else (Color(1.0, 0.86, 0.5) if gl["col"] == "gold" else Color.WHITE)
+	var ribbon: bool = gl["box"] == "ribbon"
+	if ribbon:
 		col = Color(0.36, 0.17, 0.04)                 # dark text on the gold ribbon
-	var tw := bw * (0.62 if gl["box"] == "ribbon" else 0.8)
-	var yoff := -4.0 if gl["box"] == "ribbon" else 0.0
-	txt_fit(String(gl["text"]), Vector2(0, yoff), tw, 30, 7, col, "c", gl["box"] != "ribbon")
+	var full: String = gl["text"]
+	var tw := bw * (0.64 if ribbon else 0.8)
+	var fs := 34
+	while fs > 12 and text_w(full, fs, 7) > tw:
+		fs -= 1
+	var shown := int(ceil(float(full.length()) * clampf((t - 0.12) / 0.35, 0.0, 1.0)))
+	var fw := text_w(full, fs, 7)
+	txt(full.substr(0, shown), Vector2(-fw * 0.5, -3.0 if ribbon else 0.0), fs, 7, col, "l", not ribbon)
 	draw_set_transform(Vector2.ZERO)
 
 

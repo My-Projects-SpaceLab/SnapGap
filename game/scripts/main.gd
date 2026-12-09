@@ -16,8 +16,8 @@ var control_mode := "split"      # "split" (Mode A) or "buttons" (Mode B)
 var dead_zone := 0.0             # Mode A: middle part of the screen that ignores touches (D118: Off by default)
 # Step 4 (owner's friend): horizontal ovals BELOW the land, so they never cover Gappi or the action.
 # Fractions of the screen. Width / height / see-through are set on the Buttons screen (Settings).
-const BTN_JUMP_DEFAULT := Rect2(0.015, 0.775, 0.20, 0.20)
-const BTN_THROW_DEFAULT := Rect2(0.785, 0.775, 0.20, 0.20)
+const BTN_JUMP_DEFAULT := Rect2(0.02, 0.805, 0.18, 0.175)
+const BTN_THROW_DEFAULT := Rect2(0.80, 0.805, 0.18, 0.175)
 var btn_jump := BTN_JUMP_DEFAULT   # Mode B touch areas (Mode A: the same ovals are drawn as a guide)
 var btn_throw := BTN_THROW_DEFAULT
 var btn_alpha := 0.6             # step 4: how see-through the ovals are (0 = hidden, 1 = solid)
@@ -33,6 +33,7 @@ var death_marks: Array = []      # last 3 crashes: {m, pick} -> a see-through di
 var last_death_sec := ""         # the section of the last crash and how many crashes there in a row (saved)
 var death_sec_n := 0
 var run_best_chain := 0
+var runs_since_best := 0         # runs without a new best (saved)
 var go_line := {}                # this game over's line: {text, box, col}
 var revenge_next := false
 var revenge := false             # retried within 3 s: x2 points for the first REVENGE_M metres
@@ -249,7 +250,14 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			# checking tool: godot -- --shots=/some/dir  (the bot plays; pictures are saved; quits)
+			# extra: --set=best_m=300;crystals_ever=48  --power=double,magnet  --line-id=best  --start-m=980
 			shot_dir = a.substr(8)
+			for b2 in OS.get_cmdline_user_args():
+				if b2.begins_with("--set="):
+					for kv in b2.substr(6).split(";"):
+						var p2: PackedStringArray = kv.split("=")
+						if p2.size() == 2:
+							set(p2[0], float(p2[1]))
 			tutorial_done = true
 			bot_on = true
 			bot_skill = 1
@@ -404,9 +412,9 @@ func load_save(text := "") -> void:
 	btn_jump = cf.get_value("p", "btn_jump", btn_jump)
 	btn_throw = cf.get_value("p", "btn_throw", btn_throw)
 	btn_alpha = cf.get_value("p", "btn_alpha", btn_alpha)
-	if btn_jump.is_equal_approx(Rect2(0.03, 0.60, 0.17, 0.32)):
+	if btn_jump.is_equal_approx(Rect2(0.03, 0.60, 0.17, 0.32)) or btn_jump.is_equal_approx(Rect2(0.015, 0.775, 0.20, 0.20)):
 		btn_jump = BTN_JUMP_DEFAULT       # step 4: the old default sat on the land: move it below
-	if btn_throw.is_equal_approx(Rect2(0.80, 0.60, 0.17, 0.32)):
+	if btn_throw.is_equal_approx(Rect2(0.80, 0.60, 0.17, 0.32)) or btn_throw.is_equal_approx(Rect2(0.785, 0.775, 0.20, 0.20)):
 		btn_throw = BTN_THROW_DEFAULT
 	show_debug = cf.get_value("p", "show_debug", false) and dev_ok()
 	coins_total = cf.get_value("p", "coins_total", 0)
@@ -441,6 +449,7 @@ func load_save(text := "") -> void:
 	death_marks = cf.get_value("p", "death_marks", [])
 	last_death_sec = cf.get_value("p", "last_death_sec", "")
 	death_sec_n = cf.get_value("p", "death_sec_n", 0)
+	runs_since_best = cf.get_value("p", "runs_since_best", 0)
 	intros_seen = cf.get_value("p", "intros_seen", [])
 
 
@@ -484,6 +493,7 @@ func write_save() -> void:
 	cf.set_value("p", "death_marks", death_marks)
 	cf.set_value("p", "last_death_sec", last_death_sec)
 	cf.set_value("p", "death_sec_n", death_sec_n)
+	cf.set_value("p", "runs_since_best", runs_since_best)
 	cf.set_value("p", "intros_seen", intros_seen)
 	cf.save(Tuning.SAVE_PATH)
 	if ads != null:
@@ -657,7 +667,7 @@ func start_tutorial() -> void:
 		x = seg + runup
 	tut_finish_x = seg + 2.0
 	tut_jump_told = false
-	show_banner("TAP RIGHT SIDE TO THROW A HOLE" if control_mode == "split" else "TAP THE HOLE BUTTON TO THROW A HOLE")
+	show_banner("TAP RIGHT SIDE TO SNAP A HOLE" if control_mode == "split" else "TAP THE HOLE BUTTON TO SNAP A HOLE")
 
 
 # ================= world generation =================
@@ -1240,14 +1250,14 @@ func ui_buttons() -> Array:
 				out.append({"id": "unlock_play", "rect": Rect2(cx + 10, cy + 150, 190, 64), "label": "Play Again"})
 			elif dead_t > 0.6 and not tutorial:
 				var dp := dead_panel()
-				out.append({"id": "play_again", "rect": Rect2(cx - 200, dp.position.y + 330, 400, 80), "label": "Play Again"})
+				out.append({"id": "play_again", "rect": Rect2(cx - 200, dp.position.y + 418, 400, 80), "label": "Play Again"})
 				# D110: 1st crash: Extra Life + x2 Coins side by side; 2nd / 3rd: Extra Life (+coins) alone
 				var two := lives_used == 0 and coins_run > 0
 				if life_offer():
-					var lr := Rect2(cx - 205, dp.position.y + 428, 200, 58) if two else Rect2(cx - 160, dp.position.y + 428, 320, 58)
+					var lr := Rect2(cx - 205, dp.position.y + 512, 200, 58) if two else Rect2(cx - 160, dp.position.y + 512, 320, 58)
 					out.append({"id": "second_life", "rect": lr, "label": "Extra Life"})
 				if two and not coins_doubled and ads_ok():
-					out.append({"id": "double_coins", "rect": Rect2(cx + 5, dp.position.y + 428, 200, 58), "label": "Coins x2"})
+					out.append({"id": "double_coins", "rect": Rect2(cx + 5, dp.position.y + 512, 200, 58), "label": "Coins x2"})
 				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 112, dp.position.y + 34, 72, 72), "label": ""})
 				out.append({"id": "share", "rect": Rect2(dp.end.x - 196, dp.position.y + 34, 72, 72), "label": ""})   # D131
 		"settings":
@@ -1328,7 +1338,7 @@ func pause_panel() -> Rect2:
 
 func dead_panel() -> Rect2:
 	var s := get_viewport_rect().size
-	return Rect2(s.x * 0.5 - 360, s.y * 0.5 - 262, 720, 560)
+	return Rect2(s.x * 0.5 - 360, s.y * 0.5 - 300, 720, 600)      # owner's card: title + line inside
 
 
 func trophy_cards() -> Array:
@@ -3062,6 +3072,7 @@ func die(cause: String, o) -> void:
 		death_marks.append({"m": rm, "pick": daze_pick})
 		if death_marks.size() > 3:
 			death_marks.pop_front()
+		runs_since_best = 0 if rm > best_m else runs_since_best + 1
 		recent_runs.append(rm)
 		if recent_runs.size() > 20:
 			recent_runs.pop_front()
@@ -3094,7 +3105,9 @@ func die(cause: String, o) -> void:
 
 
 func pick_line(rm: float, cause: String) -> Dictionary:
-	## step 5: the game-over line from what really happened (scripts/lines.gd, docs/design/GAME_OVER_LINES.md)
+	## The game-over line: the owner's statements (scripts/lines.gd), matched to what really happened.
+	## Priority (owner): near best > same obstacle > new best > very short > normal (friend lines: v2).
+	## A new best is checked first only because it cannot also be "near" the best.
 	var cu := cause.to_upper()
 	var sec := section_here()
 	if sec != "-" and sec == last_death_sec:
@@ -3107,46 +3120,44 @@ func pick_line(rm: float, cause: String) -> Dictionary:
 	for r in prev:
 		avg += float(r)
 	avg = avg / maxf(float(prev.size()), 1.0)
-	var land_gap := -1.0
-	var land_name := ""
-	for ln in Lines.LAND_NAMES:
-		var g := float(ln[0]) - rm
-		if g > 0.0 and g < 100.0:
-			land_gap = g
-			land_name = ln[1]
-			break
-	var late_s := Tuning.HOLE_OPEN_S - last_ttc
 	var short3 := recent_runs.size() >= 2 and rm < 200.0 and float(recent_runs[-1]) < 200.0 and float(recent_runs[-2]) < 200.0
 	var gap_best := best_m - rm
+	var jumpy := cu.contains("TRIPPED") or cu.contains("FELL") or cu.contains("SPLASH") or cu.contains("EDGE")
 	var id := "general"
-	var n := 0
+	var n := death_sec_n
 	if best_m >= 300.0 and rm >= best_m * 1.25:
 		id = "shock"
 	elif rm > best_m and best_m > 0.0:
 		id = "best"
-	elif best_m > 0.0 and gap_best > 0.0 and gap_best <= maxf(best_m * 0.05, 60.0):
-		id = "near_best"
-	elif death_sec_n >= 3:
-		id = "revenge"
-		n = death_sec_n
-	elif land_gap > 0.0:
-		id = "land"
+	elif best_m > 0.0 and gap_best > 0.0 and gap_best <= maxf(10.0, best_m * 0.08):
+		id = "near_best_tiny" if gap_best <= 3.0 else "near_best"
+		if id == "near_best" and randf() < 0.33:
+			id = "motivation"
+	elif death_sec_n >= 2:
+		id = "revenge_jump" if jumpy else ("revenge_2" if death_sec_n == 2 else "revenge")
 	elif prev.size() >= 3 and rm >= 2.0 * avg and rm >= 300.0:
 		id = "long_lost"
-	elif cu.contains("TOO LATE") and late_s > 0.0 and late_s < 0.08:
-		id = "late"
-	elif cu == "TRIPPED!":
-		id = "tripped"
 	elif rm < 120.0 and runs_done >= 3:
 		id = "early"
+	elif jumpy and rm < 600.0:
+		id = "funny"
 	elif short3:
 		id = "short_streak"
 	elif run_best_chain >= 8:
 		id = "chain"
-		n = run_best_chain
+	elif best_m >= 1000.0 and runs_since_best >= 10 and randf() < 0.3:
+		id = "crown_dust"
+	elif best_m >= 500.0 and recent_runs.size() >= 1 and float(recent_runs[-1]) > rm * 1.5 and rm < best_m * 0.3:
+		id = "ego_prev"
+	elif best_m >= 500.0 and rm < best_m * 0.3:
+		id = "ego"
+	elif not death_wall.is_empty() or cu.contains("BONK") or cu.contains("CRUSH") or cu.contains("STUCK") or cu.contains("LATE"):
+		id = "anger" if randf() < 0.6 else ("motivation" if randf() < 0.33 else "general")
+	elif randf() < 0.33:
+		id = "motivation"
 	var g: Dictionary = Lines.group(id)
 	if g.get("mock", false) and runs_done - last_mock_run < 3:
-		g = Lines.group("general")               # mocking / funny: at most once every 3 games
+		g = Lines.group("anger" if not death_wall.is_empty() else "general")   # mocking / funny: at most every 3 games
 	if g.get("mock", false):
 		last_mock_run = runs_done
 	var pool: Array = []
@@ -3159,11 +3170,16 @@ func pick_line(rm: float, cause: String) -> Dictionary:
 	shown_lines.append(line)
 	if shown_lines.size() > 10:
 		shown_lines.pop_front()
-	var txt := line.replace("{gain}", str(int(rm - best_m))).replace("{gap}", str(int(ceil(gap_best if id == "near_best" else land_gap))))
-	txt = txt.replace("{n}", str(n)).replace("{t}", "%.2f" % late_s).replace("{land}", land_name).replace("{m}", str(int(rm)))
-	if txt.begins_with("the "):
-		txt = txt.substr(0, 1).to_upper() + txt.substr(1)
-	return {"text": txt, "box": g["box"], "col": g["col"], "id": g["id"]}
+	var goal := maxi(500, int(ceil((best_m + 1.0) / 500.0)) * 500)
+	var txt := line.replace("{gap}", str(int(ceil(gap_best)))).replace("{n}", str(n)).replace("{goal}", _num_str(goal))
+	return {"text": txt, "box": g["box"], "col": g["col"], "id": g["id"], "fx": randi() % 3}
+
+
+func _num_str(v: int) -> String:
+	var s := str(v)
+	if s.length() > 3:
+		s = s.substr(0, s.length() - 3) + "," + s.substr(s.length() - 3)
+	return s
 
 
 func death_sound(cause: String) -> String:
@@ -3424,7 +3440,14 @@ func shots(delta: float) -> void:
 		if shot_t > 0.4 and state != shot_state:
 			if shot_state == "dead":
 				begin()
-				die("TEST", null)
+				origin = px - 37.0
+				die("BONK - no hole", null)
+				prog.queue.clear()
+				unlock_pending = ""
+				for a in OS.get_cmdline_user_args():
+					if a.begins_with("--line-id="):
+						var g: Dictionary = Lines.group(a.substr(10))
+						go_line = {"text": String(g["lines"][0]).replace("{gap}", "12").replace("{goal}", "1,000"), "box": g["box"], "col": g["col"], "id": g["id"], "fx": 0}
 			else:
 				state = shot_state
 		if shot_t > 1.6:
@@ -3440,6 +3463,10 @@ func shots(delta: float) -> void:
 			start_at_m(sm)
 		else:
 			begin()
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--power="):
+				for k in a.substr(8).split(","):
+					activate_power(k)
 	var due := false
 	if state == "play" and fmod(shot_t, 1.2) < delta:
 		due = true
@@ -4662,7 +4689,7 @@ func draw_top_hud(size: Vector2) -> void:
 	if combo > 1:
 		var since := run_time - combo_t
 		var cs := 1.0 + 0.35 * clampf(1.0 - since / 0.15, 0.0, 1.0)
-		var cpos := Vector2(yx + yw + 30, 38)
+		var cpos := Vector2(yx + yw + 38, 38)
 		draw_circle(cpos, 21 * cs, Color(1.0, 0.78, 0.25, 0.95))
 		text("x%d" % combo, cpos, int(19 * cs), Color(0.25, 0.12, 0.02))
 	if not tutorial and best_m > 50.0:
@@ -4722,29 +4749,28 @@ func draw_hud(v: Dictionary) -> void:
 			text("STREAK BONUS x2  %.1f" % fever_t, Vector2(size.x * 0.5, 30), 22, Color(1.0, 0.8, 0.25))
 		elif perfect_streak > 0:
 			text("perfect streak %d/%d" % [perfect_streak, Tuning.FEVER_STREAK], Vector2(size.x * 0.5, 30), 16, Color(1, 0.85, 0.4, 0.8))
-	# active power-ups: an icon with a draining ring, top right under the pause button
-	var ix := size.x - 40.0
-	var iy := 100.0
+	# active power-ups (owner: never over the game): small chips with the power-up's own picture and a
+	# draining ring, in a row at the top left under the crystals; the last 25% blinks
+	var ix := 36.0
+	var iy := 112.0
 	var icons: Array = power_t.keys()
 	if shield_on:
 		icons.append("shield")
 	for k in icons:
 		var col: Color = Tuning.POWERS[k]["color"]
 		var c2 := Vector2(ix, iy)
-		draw_circle(c2, 18, Color(col.r, col.g, col.b, 0.35))
 		var frac := 1.0
 		if power_t.has(k):
 			frac = clampf(power_t[k] / power_time(k), 0.0, 1.0)
-		draw_arc(c2, 20, -PI / 2, -PI / 2 + TAU * frac, 32, col, 4)
-		text(Tuning.POWER_LABELS[k], c2, 16, Color.WHITE)
-		# D66: a depleting bar with the name (the shield has no timer: it lasts until it saves you)
-		var bw := 120.0
-		var bx := ix - 30.0 - bw
-		text_l(Tuning.POWER_NAMES[k], Vector2(bx, iy - 12), 14, Color(1, 1, 1, 0.85))
-		draw_rect(Rect2(bx, iy + 2, bw, 8), Color(1, 1, 1, 0.15))
 		var warn := frac < 0.25 and power_t.has(k) and fmod(Time.get_ticks_msec() / 150.0, 2.0) < 1.0
-		draw_rect(Rect2(bx, iy + 2, bw * frac, 8), Color(1, 1, 1) if warn else col)
-		iy += 48.0
+		draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
+		draw_arc(c2, 19, 0, TAU, 32, Color(1, 1, 1, 0.12), 3, true)
+		draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * frac, 32, Color.WHITE if warn else col, 3, true)
+		if wtex.has("power_" + str(k)):
+			draw_texture_rect(wtex["power_" + str(k)], Rect2(c2 - Vector2(15, 15), Vector2(30, 30)), false)
+		else:
+			text(Tuning.POWER_LABELS[k], c2, 16, Color.WHITE)
+		ix += 46.0
 	if bot_on:
 		text_l("AUTOPILOT: %s%s" % [Tuning.SKILLS[bot_skill]["name"], "  (batch)" if batch_on else ""], Vector2(20, size.y - 44), 18, Color(0.6, 1.0, 0.8))
 
@@ -4813,6 +4839,8 @@ func draw_oval_button(which: String) -> void:
 	var al := btn_alpha if state != "edit" else maxf(btn_alpha, 0.35)
 	if al <= 0.01:
 		return
+	if state == "play" and ry < -0.3:
+		al *= 0.3          # Gappi is down on the under-ground bricks: the buttons step out of the way
 	var bt = btn_tex.get(which)
 	if bt == null:
 		bt = load("res://art/ui/%s.png" % ("btn_jump" if which == "jump" else "btn_hole"))
@@ -4850,7 +4878,12 @@ func draw_arrow_hint(which: String, label: String, now: bool) -> void:
 	var w := 22.0 if now else 16.0
 	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-w, -w * 1.1), tip + Vector2(-w * 0.4, -w * 1.1),
 		tip + Vector2(-w * 0.4, -w * 2.4), tip + Vector2(w * 0.4, -w * 2.4), tip + Vector2(w * 0.4, -w * 1.1), tip + Vector2(w, -w * 1.1)]), col)
-	text(label, tip + Vector2(0, -w * 2.4 - 20), 30 if now else 22, Color(1, 1, 1, 1.0 if now else 0.85))
+	# owner: readable on any land: big, the button's colour, a dark outline
+	var lp := tip + Vector2(0, -w * 2.4 - 22)
+	var fsz := 34 if now else 26
+	for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-2, -2), Vector2(2, 2), Vector2(-2, 2), Vector2(2, -2)]:
+		text(label, lp + o2, fsz, Color(0.04, 0.02, 0.12, 0.9))
+	text(label, lp, fsz, col.lightened(0.25))
 
 
 func coach_hint(v: Dictionary) -> void:
@@ -4870,7 +4903,7 @@ func coach_hint(v: Dictionary) -> void:
 				return
 			elif not on_ground and o["hole"] == null and ttc > 0.0 and ttc < 0.8:
 				var now2: bool = ttc <= st["perfect"] and ttc >= Tuning.HOLE_OPEN_S
-				draw_arrow_hint("throw", "THROW!" if now2 else "THROW", now2)
+				draw_arrow_hint("throw", "SNAP!" if now2 else "SNAP", now2)
 				return
 			break
 	if runs_done >= FIRST_RUNS_HINTS:
@@ -4883,7 +4916,7 @@ func coach_hint(v: Dictionary) -> void:
 			continue
 		if o["t"] == "wall" and o["hole"] == null and ttc2 < 0.7 and is_same(find_target(), o):
 			var now3: bool = ttc2 <= st["perfect"] and ttc2 >= Tuning.HOLE_OPEN_S
-			draw_arrow_hint("throw", "THROW!" if now3 else "THROW", now3)
+			draw_arrow_hint("throw", "SNAP!" if now3 else "SNAP", now3)
 			return
 		if (o["t"] == "hurdle" or o["t"] == "pit") and on_ground and ttc2 < 0.45:
 			draw_arrow_hint("jump", "JUMP!", ttc2 < 0.25)
@@ -4903,7 +4936,7 @@ func tutorial_hint(v: Dictionary) -> void:
 		if o["t"] == "wall" and o["hole"] == null and ttc < 1.4:
 			var st: Dictionary = Tuning.stage_at(0.0)
 			var now: bool = ttc <= st["perfect"] and ttc >= Tuning.HOLE_OPEN_S
-			draw_arrow_hint("throw", "THROW NOW!" if now else "THROW", now)
+			draw_arrow_hint("throw", "SNAP NOW!" if now else "SNAP", now)
 		elif o["t"] == "hurdle" and ttc < 1.6:
 			# step 4 (owner): a jump prompt before the first hurdle, like the one before the first wall
 			if not tut_jump_told:
