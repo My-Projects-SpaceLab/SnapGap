@@ -3496,6 +3496,48 @@ func draw_death_marks(v: Dictionary) -> void:
 		text(label, lp, lsz, Color(1.0, 0.5, 0.5, al))
 
 
+func pit_at(x: float) -> Dictionary:
+	for o in objs:
+		if o["t"] == "pit" and x >= float(o["x"]) and x <= float(o["x"]) + float(o["w"]):
+			return o
+	return {}
+
+
+func draw_best_marker(v: Dictionary) -> void:
+	## owner: ONE best: small countdown marks every 5 m (50 ... 5) along the ground, gold, red for the last
+	## 10 m; at 0 a red line painted on the ground and the glowing green BEST pennant
+	var ppm: float = v["ppm"]
+	var size: Vector2 = v["size"]
+	var bx: float = origin + best_m
+	for k in range(1, 11):
+		var mx := bx - k * 5.0
+		var mp := w2s(v, mx, 0.0)
+		if mp.x < -30.0 or mp.x > size.x + 30.0 or not pit_at(mx).is_empty():
+			continue                      # no mark over a gap or the sea
+		var col := Color(1.0, 0.45, 0.45) if k <= 2 else Color(1.0, 0.8, 0.4)
+		draw_line(mp + Vector2(0, 2), mp + Vector2(0, -0.17 * ppm), col, 3.0)
+		var ls := str(k * 5)
+		for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+			text(ls, mp + Vector2(0, -0.36 * ppm) + o2, 17, Color(0.05, 0.02, 0.1, 0.85))
+		text(ls, mp + Vector2(0, -0.36 * ppm), 17, col)
+	var gap := pit_at(bx)
+	if not gap.is_empty():
+		bx = float(gap["x"]) - 0.35      # the best ended over a gap: the flag stands on the edge before it
+	var bp := w2s(v, bx, 0.0)
+	if bp.x < -200.0 or bp.x > size.x + 30.0:
+		return
+	# the red line painted on the ground (slanted, like a start line seen from the side)
+	draw_colored_polygon(PackedVector2Array([bp + Vector2(-0.1 * ppm, 1), bp + Vector2(0.1 * ppm, 1), bp + Vector2(0.32 * ppm, 0.5 * ppm), bp + Vector2(0.1 * ppm, 0.5 * ppm)]), Color(1.0, 0.18, 0.28, 0.92))
+	# the green pennant on a glowing pole
+	var top := bp + Vector2(0, -2.6 * ppm)
+	draw_line(bp, top, Color(0.5, 1.0, 0.65, 0.25), 8.0)
+	draw_line(bp, top, Color(0.6, 1.0, 0.72), 3.0)
+	var fw := 1.45 * ppm
+	var fh := 0.55 * ppm
+	draw_colored_polygon(PackedVector2Array([top, top + Vector2(fw, 0.12 * fh), top + Vector2(fw * 0.86, fh * 0.55), top + Vector2(fw, fh), top + Vector2(0, fh * 0.82)]), Color(0.3, 0.86, 0.5, 0.95))
+	text("BEST", top + Vector2(fw * 0.45, fh * 0.45), 17, Color(0.04, 0.2, 0.1))
+
+
 func draw_fx_list(v: Dictionary) -> void:
 	## step 2: rings (Perfect, CLOSE!, SNAP), the throw comet and the wall flash
 	var ppm: float = v["ppm"]
@@ -3618,13 +3660,7 @@ func _draw() -> void:
 			var bx := i * 260.0 - off
 			draw_rect(Rect2(bx + 30, v["gy"] - 230, 140, 230), Color(0.18, 0.15, 0.3))
 			draw_rect(Rect2(bx + 80, v["gy"] - 300, 60, 80), Color(0.18, 0.15, 0.3))
-	# speed lines: the faster you go, the more you see them
-	if speed > 8.0:
-		var a := clampf((speed - 8.0) / 6.0, 0.0, 1.0) * (0.34 if fever_t > 0.0 else 0.26)
-		for i in (22 if fever_t > 0.0 else 16):
-			var ly := fposmod(i * 97.3, size.y * 0.7)
-			var lx := fposmod(-px * ppm * 1.6 + i * 331.0, size.x + 200.0) - 100.0
-			draw_line(Vector2(lx, ly), Vector2(lx + (speed - 7.0) * 14.0, ly), Color(1, 1, 1, a), 2.0)
+	# (owner, option D: no wind / speed lines; the parallax and Gappi's run carry the speed)
 
 	# ground with pits
 	var gx: float = v["cam"]
@@ -3650,6 +3686,14 @@ func _draw() -> void:
 	for o in objs:
 		if o["t"] == "wall":
 			draw_wall(v, o, is_same(o, target))
+			if not o["broken"] and not wtex.is_empty():
+				# option D: a thin bright edge on the wall's front and top so it reads at any speed
+				var wb := float(o.get("base", 0.0)) + float(o.get("drop_y", 0.0))
+				var p0 := w2s(v, o["x"], wb)
+				var p1 := w2s(v, o["x"], wb + Tuning.WALL_H)
+				draw_line(p0, p1, Color(1, 1, 1, 0.16), 8.0)
+				draw_line(p0, p1, Color(1, 1, 1, 0.7), 2.0)
+				draw_line(p1, w2s(v, o["x"] + o["w"], wb + Tuning.WALL_H), Color(1, 1, 1, 0.5), 2.0)
 		elif o["t"] == "hurdle" and wtex.has("hurdle_crystal"):
 			draw_hurdle_art(v, o)
 		elif o["t"] == "hurdle":
@@ -3732,6 +3776,8 @@ func _draw() -> void:
 			if coin_hidden(o):
 				continue
 			var cp := w2s(v, o["x"], o["y"])
+			draw_circle(cp, Tuning.COIN_R * ppm * 1.9, Color(1.0, 0.8, 0.3, 0.1))     # option D: a soft glow
+			draw_circle(cp, Tuning.COIN_R * ppm * 1.45, Color(1.0, 0.85, 0.35, 0.14))
 			if wtex.has("coin_0"):
 				# D81: the coin turns all the way round (8 pictures)
 				var cf: Texture2D = wtex["coin_%d" % (int(run_time * 10.0 + float(o["x"]) * 0.7) % coin_frames())]
@@ -3744,10 +3790,7 @@ func _draw() -> void:
 
 	# BEST flag on the track (D41): beat your record and you SEE it coming
 	if not tutorial and best_m > 50.0 and not passed_best:
-		var bp := w2s(v, origin + best_m, 0.0)
-		draw_line(bp, bp + Vector2(0, -3.0 * ppm), Color(0.5, 1.0, 0.6), 3)
-		draw_rect(Rect2(bp + Vector2(0, -3.0 * ppm), Vector2(1.1, 0.55) * ppm), Color(0.5, 1.0, 0.6, 0.85))
-		text("BEST", bp + Vector2(0.55 * ppm, -2.72 * ppm), 16, Color(0.05, 0.2, 0.1))
+		draw_best_marker(v)
 
 	# tutorial finish flag
 	if tutorial and tut_done_t < 0.0:
@@ -3755,7 +3798,7 @@ func _draw() -> void:
 		draw_line(fp, fp + Vector2(0, -2.5 * ppm), Color.WHITE, 3)
 		draw_rect(Rect2(fp + Vector2(0, -2.5 * ppm), Vector2(0.8, 0.5) * ppm), Color(0.3, 1, 0.5))
 
-	draw_death_marks(v)            # step 5: where you crashed in your last runs
+	# (owner: no death ghost: the track is random, so "you died here" does not mean the same obstacle)
 	draw_shield(v)                 # behind: Gappi runs inside the portal
 	draw_runner(v)
 	draw_stuck_over(v)
@@ -3964,7 +4007,8 @@ func draw_background(v: Dictionary) -> void:
 		draw_texture_rect(tex2, Rect2(ix, iy, wh.x, wh.y), false, Color(1, 1, 1, 0.9))
 	# hills, bottom tucked behind the ground
 	var hh := size.y * 0.42
-	draw_tiled_layer(v, wtex["bg_hills"], 0.2, gy - hh + size.y * 0.06, hh)
+	# owner (option D): the mushroom mountains step back 15% so the track, walls and coins stand out
+	draw_tiled_layer(v, wtex["bg_hills"], 0.2, gy - hh + size.y * 0.06, hh, Color(0.85, 0.85, 0.85))
 
 
 func draw_fx(size: Vector2, sparkles: bool) -> void:
@@ -4119,6 +4163,10 @@ func draw_hurdle_art(v: Dictionary, o: Dictionary) -> void:
 	var ww := hh * tex.get_size().x / tex.get_size().y
 	var cx := (x0 + x1) * 0.5
 	soft_shadow(v, tex, wrect(v, cx - ww * 0.5, base - 0.05, ww, hh))
+	# option D: a soft bright halo (the same picture, a little bigger and lighter, behind)
+	var gw := ww * 1.14
+	var gh := hh * 1.1
+	draw_texture_rect(tex, wrect(v, cx - gw * 0.5, base - 0.08, gw, gh), false, Color(1.8, 1.8, 2.0, 0.28))
 	draw_texture_rect(tex, wrect(v, cx - ww * 0.5, base - 0.05, ww, hh), false)
 
 
@@ -4780,12 +4828,9 @@ func draw_top_hud(size: Vector2) -> void:
 		var k := clampf(run_m() / best_m, 0.0, 1.0)
 		draw_rect(Rect2(lx, 66, lw, 6), Color(1, 1, 1, 0.16))
 		draw_rect(Rect2(lx, 66, lw * k, 6), green if passed_best else gold)
-		var left := int(best_m - run_m())
 		if passed_best:
 			text("NEW BEST  +%d m" % int(run_m() - best_m), Vector2(cx, 88), 18, green)
-		elif left <= maxf(50.0, best_m * 0.2):
-			var pul := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 120.0)
-			text("%d m to BEST" % left, Vector2(cx, 88), 20, Color(gold.r, gold.g, gold.b, pul))
+		# (owner: the "x m to BEST" text is gone: the countdown marks on the ground say it)
 	if gauntlet_t > 0.0:
 		var gk := gauntlet_t / Tuning.GAUNTLET_S
 		var red := Color(1.0, 0.45, 0.35)
@@ -4875,9 +4920,9 @@ func draw_hud(v: Dictionary) -> void:
 	if msg_t > 0.0:
 		var c := msg_col
 		c.a = clampf(msg_t * 2.0, 0.0, 1.0)
-		text(msg, Vector2(size.x * 0.5, size.y * 0.22), 34, c)
+		text(msg, Vector2(size.x * 0.5, size.y * 0.3), 34, c)
 	if banner_t > 0.0:
-		text(banner, Vector2(size.x * 0.5, size.y * 0.12), 30, Color(1, 1, 1, clampf(banner_t, 0.0, 1.0)))
+		text(banner, Vector2(size.x * 0.5, size.y * 0.22), 30, Color(1, 1, 1, clampf(banner_t, 0.0, 1.0)))   # below the top numbers and timers
 	if rewind_t >= 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.4, 0.6, 1.0, 0.15))
 		text("<< REWIND", Vector2(size.x * 0.5, size.y * 0.35), 36, Color(0.7, 0.85, 1.0))

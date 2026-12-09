@@ -105,8 +105,8 @@ const WALL_H := 5.0
 #   drop wall: falls from the sky DROP_LEAD_S before you reach it; it can be holed only once it has landed
 #   spring pad: launches you, always the same high arc (light gravity on the way up)
 #   crumbling brick: falls CRUMBLE_S after you land on it
-const DROP_LEAD_S := 0.55
-const DROP_FALL_S := 0.12
+const DROP_LEAD_S := 0.95          # owner: the falling wall lands early enough for an early / good throw (was 0.55: often only late)
+const DROP_FALL_S := 0.10
 const DROP_FROM_Y := 7.0
 const SPRING_V := 11.5
 const SPRING_W := 1.2
