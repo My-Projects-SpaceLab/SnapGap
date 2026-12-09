@@ -613,11 +613,15 @@ func draw_game_over() -> void:
 		for st in stars:
 			if sin(st[0]) >= 0.0:
 				star5(st[1], 12, Color(1.0, 0.88, 0.4))
+	# A6: the exact facts of the crash, small, under the numbers
+	var ih: float = lay["info_h"]
+	if ih > 0.0:
+		txt(m.death_info, Vector2(s.x * 0.5, y0 + 172), 20, 6, Color(1.0, 0.62, 0.55), "c", false)
 	if not gl.is_empty():
 		if top_box:
 			draw_go_line(Vector2(s.x * 0.5, dp.position.y + 126), 600.0, 104.0)
 		else:
-			draw_go_line(Vector2(s.x * 0.5 - 10, y0 + 144 + 74), 610.0, 92.0)
+			draw_go_line(Vector2(s.x * 0.5 - 10, y0 + 144 + 74 + ih), 610.0, 92.0)
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
 	# step 1: instant retry: a tap anywhere outside the card runs again (Space / R on PC)
 	var pul = 0.55 + 0.35 * sin(float(Time.get_ticks_msec()) / 260.0)

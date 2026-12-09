@@ -25,6 +25,11 @@ var btn_press := {}              # "jump"/"throw" -> time pressed (ms), for the 
 var recharge_total := 0.1
 var tut_jump_told := false
 var combo_t := -9.0
+var combo_shatter_t := -1.0      # A5: the broken combo chip flying apart
+var combo_shatter_n := 0
+var shards: Array = []
+var trail: Array = []            # A5: Gappi's past screen positions for the combo trail
+var death_info := ""             # A6: "0.06 s late  ·  212 m from your best"
 # step 5: ego
 var recent_runs: Array = []      # last 20 run distances (saved)
 var shown_lines: Array = []      # last 10 game-over lines shown (saved)
@@ -586,6 +591,8 @@ func reset_world() -> void:
 	perfect_streak = 0
 	run_best_chain = 0
 	go_line = {}
+	death_info = ""
+	combo_shatter_t = -1.0
 	close_chain = 0
 	near_miss_n = 0
 	last_close_t = -99.0
@@ -1369,8 +1376,9 @@ func go_layout() -> Dictionary:
 	var dp := dead_panel()
 	var top_box: bool = not go_line.is_empty() and go_line["box"] != "bubble"
 	var y0: float = dp.position.y + (190.0 if top_box else 116.0)
-	var content_end: float = y0 + 170.0 if top_box else y0 + 144.0 + 74.0 + 46.0
-	return {"top_box": top_box, "y0": y0, "play_y": content_end + 22.0}
+	var info_h := 30.0 if death_info != "" else 0.0
+	var content_end: float = (y0 + 170.0 if top_box else y0 + 144.0 + 74.0 + 46.0) + info_h
+	return {"top_box": top_box, "y0": y0, "play_y": content_end + 22.0, "info_h": info_h}
 
 
 func dead_panel() -> Rect2:
@@ -2801,6 +2809,7 @@ func do_throw() -> void:
 	match grade:
 		"early":
 			points += 1 * mult
+			combo_break()
 			combo = 1
 			if show_debug:
 				popup(o["x"], py, "EARLY", Color(0.75, 0.8, 0.9))
@@ -2824,6 +2833,7 @@ func do_throw() -> void:
 			combo_t = run_time
 			flash_t = 0.12
 		"late":
+			combo_break()
 			combo = 1
 			if show_debug:
 				popup(o["x"], py, "JUST IN TIME" if saved else "TOO LATE", Color(1, 0.6, 0.3) if saved else Color(1, 0.4, 0.4))
@@ -3141,6 +3151,15 @@ func die(cause: String, o) -> void:
 	if not tutorial and not batch_on and test_tpl.is_empty():
 		var rm := run_m()
 		go_line = pick_line(rm, cause)                 # step 5: uses the OLD best, so it runs first
+		var info: Array = []
+		var cu6 := cause.to_upper()
+		if cu6.contains("TOO LATE"):
+			info.append("%.2f s late" % maxf(Tuning.HOLE_OPEN_S - last_ttc, 0.01))
+		elif cu6.contains("CRUSH") or cu6.contains("STUCK"):
+			info.append("the hole closed on you")
+		if best_m > 0.0 and rm < best_m:
+			info.append("%s m from your best" % _num_str(int(ceil(best_m - rm))))
+		death_info = "  ·  ".join(info)
 		death_marks.append({"m": rm, "pick": daze_pick})
 		if death_marks.size() > 3:
 			death_marks.pop_front()
@@ -3304,6 +3323,19 @@ func popup(x: float, y: float, s: String, col: Color, sz := 26, punch := false) 
 			slot += 1
 	var base_y := maxf(ry, 0.0) + 2.0 + slot * 0.62
 	popups.append({"dx": 0.45, "y": base_y, "text": s, "t": 0.0, "col": col, "sz": sz, "punch": punch})
+
+
+func combo_break() -> void:
+	## A5: a combo of 3+ that breaks: the gold chip shatters into pieces (with a glass sound)
+	if combo < 3 or tutorial:
+		return
+	combo_shatter_t = 0.0
+	combo_shatter_n = combo
+	shards.clear()
+	for i in 12:
+		var a := randf() * TAU
+		shards.append({"v": Vector2(cos(a), sin(a) - 0.6) * randf_range(140.0, 320.0), "r": randf() * TAU, "s": randf_range(5.0, 10.0)})
+	play("glass_break" if sfx.has("glass_break") else "shatter", 1.25, -6.0)
 
 
 func haptic(ms: int, amp := -1.0) -> void:
@@ -3511,6 +3543,37 @@ func pit_at(x: float) -> Dictionary:
 		if o["t"] == "pit" and x >= float(o["x"]) and x <= float(o["x"]) + float(o["w"]):
 			return o
 	return {}
+
+
+func draw_combo_trail(v: Dictionary) -> void:
+	## A5: at combo x3+ soft copies of Gappi's own picture follow him; at x5 (overdrive) they turn purple
+	## and a purple glow surrounds him. Nothing during the tutorial or after a crash.
+	if state != "play" or tutorial or combo < 3 or spr_meta.is_empty():
+		trail.clear()
+		return
+	var fr := runner_frame()
+	if not spr.has(fr):
+		return
+	var m: Dictionary = spr_meta["sprites"][fr]
+	var a: Dictionary = m["anchor"]
+	var k: float = float(v["ppm"]) / float(spr_meta["art_ppm"])
+	var over := combo >= 5
+	var col := Color(0.75, 0.5, 1.0) if over else Color(1.0, 0.85, 0.45)
+	var cx := px + Tuning.HITBOX_W * 0.5
+	var y := ry + float(spr_meta["belly_y_m"]) if a["on"] == "belly" else ry
+	var rect := Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"])))
+	var n := 4 if over else 3
+	for i in range(n, 0, -1):
+		var back := float(i) * (0.32 if over else 0.26)
+		var at := w2s(v, cx - back, y)
+		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
+		draw_texture_rect(spr[fr], rect, false, Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, (0.34 if over else 0.24) * (1.0 - float(i - 1) / float(n))))
+		draw_set_transform(shake_off)
+	if over:
+		var gc := w2s(v, cx, ry + 0.5)
+		var pul := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 110.0)
+		draw_circle(gc, 0.75 * float(v["ppm"]), Color(0.6, 0.35, 1.0, 0.10 * pul))
+		draw_circle(gc, 0.55 * float(v["ppm"]), Color(0.7, 0.45, 1.0, 0.12 * pul))
 
 
 func draw_best_marker(v: Dictionary) -> void:
@@ -3822,6 +3885,7 @@ func _draw() -> void:
 		draw_rect(Rect2(fp + Vector2(0, -2.5 * ppm), Vector2(0.8, 0.5) * ppm), Color(0.3, 1, 0.5))
 
 	# (owner: no death ghost: the track is random, so "you died here" does not mean the same obstacle)
+	draw_combo_trail(v)            # A5: combo x3+ leaves a light trail; x5 = overdrive (purple)
 	draw_shield(v)                 # behind: Gappi runs inside the portal
 	draw_runner(v)
 	draw_stuck_over(v)
@@ -4845,6 +4909,21 @@ func draw_top_hud(size: Vector2) -> void:
 		var cpos := Vector2(yx + yw + 38, 38)
 		draw_circle(cpos, 21 * cs, Color(1.0, 0.78, 0.25, 0.95))
 		text("x%d" % combo, cpos, int(19 * cs), Color(0.25, 0.12, 0.02))
+	if combo_shatter_t >= 0.0 and combo <= 1:
+		combo_shatter_t += get_process_delta_time()
+		var st := combo_shatter_t
+		if st > 0.7:
+			combo_shatter_t = -1.0
+		else:
+			var cpos := Vector2(yx + yw + 38, 38)
+			for sh in shards:
+				var p: Vector2 = cpos + sh["v"] * st + Vector2(0, 600.0 * st * st)
+				var col := Color(1.0, 0.78, 0.25, 1.0 - st / 0.7)
+				var sz: float = sh["s"]
+				var ang: float = sh["r"] + st * 9.0
+				draw_colored_polygon(PackedVector2Array([p + Vector2(cos(ang), sin(ang)) * sz, p + Vector2(cos(ang + 2.2), sin(ang + 2.2)) * sz * 0.7, p + Vector2(cos(ang + 4.0), sin(ang + 4.0)) * sz * 0.8]), col)
+			if st < 0.4:
+				text("x%d LOST" % combo_shatter_n, cpos + Vector2(0, 34), 18, Color(1.0, 0.55, 0.45, 1.0 - st / 0.4))
 	if not tutorial and best_m > 50.0:
 		var lw := 300.0
 		var lx := cx - lw * 0.5
