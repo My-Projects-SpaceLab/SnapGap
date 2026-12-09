@@ -3670,8 +3670,10 @@ func draw_best_marker(v: Dictionary) -> void:
 	var bp := w2s(v, bx, fy)
 	if bp.x < -200.0 or bp.x > size.x + 30.0:
 		return
-	# the red line painted on the ground (slanted, like a start line seen from the side)
-	draw_colored_polygon(PackedVector2Array([bp + Vector2(-0.1 * ppm, 1), bp + Vector2(0.1 * ppm, 1), bp + Vector2(0.32 * ppm, 0.5 * ppm), bp + Vector2(0.1 * ppm, 0.5 * ppm)]), Color(1.0, 0.18, 0.28, 0.92))
+	# the red line lies ON the surface (ground or bridge, any thickness): a short glowing stripe on top
+	var lw := 0.9 * ppm
+	draw_rect(Rect2(bp + Vector2(-lw * 0.5, -7), Vector2(lw, 9)), Color(1.0, 0.2, 0.3, 0.3))
+	draw_rect(Rect2(bp + Vector2(-lw * 0.5, -4), Vector2(lw, 4)), Color(1.0, 0.25, 0.35, 0.95))
 	# the green pennant on a glowing pole
 	var top := bp + Vector2(0, -2.6 * ppm)
 	draw_line(bp, top, Color(0.5, 1.0, 0.65, 0.25), 8.0)
