@@ -604,8 +604,8 @@ func draw_game_over() -> void:
 		else:
 			dzt = tex.get("dizzy")
 	if dzt != null:
-		var dt: Texture2D = dzt
 		var h = 205.0 if stand_pic else 190.0
+		var dt: Texture2D = card_sharp(dzt, h * 1.5)          # D137: shrunk sharp (like home), not blurred
 		var w = h * dt.get_size().x / dt.get_size().y
 		var gx = dp.end.x - 190
 		var top = y0 - (22 if stand_pic else 16)
@@ -1026,6 +1026,32 @@ func draw_gappi() -> void:
 		else:
 			crystal(Vector2(tx + 10, ly), 18)
 			txt("%d" % int(sd.get("crystals", sd.get("unlock", 0))), Vector2(tx + 26, ly), 18, 6, Color.WHITE, "l", false)
+
+
+var _sharp := {}
+
+
+func card_sharp(t: Texture2D, target_h: float) -> Texture2D:
+	## D137 owner: a big picture drawn small looks soft (the game blends its smaller copies). Make one
+	## copy at about the size it is shown (Lanczos, sharp), once, and draw that instead.
+	var key := "%d_%d" % [t.get_rid().get_id(), int(target_h)]
+	if _sharp.has(key):
+		return _sharp[key]
+	var img := t.get_image()
+	if img == null:
+		return t
+	img = img.duplicate()
+	if img.is_compressed():
+		img.decompress()
+	img.clear_mipmaps()
+	var sc := target_h / float(img.get_height())
+	if sc >= 0.8:
+		_sharp[key] = t
+		return t
+	img.resize(maxi(1, int(round(img.get_width() * sc))), maxi(1, int(round(target_h))), Image.INTERPOLATE_LANCZOS)
+	var out := ImageTexture.create_from_image(img)
+	_sharp[key] = out
+	return out
 
 
 func gold_cell(r: Rect2) -> void:

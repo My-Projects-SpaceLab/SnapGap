@@ -25,7 +25,7 @@ import paint_form_skin  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "game", "art", "gappi", "gapster")
 RUN_H_M = 1.12          # Gapster runs a little taller than Gappi (1.05 m): he has evolved
-ART_PPM = 256.0
+ART_PPM = 128.0         # D137: same as Gappi: less shrinking in the game = sharper (was 256)
 SKINS = [("coral", 0.036, 1.0, 1.17, 0.02, False), ("lime", 0.238, 0.95, 1.13, 0.02, False),
          ("berry", 0.93, 1.05, 1.12, 0.05, False), ("plum", 0.80, 1.0, 1.0, 0.05, False),
          ("snow", 0.62, 0.12, 1.28, 0.0, True), ("shadow", 0.70, 0.35, 0.62, 0.05, True)]

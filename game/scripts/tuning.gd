@@ -500,18 +500,22 @@ const AUTO_MAX_S := 14.0               # D136: Auto Hole full = 14 s (its 12 cel
 const FORM_BONUS_CELLS := {1: 2, 2: 0}
 const FORM_MAGNET_R := {1: 0.6, 2: 0.0}   # extra magnet reach (metres)
 # D136 owner: a short gold tip in the middle of the screen when a run starts (fades after ~3.5 s)
-const TIP_S := 3.5
+const TIP_S := 2.5                     # owner: 1 s shorter (was 3.5)
 const TIPS := [
-	"Throw the hole late for a PERFECT",
-	"Perfects in a row raise your combo",
-	"Hold jump to fly higher",
-	"Gold walls pay big for a Perfect",
+	"Tap SNAP just before the wall for a PERFECT",
+	"Short tap = small jump. Hold = big jump",
+	"Perfects in a row grow your combo to x5",
+	"Gold walls pay big for a PERFECT",
 	"3 CLOSE! in a row = MADNESS x2",
-	"Shields catch you once. Use them well",
-	"Gold coins on risky arcs are worth more",
-	"Survive the GAUNTLET for a bonus",
-	"Watch the countdown marks before your best",
-	"Upgrades in the Store make power-ups last longer",
+	"Double Score doubles your coins too",
+	"Gold coins on risky jumps are worth more",
+	"GAUNTLET: survive it for x3 points",
+	"A shield saves you one time",
+	"Too early? The hole closes before you",
+	"Too late? Snap a little sooner",
+	"Watch the marks: your best is near",
+	"Upgrades make power-ups last longer",
+	"Jump into a hole in the air with a long jump",
 ]
 const UPGRADE_STEP_PRICES := {"default": [1000, 2000, 3000, 5000], "auto": [1500, 3000, 5000, 7500]}
 const STORE_OPEN := {"auto": {"best_m": 1000}, "shield": {"games": 10, "best_m": 2000}, "coins": {"best_m": 2000}}   # any one is enough

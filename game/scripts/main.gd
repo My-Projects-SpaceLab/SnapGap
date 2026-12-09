@@ -4593,6 +4593,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		for k in [1.0, 1.6, 2.2]:                 # D90: soft shadow behind the wall ("pop" look)
 			var so: float = 0.04 * float(k)
 			draw_rect(wrect(v, x0 + so, y0 - so, w + WALL_DEPTH_M, top - y0), SHADOW)
+	var rock_w := 0.0
 	if rock:
 		# D122 owner: falling AND landed: the owner's flaming rock, its true shape (not squashed), the rock
 		# part as tall as the wall (the flames are the top 22% of the picture), centred on the wall
@@ -4600,6 +4601,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		var rs := rtex.get_size()
 		var full_h := (top - y0) / (1.0 - 0.225)
 		var full_w := full_h * rs.x / rs.y
+		rock_w = full_w
 		draw_texture_rect(rtex, wrect(v, x0 + w * 0.5 - full_w * 0.5, y0 - 0.05, full_w, full_h + 0.05), false)
 	else:
 		# depth: top face and right side face
@@ -4617,7 +4619,15 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 				tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
 	if dy > 0.0:
 		return
-	draw_hole(v, o, w, base)
+	if rock_w > 0.0:
+		# D137 owner: the portal goes through the whole fire rock (a ring at its start and end), not a
+		# small ring in its middle; the hitbox is unchanged
+		var vw := rock_w * 0.86 - WALL_DEPTH_M
+		var ro := o.duplicate()
+		ro["x"] = x0 + w * 0.5 - (vw + WALL_DEPTH_M) * 0.5
+		draw_hole(v, ro, vw, base)
+	else:
+		draw_hole(v, o, w, base)
 	if on_grass:
 		grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1)
 	if is_target:
