@@ -1110,6 +1110,11 @@ func _notification(what: int) -> void:
 			state = "pause"
 		jump_fingers.clear()
 		key_jump_held = false
+		if ads != null:
+			ads.set_focus_mute(true)              # step 3: silent while the tab / app is in the background
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		if ads != null:
+			ads.set_focus_mute(false)
 
 
 # ---------- on-screen UI buttons (pause, menus) ----------
@@ -1944,7 +1949,7 @@ func step(dt: float) -> void:
 	var fm := gappi_form()
 	if form_seen >= 0 and fm > form_seen:
 		show_banner("EVOLVED: " + str(Tuning.FORMS[fm]["name"]))
-		play("bullseye", 0.7)
+		play("unlock" if sfx.has("unlock") else "bullseye", 1.0 if sfx.has("unlock") else 0.7)
 		burst(px + Tuning.HITBOX_W * 0.5, ry + 0.8, Color(0.7, 0.6, 1.0), 30, 5.0)
 	form_seen = fm
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
@@ -1953,7 +1958,7 @@ func step(dt: float) -> void:
 		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6), 46, true)
 		haptic(Tuning.HAPTIC_BEST)
-		play("bullseye", 1.2)
+		play("new_best" if sfx.has("new_best") else "bullseye", 1.0 if sfx.has("new_best") else 1.2)
 	if batch_on and run_m() > Tuning.BATCH_CAP_M:
 		batch_record()
 		return
@@ -1991,7 +1996,7 @@ func step(dt: float) -> void:
 				if o["drop_y"] <= 0.0:
 					shake = maxf(shake, 0.45)
 					haptic(Tuning.HAPTIC_SNAP)
-					play("bonk", 0.6)
+					play("drop_wall" if sfx.has("drop_wall") else "bonk", 1.0 if sfx.has("drop_wall") else 0.6)
 					burst(o["x"] + o["w"] * 0.5, 0.1, Color(0.8, 0.7, 0.6, 0.8), 14, 3.0)
 		elif o["t"] == "block" and o.has("crumble_t") and not o.get("gone", false):
 			o["crumble_t"] -= dt
@@ -2191,7 +2196,7 @@ func runner_physics(dt: float) -> void:
 				jbuffer = 0.0
 				squash = -0.3
 				sp["push"] = 0.25
-				play("jump", 0.7)
+				play("spring" if sfx.has("spring") else "jump", 1.0 if sfx.has("spring") else 0.7)
 				haptic(Tuning.HAPTIC_POWER)
 				burst(px + Tuning.HITBOX_W * 0.5, ry, Color(0.5, 1.0, 0.7), 10, 3.0)
 				break
@@ -2244,6 +2249,7 @@ func runner_physics(dt: float) -> void:
 		for cb in objs:
 			if cb["t"] == "block" and cb.get("crumble", false) and not cb.has("crumble_t") and over_block(cb) and absf(ry - cb["y1"]) < 0.01:
 				cb["crumble_t"] = Tuning.CRUMBLE_S
+				play("crumble")
 				if counting():
 					prog.add("crumbles")
 				play("fizz", 0.6)
@@ -2362,7 +2368,7 @@ func activate_power(k: String) -> void:
 	else:
 		power_t[k] = power_time(k)
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, col, 18, 4.0)
-	play("bullseye", 1.3)
+	play("shield_on" if k == "shield" and sfx.has("shield_on") else ("power_up" if sfx.has("power_up") else "bullseye"), 1.0 if sfx.has("power_up") else 1.3)
 
 
 # ---------------- the magic hole ----------------
@@ -2543,7 +2549,7 @@ func do_throw() -> void:
 			fever_t = Tuning.FEVER_TIME
 			if show_debug:
 				show_banner("STREAK BONUS x2")
-			play("bullseye", 0.8)
+			play("streak_bonus" if sfx.has("streak_bonus") else "bullseye", 1.0 if sfx.has("streak_bonus") else 0.8)
 	elif grade != "good":
 		perfect_streak = 0
 	match grade:
@@ -2564,7 +2570,10 @@ func do_throw() -> void:
 			popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 1.9, "PERFECT x%d" % combo if combo > 1 else "PERFECT", Color(1.0, 0.85, 0.2), 38, true)
 			add_fx("ring", px + Tuning.HITBOX_W * 0.5, ry + 0.5, 0.18, {"r0": 0.3, "r1": 1.6, "col": Color(1.0, 0.85, 0.3)})
 			haptic(Tuning.HAPTIC_PERFECT)
-			play("perfect", pow(2.0, float(mini(combo - 1, 5)) * 2.0 / 12.0))   # one step higher per combo
+			if sfx.has("perfect_5"):
+				play("perfect_%d" % clampi(combo, 1, 5), 1.0 + 0.03 * maxf(combo - 5, 0))   # step 3: 5 rising Perfect sounds
+			else:
+				play("perfect", pow(2.0, float(mini(combo - 1, 5)) * 2.0 / 12.0))   # one step higher per combo
 			combo = mini(combo + 1, st["max_combo"])
 			flash_t = 0.12
 		"late":
@@ -2756,8 +2765,9 @@ func near_miss_check(o: Dictionary) -> void:
 			close_chain = 0
 			fever_t = Tuning.FEVER_TIME
 			show_banner("MADNESS!  x2")
-			play("bullseye", 0.7)
+			play("streak_bonus" if sfx.has("streak_bonus") else "bullseye", 1.0 if sfx.has("streak_bonus") else 0.7)
 		play("whoosh")
+		play("pass", 1.15)
 	else:
 		close_chain = 0
 		if tutorial:
@@ -2831,7 +2841,7 @@ func die(cause: String, o) -> void:
 	shake = Tuning.DEATH_SHAKE
 	kick = Vector2(-12.0, 4.0)          # step 2: the camera jolts back, away from the hit
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, 0.4), 22, 6.0)
-	play("bonk")
+	play(death_sound(cause))
 	if tutorial and o != null:
 		# rewind to the start of the failed piece's own segment
 		if show_debug:
@@ -2901,6 +2911,21 @@ func die(cause: String, o) -> void:
 		batch_record()
 
 
+func death_sound(cause: String) -> String:
+	## step 3: each kind of crash has its own sound (when the file is there)
+	var cu := cause.to_upper()
+	var k := "bonk"
+	if cu.contains("CRUSH") or cu.contains("STUCK"):
+		k = "crush"
+	elif cu.contains("SPLASH"):
+		k = "splash"
+	elif cu.contains("FELL") or cu.contains("FALL"):
+		k = "fall"
+	elif cu.contains("GLASS"):
+		k = "glass_break"
+	return k if sfx.has(k) else "bonk"
+
+
 func score() -> int:
 	return maxi(int(run_m()), 0) + points
 
@@ -2960,7 +2985,20 @@ func build_sounds() -> void:
 	sfx["fizz"] = tone(0.0, 0.0, 0.1, "noise", 0.1)
 	sfx["whoosh"] = tone(240.0, 70.0, 0.45, "sine", 0.4)
 	sfx["bullseye"] = tone(1046.0, 1568.0, 0.25, "bell", 0.4)
-	for i in 8:
+	# Step 3 (2026-12-09): the made sounds (game/sound/sfx, copied from the sound lab) replace the beeps.
+	# A name with no file keeps its beep. New sounds (game/sound/sfx/<name>.wav) are picked up here.
+	for n in ["jump", "jump_high", "land", "throw", "hole_open", "hole_warn", "snap", "pass", "crush", "bonk",
+			"fall", "splash", "perfect_1", "perfect_2", "perfect_3", "perfect_4", "perfect_5", "good", "coin",
+			"crystal", "power_up", "shield_on", "shield_break", "spring", "crumble", "drop_wall", "glass_break",
+			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back"]:
+		var path := "res://sound/sfx/%s.wav" % n
+		if ResourceLoader.exists(path):
+			sfx[n] = load(path)
+	if sfx.has("perfect_1"):
+		sfx["perfect"] = sfx["perfect_1"]
+	if sfx.has("shield_break"):
+		sfx["shatter"] = sfx["shield_break"]
+	for i in 12:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
@@ -2994,6 +3032,10 @@ func tone(f0: float, f1: float, dur: float, kind: String, vol: float) -> AudioSt
 	return w
 
 
+const SFX_DB := {"coin": -6.0, "land": -8.0, "jump": -4.0, "ui_tap": -6.0, "ui_back": -6.0, "fizz": -4.0,
+	"game_over": -5.0, "pass": -3.0, "snap": 1.0}   # step 3: loud signature sounds, soft frequent ones
+
+
 func play(id: String, pitch := 1.0) -> void:
 	if not sound_on or not sfx.has(id) or players.is_empty():
 		return
@@ -3001,6 +3043,7 @@ func play(id: String, pitch := 1.0) -> void:
 	next_player = (next_player + 1) % players.size()
 	p.stream = sfx[id]
 	p.pitch_scale = pitch
+	p.volume_db = SFX_DB.get(id, 0.0)
 	p.play()
 
 
@@ -4014,7 +4057,7 @@ func gain_items(n: int, why: String) -> void:
 	check_unlocks()
 	sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
 	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.66, Color(0.7, 0.6, 1.0), 14, 3.0)
-	play("bullseye", 1.5)
+	play("crystal" if sfx.has("crystal") else "bullseye", 1.0 if sfx.has("crystal") else 1.5)
 
 
 func check_unlocks() -> void:

@@ -149,6 +149,7 @@ var _js_done
 var _portal := ""
 var _ad_mute := false            # sound off while a portal ad plays
 var _portal_mute := false        # D114: the portal's own mute button (CrazyGames)
+var focus_mute := false          # step 3: the tab / app is in the background (main.gd sets it)
 var _mute_poll := 0.0
 var _data_checked := false
 var _sent_loading := false
@@ -177,7 +178,12 @@ func portal() -> String:
 
 
 func _apply_mute() -> void:
-	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), _ad_mute or _portal_mute)
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), _ad_mute or _portal_mute or focus_mute)
+
+
+func set_focus_mute(on: bool) -> void:
+	focus_mute = on
+	_apply_mute()
 
 
 func _web_start(_a) -> void:
