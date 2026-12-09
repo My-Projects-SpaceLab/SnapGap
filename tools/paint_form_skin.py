@@ -1,7 +1,8 @@
 # Paints a Gapster picture in a new fur colour. Only the fur changes: crown, eyes, galaxy belly stay.
 # The eyebrow marks become a darker shade of the new fur; the inner ears blend smoothly to purple.
 # Use: python3 -I tools/paint_form_skin.py IN.png OUT.png HUE SAT_MULT VAL_MULT [SAT_ADD] [ears]   (ears: the inside of the ears in the fur colour too)
-import sys, numpy as np
+import os, sys, numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
 from scipy import ndimage
 
@@ -33,22 +34,16 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
     hsv = rgb_to_hsv(rgb); h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
     yy = np.arange(H)[:, None] * np.ones((1, W))
     vis = a > 0.02
-    # crown: the shape made by the clearly crystal pixels (very saturated or bluer / pink), holes filled;
-    # pale crystal parts inside it and a pale glow right around it belong to the crown too
-    furlike = (h > 0.42) & (h < 0.535) & (s > 0.07) & (s < 0.49)
-    core = vis & (yy < H * 0.34) & ~furlike & ((s >= 0.49) | ((h >= 0.535) & (s > 0.12)))
-    core = ndimage.binary_opening(core, iterations=1)
-    blob = ndimage.binary_fill_holes(ndimage.binary_closing(core, structure=np.ones((9, 9))))
-    lab, n = ndimage.label(blob)
-    cm = np.zeros_like(blob)
+    # crown: found with GrabCut (tools/crown_mask.py), which follows the real crystal edges;
+    # the crown and the pale glow at its outer edge stay exactly as drawn
+    import crown_mask as _cmk
+    cmk, glow = _cmk.crown_mask(src)
+    cm = cmk | glow
+    holes = ndimage.binary_fill_holes(cm) & ~cm                      # tiny gaps inside the crown are crown
+    lab, n = ndimage.label(holes)
     if n > 0:
-        sz = ndimage.sum(blob, lab, range(1, n + 1))
-        for i in range(n):
-            if sz[i] > 0.15 * sz.max():
-                cm |= lab == (i + 1)
-    near = ndimage.binary_dilation(cm, iterations=4) & ~ndimage.binary_erosion(cm, iterations=0 + 1)
-    near = ndimage.binary_dilation(cm, iterations=6) & ~cm
-    cm = cm | (near & (v > 0.86) & (yy < H * 0.34))
+        sz = ndimage.sum(holes, lab, range(1, n + 1))
+        cm |= np.isin(lab, [i + 1 for i in range(n) if sz[i] < 60])
     # galaxy belly: the big blue / purple blob, holes filled (bright centre too)
     gm = vis & (h > 0.58) & (h < 0.85) & (s > 0.35) & (yy > H * 0.3)
     gm = ndimage.binary_opening(gm, iterations=2)
@@ -79,6 +74,7 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
     w = np.clip((0.76 - h) / 0.04, 0, 1) * np.clip((h - 0.28) / 0.05, 0, 1)
     w = np.where(s < 0.06, 1.0, w)                     # near-grey fur highlights / shadows too
     w = w * vis * (~protect)
+    w = np.minimum(w, 1.0 - 0.5 * (ndimage.binary_dilation(cm, iterations=1) & ~cm))   # soft 1 px seam at the crown
     # hue: teal -> target; the purple side of the band goes to purple the long way round (never via teal)
     tgt = hue % 1.0
     purple = 0.74
@@ -99,6 +95,15 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
         fur_s = float(np.median(ns[w > 0.9])) if (w > 0.9).any() else 0.2
         earc = hsv_to_rgb(np.stack([np.full_like(h, tgt), np.clip(s * 0 + fur_s * 1.1, 0, 1), np.clip(v * vk * 0.92, 0, 1)], -1))
         out = out * (1 - ew[..., None]) + earc * ew[..., None]
+    # clean outline: the light paper edge (outer 2 px) takes the colour just inside it (not on the crown)
+    solid = a > 0.9
+    inner = ndimage.binary_erosion(solid, iterations=4)
+    ring = vis & ~inner & ~ndimage.binary_dilation(cm, iterations=2) & ~gm
+    if inner.any() and ring.any():
+        _, (iy, ix) = ndimage.distance_transform_edt(~inner, return_indices=True)
+        near_c = out[iy, ix]
+        light = (out.max(-1) > near_c.max(-1) + 0.04)[..., None]       # only where the edge is lighter
+        out = np.where((ring[..., None] & light), near_c, out)
     Image.fromarray((np.concatenate([np.clip(out, 0, 1), a[..., None]], -1) * 255 + 0.5).astype(np.uint8)).save(dst)
 
 if __name__ == '__main__':
