@@ -27,7 +27,8 @@ func _ready() -> void:
 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
 			"switch_on", "switch_off", "tile", "tile_strong",
 			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold", "btn_play_glass",
-			"line_ribbon", "line_plate", "line_bubble"]:
+			"line_ribbon", "line_plate", "line_bubble",
+			"dizzy_gold", "dizzy_pink", "dizzy_lilac", "dizzy_cream", "dizzy_peach"]:
 		var t = load("res://art/ui/%s.png" % n)
 		if t is Texture2D:
 			tex[n] = m.smooth_tex(t)
@@ -595,7 +596,9 @@ func draw_game_over() -> void:
 	var stand_pic := false
 	if dzt == null:
 		# owner: a Gappi skin shows its own clean store / home picture (only plain Gappi has a dizzy picture)
-		if m.skin != "normal" and tex.has("stand_" + m.skin):
+		if m.skin != "normal" and tex.has("dizzy_" + m.skin):
+			dzt = tex["dizzy_" + m.skin]                  # D134: the dizzy picture painted in the skin's colours
+		elif m.skin != "normal" and tex.has("stand_" + m.skin):
 			dzt = tex["stand_" + m.skin]
 			stand_pic = true
 		else:
