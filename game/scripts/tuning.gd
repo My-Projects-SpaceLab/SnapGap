@@ -476,7 +476,10 @@ const FORM_SKINS := {
 	1: [{"id": "gapster", "name": "Gapster", "accent": Color(0.45, 0.85, 0.8)},
 		{"id": "gapster_coral", "name": "Coral", "coins": 2500, "accent": Color(1.0, 0.65, 0.55)},
 		{"id": "gapster_lime", "name": "Lime", "coins": 3000, "accent": Color(0.78, 0.96, 0.55)},
-		{"id": "gapster_sky", "name": "Sky", "crystals": 15, "accent": Color(0.6, 0.82, 1.0)}],
+		{"id": "gapster_berry", "name": "Berry", "coins": 4000, "accent": Color(0.95, 0.45, 0.65)},   # D135 owner: Sky (blue) removed
+		{"id": "gapster_plum", "name": "Plum", "crystals": 15, "accent": Color(0.75, 0.45, 0.95)},
+		{"id": "gapster_snow", "name": "Snow", "crystals": 20, "accent": Color(0.93, 0.95, 1.0)},
+		{"id": "gapster_shadow", "name": "Shadow", "crystals": 25, "accent": Color(0.45, 0.45, 0.55)}],
 	2: [{"id": "gaplord", "name": "Gaplord", "accent": Color(0.8, 0.75, 1.0)},
 		{"id": "gaplord_ruby", "name": "Ruby", "crystals": 10, "accent": Color(0.98, 0.5, 0.6)},
 		{"id": "gaplord_emerald", "name": "Emerald", "crystals": 10, "accent": Color(0.47, 0.9, 0.67)},

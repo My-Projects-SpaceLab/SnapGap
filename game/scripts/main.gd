@@ -1375,10 +1375,11 @@ func ui_buttons() -> Array:
 				var fx := lerpf(gp.position.x + 120, gp.end.x - 120, float(k) / float(Tuning.FORMS.size() - 1))
 				out.append({"id": "form_%d" % k, "rect": Rect2(fx - 42, gp.position.y + 78, 84, 84), "label": ""})
 			var sl := skin_list()
+			var rh2 := 142.0 if sl.size() <= 6 else 106.0     # D135: 7+ skins -> 3 shorter rows, all inside the frame
 			for k in sl.size():
 				var col := k % 3
 				var row := k / 3
-				out.append({"id": "skin_" + sl[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 254 + row * 142.0, 200, 130), "label": sl[k]["name"]})   # D112: inside the frame
+				out.append({"id": "skin_" + sl[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 254 + row * rh2, 200, rh2 - 12.0), "label": sl[k]["name"]})   # D112: inside the frame
 		"shop":
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			out.append({"id": "packs", "rect": Rect2(cx - 140, 26, 280, 52), "label": "Special Packs"})   # D125

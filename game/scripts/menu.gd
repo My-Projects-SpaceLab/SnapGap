@@ -981,18 +981,20 @@ func draw_gappi() -> void:
 		if gt != null:
 			var ts = gt.get_size()
 			var src = Rect2(0, 0, ts.x, ts.y * 0.62)
-			var h = 96.0
+			var ck = r.size.y / 130.0            # D135: compact cards when there are 7+ skins
+			var h = 96.0 * ck
 			var w = h * src.size.x / src.size.y
-			if w > 88.0:                     # D112: wide pictures (Gapster) are cut to the middle, not squeezed
-				var cut = src.size.x * (1.0 - 88.0 / w)
+			if w > 88.0 * ck:                # D112: wide pictures (Gapster) are cut to the middle, not squeezed
+				var cut = src.size.x * (1.0 - 88.0 * ck / w)
 				src = Rect2(cut * 0.5, 0, src.size.x - cut, src.size.y)
-				w = 88.0
-			draw_texture_rect_region(gt, Rect2(r.position.x + 14, r.position.y + 14, w, h), src, Color.WHITE if own else Color(0.42, 0.42, 0.55))
+				w = 88.0 * ck
+			draw_texture_rect_region(gt, Rect2(r.position.x + 14, r.position.y + 14 * ck, w, h), src, Color.WHITE if own else Color(0.42, 0.42, 0.55))
 			if not own:
-				icon("lock", Vector2(r.position.x + 14 + w * 0.5, r.position.y + 62), 44)
-		var tx = r.position.x + 108
-		txt(String(sd["name"]), Vector2(tx, r.position.y + 40), 22, 6, Color.WHITE, "l", false)
-		var ly = r.position.y + 76
+				icon("lock", Vector2(r.position.x + 14 + w * 0.5, r.position.y + 62 * ck), 44 * ck)
+		var ck2 = r.size.y / 130.0
+		var tx = r.position.x + (108 if ck2 > 0.95 else 98)
+		txt(String(sd["name"]), Vector2(tx, r.position.y + 40 * ck2), 22 if ck2 > 0.95 else 20, 6, Color.WHITE, "l", false)
+		var ly = r.position.y + 76 * ck2
 		if m.current_skin() == id:
 			icon("check", Vector2(tx + 12, ly), 26)
 			txt("On", Vector2(tx + 32, ly), 17, 5, Color(0.6, 0.95, 0.75), "l", false)
