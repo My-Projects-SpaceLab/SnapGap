@@ -7,6 +7,7 @@ extends Node2D
 const Tuning = preload("res://scripts/tuning.gd")
 const Placement = preload("res://scripts/placement.gd")
 const Piece = preload("res://scripts/piece.gd")
+const Lines = preload("res://scripts/lines.gd")
 
 # ---------------- saved data ----------------
 var best := 0
@@ -23,7 +24,19 @@ var btn_alpha := 0.6             # step 4: how see-through the ovals are (0 = hi
 var btn_press := {}              # "jump"/"throw" -> time pressed (ms), for the press animation
 var recharge_total := 0.1
 var tut_jump_told := false
-var combo_t := -9.0              # when the combo last went up (the chip pops)
+var combo_t := -9.0
+# step 5: ego
+var recent_runs: Array = []      # last 20 run distances (saved)
+var shown_lines: Array = []      # last 10 game-over lines shown (saved)
+var last_mock_run := -9          # run number of the last mocking / funny line (saved)
+var death_marks: Array = []      # last 3 crashes: {m, pick} -> a see-through dizzy Gappi on the track (saved)
+var last_death_sec := ""         # the section of the last crash and how many crashes there in a row (saved)
+var death_sec_n := 0
+var run_best_chain := 0
+var go_line := {}                # this game over's line: {text, box, col}
+var revenge_next := false
+var revenge := false             # retried within 3 s: x2 points for the first REVENGE_M metres
+const REVENGE_M := 300.0              # when the combo last went up (the chip pops)
 const FIRST_RUNS_HINTS := 3      # step 4: arrows point at the right oval during the first 3 runs
 var show_debug := false          # dev mode (F3): stage names, death reasons, numbers
 
@@ -419,6 +432,12 @@ func load_save(text := "") -> void:
 	crystal_tokens = cf.get_value("p", "crystal_tokens", [])
 	no_ads = cf.get_value("p", "no_ads", false)
 	section_deaths = cf.get_value("p", "section_deaths", {})
+	recent_runs = cf.get_value("p", "recent_runs", [])
+	shown_lines = cf.get_value("p", "shown_lines", [])
+	last_mock_run = cf.get_value("p", "last_mock_run", -9)
+	death_marks = cf.get_value("p", "death_marks", [])
+	last_death_sec = cf.get_value("p", "last_death_sec", "")
+	death_sec_n = cf.get_value("p", "death_sec_n", 0)
 	intros_seen = cf.get_value("p", "intros_seen", [])
 
 
@@ -456,6 +475,12 @@ func write_save() -> void:
 	cf.set_value("p", "crystal_tokens", crystal_tokens)
 	cf.set_value("p", "no_ads", no_ads)
 	cf.set_value("p", "section_deaths", section_deaths)
+	cf.set_value("p", "recent_runs", recent_runs)
+	cf.set_value("p", "shown_lines", shown_lines)
+	cf.set_value("p", "last_mock_run", last_mock_run)
+	cf.set_value("p", "death_marks", death_marks)
+	cf.set_value("p", "last_death_sec", last_death_sec)
+	cf.set_value("p", "death_sec_n", death_sec_n)
 	cf.set_value("p", "intros_seen", intros_seen)
 	cf.save(Tuning.SAVE_PATH)
 	if ads != null:
@@ -521,6 +546,8 @@ func reset_world() -> void:
 	squash = 0.0
 	shake = 0.0
 	perfect_streak = 0
+	run_best_chain = 0
+	go_line = {}
 	close_chain = 0
 	near_miss_n = 0
 	last_close_t = -99.0
@@ -553,6 +580,10 @@ func start_run() -> void:
 	state = "play"
 	run_used_power = false
 	speed = Tuning.RUN_START_SPEED     # step 1: already moving (the curve takes over within a second)
+	revenge = revenge_next
+	revenge_next = false
+	if revenge:
+		show_banner("REVENGE RUN  -  x2 POINTS FOR %d m" % int(REVENGE_M))
 	assist = assist_level()
 	lives_used = 0
 	life_ads_left = 0
@@ -1069,6 +1100,7 @@ func can_retry() -> bool:
 func retry() -> void:
 	## every "again" goes through here (tap, Space, R, Play Again): the between-games ad keeps its rule,
 	## but never right after a new best (that moment belongs to the player)
+	revenge_next = dead_t < 3.0 and run_m() >= 80.0       # step 5: angry instant retry = revenge run
 	if ads != null and not new_best_run and ads.interstitial_due(runs_done):
 		ads.show_interstitial(_after_break_ad)
 	else:
@@ -2637,6 +2669,8 @@ func do_throw() -> void:
 
 	var py: float = hy + 1.3
 	var mult := Tuning.FEVER_POINTS if (fever_t > 0.0 or power_t.has("double")) else 1   # double = score x2
+	if revenge and run_m() < REVENGE_M:
+		mult *= 2                                                         # step 5: revenge run
 	if grade == "perfect":
 		item_streak += 1
 		if item_streak >= Tuning.ITEM_STREAK:
@@ -2646,6 +2680,7 @@ func do_throw() -> void:
 		item_streak = 0
 	if grade == "perfect":
 		perfect_streak += 1
+		run_best_chain = maxi(run_best_chain, perfect_streak)
 		if counting():
 			prog.add("perfects")
 			prog.best("best_chain", perfect_streak)
@@ -2989,6 +3024,13 @@ func die(cause: String, o) -> void:
 		best = sc
 	if not tutorial and not batch_on and test_tpl.is_empty():
 		var rm := run_m()
+		go_line = pick_line(rm, cause)                 # step 5: uses the OLD best, so it runs first
+		death_marks.append({"m": rm, "pick": daze_pick})
+		if death_marks.size() > 3:
+			death_marks.pop_front()
+		recent_runs.append(rm)
+		if recent_runs.size() > 20:
+			recent_runs.pop_front()
 		if rm > best_m and rm >= Tuning.ITEM_BEST_MIN_M:
 			var big := best_m < Tuning.ITEM_BEST_MIN_M or rm - best_m > Tuning.ITEM_BEST_BIG_M
 			gain_items(2 if big else 1, "NEW BEST")
@@ -3015,6 +3057,79 @@ func die(cause: String, o) -> void:
 	write_save()
 	if batch_on:
 		batch_record()
+
+
+func pick_line(rm: float, cause: String) -> Dictionary:
+	## step 5: the game-over line from what really happened (scripts/lines.gd, docs/design/GAME_OVER_LINES.md)
+	var cu := cause.to_upper()
+	var sec := section_here()
+	if sec != "-" and sec == last_death_sec:
+		death_sec_n += 1
+	else:
+		death_sec_n = 1 if sec != "-" else 0
+	last_death_sec = sec
+	var avg := 0.0
+	var prev: Array = recent_runs.slice(maxi(recent_runs.size() - 10, 0))
+	for r in prev:
+		avg += float(r)
+	avg = avg / maxf(float(prev.size()), 1.0)
+	var land_gap := -1.0
+	var land_name := ""
+	for ln in Lines.LAND_NAMES:
+		var g := float(ln[0]) - rm
+		if g > 0.0 and g < 100.0:
+			land_gap = g
+			land_name = ln[1]
+			break
+	var late_s := Tuning.HOLE_OPEN_S - last_ttc
+	var short3 := recent_runs.size() >= 2 and rm < 200.0 and float(recent_runs[-1]) < 200.0 and float(recent_runs[-2]) < 200.0
+	var gap_best := best_m - rm
+	var id := "general"
+	var n := 0
+	if best_m >= 300.0 and rm >= best_m * 1.25:
+		id = "shock"
+	elif rm > best_m and best_m > 0.0:
+		id = "best"
+	elif best_m > 0.0 and gap_best > 0.0 and gap_best <= maxf(best_m * 0.05, 60.0):
+		id = "near_best"
+	elif death_sec_n >= 3:
+		id = "revenge"
+		n = death_sec_n
+	elif land_gap > 0.0:
+		id = "land"
+	elif prev.size() >= 3 and rm >= 2.0 * avg and rm >= 300.0:
+		id = "long_lost"
+	elif cu.contains("TOO LATE") and late_s > 0.0 and late_s < 0.08:
+		id = "late"
+	elif cu == "TRIPPED!":
+		id = "tripped"
+	elif rm < 120.0 and runs_done >= 3:
+		id = "early"
+	elif short3:
+		id = "short_streak"
+	elif run_best_chain >= 8:
+		id = "chain"
+		n = run_best_chain
+	var g: Dictionary = Lines.group(id)
+	if g.get("mock", false) and runs_done - last_mock_run < 3:
+		g = Lines.group("general")               # mocking / funny: at most once every 3 games
+	if g.get("mock", false):
+		last_mock_run = runs_done
+	var pool: Array = []
+	for ln in g["lines"]:
+		if not shown_lines.has(ln):
+			pool.append(ln)
+	if pool.is_empty():
+		pool = g["lines"].duplicate()
+	var line: String = pool[randi() % pool.size()]
+	shown_lines.append(line)
+	if shown_lines.size() > 10:
+		shown_lines.pop_front()
+	var txt := line.replace("{gain}", str(int(rm - best_m))).replace("{gap}", str(int(ceil(gap_best if id == "near_best" else land_gap))))
+	txt = txt.replace("{n}", str(n)).replace("{t}", "%.2f" % late_s).replace("{land}", land_name).replace("{m}", str(int(rm)))
+	if txt.begins_with("the "):
+		txt = txt.substr(0, 1).to_upper() + txt.substr(1)
+	return {"text": txt, "box": g["box"], "col": g["col"], "id": g["id"]}
 
 
 func death_sound(cause: String) -> String:
@@ -3220,6 +3335,36 @@ func _process(delta: float) -> void:
 	if state == "play" and on_ground:
 		leg_t += speed * delta
 	queue_redraw()
+
+
+func draw_death_marks(v: Dictionary) -> void:
+	## step 5 (owner): a see-through, cold-white dizzy Gappi on the track where you crashed in your last
+	## 3 runs ("I died HERE... not this time"). Only during play, never in the tutorial.
+	if tutorial or state != "play" or spr_meta.is_empty():
+		return
+	var size: Vector2 = v["size"]
+	var art_ppm: float = spr_meta["art_ppm"]
+	var k: float = float(v["ppm"]) / art_ppm
+	for i in death_marks.size():
+		var dm: Dictionary = death_marks[i]
+		var wx: float = origin + float(dm["m"])
+		var at := w2s(v, wx, 0.0)
+		if at.x < -100.0 or at.x > size.x + 100.0 or wx < px - 3.0:
+			continue
+		var fr: String = dm.get("pick", "dazed")
+		if not spr.has(fr):
+			continue
+		var m: Dictionary = spr_meta["sprites"][fr]
+		var a: Dictionary = m["anchor"]
+		if a["on"] == "belly":
+			at = w2s(v, wx, float(spr_meta["belly_y_m"]))
+		var newest := i == death_marks.size() - 1
+		var al := 0.42 if newest else 0.26
+		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
+		draw_texture_rect(spr[fr], Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"]))), false, Color(0.75, 0.88, 1.0, al))
+		draw_set_transform(shake_off)
+		if newest:
+			text("%d m" % int(dm["m"]), w2s(v, wx, 1.55), 16, Color(0.8, 0.9, 1.0, 0.6))
 
 
 func draw_fx_list(v: Dictionary) -> void:
@@ -3460,6 +3605,7 @@ func _draw() -> void:
 		draw_line(fp, fp + Vector2(0, -2.5 * ppm), Color.WHITE, 3)
 		draw_rect(Rect2(fp + Vector2(0, -2.5 * ppm), Vector2(0.8, 0.5) * ppm), Color(0.3, 1, 0.5))
 
+	draw_death_marks(v)            # step 5: where you crashed in your last runs
 	draw_shield(v)                 # behind: Gappi runs inside the portal
 	draw_runner(v)
 	draw_stuck_over(v)
@@ -4487,7 +4633,7 @@ func draw_top_hud(size: Vector2) -> void:
 		var left := int(best_m - run_m())
 		if passed_best:
 			text("NEW BEST  +%d m" % int(run_m() - best_m), Vector2(cx, 88), 18, green)
-		elif left <= 300:
+		elif left <= maxf(50.0, best_m * 0.2):
 			var pul := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 120.0)
 			text("%d m to BEST" % left, Vector2(cx, 88), 20, Color(gold.r, gold.g, gold.b, pul))
 	# coins (the coin picture) + crystals, top left

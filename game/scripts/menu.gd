@@ -26,7 +26,8 @@ func _ready() -> void:
 	m = get_parent()
 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
 			"switch_on", "switch_off", "tile", "tile_strong",
-			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold", "btn_play_glass"]:
+			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold", "btn_play_glass",
+			"line_ribbon", "line_plate", "line_bubble"]:
 		var t = load("res://art/ui/%s.png" % n)
 		if t is Texture2D:
 			tex[n] = m.smooth_tex(t)
@@ -544,7 +545,8 @@ func draw_game_over() -> void:
 		return
 	var s: Vector2 = get_viewport_rect().size
 	var dp: Rect2 = m.dead_panel()
-	txt("Game Over", Vector2(s.x * 0.5, dp.position.y - 42), 46, 7)
+	if m.go_line.is_empty():
+		txt("Game Over", Vector2(s.x * 0.5, dp.position.y - 42), 46, 7)
 	panel(dp, 34)
 	var lx = dp.position.x + 56
 	var vx = dp.position.x + 400
@@ -587,6 +589,7 @@ func draw_game_over() -> void:
 		for st in stars:
 			if sin(st[0]) >= 0.0:
 				star5(st[1], 12, Color(1.0, 0.88, 0.4))
+	draw_go_line(s, dp)
 	pill(btn("play_again"), "primary", "Play Again", 34, "replay")
 	# step 1: instant retry: a tap anywhere outside the card runs again (Space / R on PC)
 	var pul = 0.55 + 0.35 * sin(float(Time.get_ticks_msec()) / 260.0)
@@ -625,6 +628,50 @@ func draw_game_over() -> void:
 		draw_line(pa, pc, Color.WHITE, 3.0, true)
 		for q in [pa, pb, pc]:
 			draw_circle(q, 6.0, Color.WHITE)
+
+
+func slice5(t: Texture2D, r: Rect2) -> void:
+	## step 5: draw a box picture at any width without bending its ornaments: the two ends and the
+	## middle ornament keep their shape (scaled to the height), the plain parts between them stretch
+	var ts := t.get_size()
+	var k := r.size.y / ts.y
+	var fx := [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+	var fixed_w := ts.x * 0.6 * k
+	var stretch_w := maxf((r.size.x - fixed_w) * 0.5, 0.0)
+	var x := r.position.x
+	for i in 5:
+		var src := Rect2(ts.x * fx[i], 0, ts.x * (fx[i + 1] - fx[i]), ts.y)
+		var w := src.size.x * k if i % 2 == 0 else stretch_w
+		draw_texture_rect_region(t, Rect2(x, r.position.y, w, r.size.y), src)
+		x += w
+
+
+func draw_go_line(s: Vector2, dp: Rect2) -> void:
+	## step 5: the game-over line in the owner's box (ribbon / plate / bubble), popping in over the card
+	if m.go_line.is_empty():
+		return
+	var gl: Dictionary = m.go_line
+	var t: float = m.dead_t - 0.6
+	if t < 0.0:
+		return
+	var k := clampf(t / 0.32, 0.0, 1.0)
+	var pop := 1.0 + 0.18 * sin(k * PI) if k < 1.0 else 1.0        # grows past full size, settles
+	var sc := ease(k, 0.35) * pop
+	var tx = tex.get("line_" + String(gl["box"]))
+	var bh := 104.0
+	var bw := minf(640.0, s.x - 40.0)
+	var c := Vector2(s.x * 0.5, dp.position.y - 22)
+	draw_set_transform(c, sin(t * 9.0) * 0.03 * (1.0 - k), Vector2(sc, sc))
+	var r := Rect2(-bw * 0.5, -bh * 0.5, bw, bh)
+	if tx != null:
+		slice5(tx, r)
+	var col := Color(1.0, 0.42, 0.4) if gl["col"] == "red" else (Color(1.0, 0.86, 0.5) if gl["col"] == "gold" else Color.WHITE)
+	if gl["box"] == "ribbon":
+		col = Color(0.36, 0.17, 0.04)                 # dark text on the gold ribbon
+	var tw := bw * (0.62 if gl["box"] == "ribbon" else 0.8)
+	var yoff := -4.0 if gl["box"] == "ribbon" else 0.0
+	txt_fit(String(gl["text"]), Vector2(0, yoff), tw, 30, 7, col, "c", gl["box"] != "ribbon")
+	draw_set_transform(Vector2.ZERO)
 
 
 func draw_unlock() -> void:
