@@ -13,8 +13,17 @@ var best := 0
 var tutorial_done := false
 var control_mode := "split"      # "split" (Mode A) or "buttons" (Mode B)
 var dead_zone := 0.0             # Mode A: middle part of the screen that ignores touches (D118: Off by default)
-var btn_jump := Rect2(0.03, 0.60, 0.17, 0.32)   # Mode B, fractions of the screen
-var btn_throw := Rect2(0.80, 0.60, 0.17, 0.32)
+# Step 4 (owner's friend): horizontal ovals BELOW the land, so they never cover Gappi or the action.
+# Fractions of the screen. Width / height / see-through are set on the Buttons screen (Settings).
+const BTN_JUMP_DEFAULT := Rect2(0.015, 0.775, 0.20, 0.20)
+const BTN_THROW_DEFAULT := Rect2(0.785, 0.775, 0.20, 0.20)
+var btn_jump := BTN_JUMP_DEFAULT   # Mode B touch areas (Mode A: the same ovals are drawn as a guide)
+var btn_throw := BTN_THROW_DEFAULT
+var btn_alpha := 0.6             # step 4: how see-through the ovals are (0 = hidden, 1 = solid)
+var btn_press := {}              # "jump"/"throw" -> time pressed (ms), for the press animation
+var recharge_total := 0.1
+var tut_jump_told := false
+const FIRST_RUNS_HINTS := 3      # step 4: arrows point at the right oval during the first 3 runs
 var show_debug := false          # dev mode (F3): stage names, death reasons, numbers
 
 # ---------------- run state ----------------
@@ -103,6 +112,7 @@ var batch_report: Array = []     # lines shown on the start screen after a batch
 var batch_quit := false
 var shot_dir := ""              # --shots=DIR: autoplay and save screenshots (a checking tool)
 var shot_t := 0.0
+var shot_state := ""
 var shot_n := 0
 var shot_dead := 0
 var assist := 0.0                # step 1b: help for struggling players this run (0 = none)
@@ -214,6 +224,9 @@ func _ready() -> void:
 	setup_ads()
 	setup_menu_layer()
 	state = "loading"                  # D94: loading picture, then the home screen
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot-state="):
+			shot_state = a.substr(13)       # with --shots: picture one screen (edit, settings, ready, dead)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shots="):
 			# checking tool: godot -- --shots=/some/dir  (the bot plays; pictures are saved; quits)
@@ -358,6 +371,11 @@ func load_save(text := "") -> void:
 	dead_zone = cf.get_value("p", "dead_zone", 0.0)
 	btn_jump = cf.get_value("p", "btn_jump", btn_jump)
 	btn_throw = cf.get_value("p", "btn_throw", btn_throw)
+	btn_alpha = cf.get_value("p", "btn_alpha", btn_alpha)
+	if btn_jump.is_equal_approx(Rect2(0.03, 0.60, 0.17, 0.32)):
+		btn_jump = BTN_JUMP_DEFAULT       # step 4: the old default sat on the land: move it below
+	if btn_throw.is_equal_approx(Rect2(0.80, 0.60, 0.17, 0.32)):
+		btn_throw = BTN_THROW_DEFAULT
 	show_debug = cf.get_value("p", "show_debug", false) and dev_ok()
 	coins_total = cf.get_value("p", "coins_total", 0)
 	air_learned = cf.get_value("p", "air_learned", 0)
@@ -396,6 +414,7 @@ func write_save() -> void:
 	cf.set_value("p", "dead_zone", dead_zone)
 	cf.set_value("p", "btn_jump", btn_jump)
 	cf.set_value("p", "btn_throw", btn_throw)
+	cf.set_value("p", "btn_alpha", btn_alpha)
 	cf.set_value("p", "show_debug", show_debug)
 	cf.set_value("p", "coins_total", coins_total)
 	cf.set_value("p", "air_learned", air_learned)
@@ -583,7 +602,8 @@ func start_tutorial() -> void:
 		seg = x + Tuning.HURDLE_W + Tuning.LAND_FRAC * Tuning.jump_len(v)
 		x = seg + runup
 	tut_finish_x = seg + 2.0
-	show_banner("TAP RIGHT SIDE TO THROW A HOLE")
+	tut_jump_told = false
+	show_banner("TAP RIGHT SIDE TO THROW A HOLE" if control_mode == "split" else "TAP THE HOLE BUTTON TO THROW A HOLE")
 
 
 # ================= world generation =================
@@ -1079,9 +1099,9 @@ func touch_down(index: int, pos: Vector2) -> void:
 				elif fx > 0.5 + dead_zone * 0.5:
 					action = "throw"
 			else:
-				if frac_rect(btn_jump).has_point(pos):
+				if touch_rect(btn_jump).has_point(pos):
 					action = "jump"
-				elif frac_rect(btn_throw).has_point(pos):
+				elif touch_rect(btn_throw).has_point(pos):
 					action = "throw"
 			if action == "":
 				return
@@ -1274,8 +1294,7 @@ func settings_rows() -> Array:
 	var rows := [["set_sound", "Sound"], ["set_music", "Music"], ["set_vib", "Vibration"], ["set_controls", "Controls"]]
 	if control_mode == "split":
 		rows.append(["set_zone", "Middle gap"])
-	else:
-		rows.append(["set_layout", "Move buttons"])
+	rows.append(["set_layout", "Buttons"])       # step 4: size, see-through, place (both modes)
 	rows.append(["set_tutorial", "Tutorial"])
 	if dev_ok():
 		rows.append(["set_debug", "Dev numbers"])   # D117: hidden in exported builds
@@ -1465,8 +1484,9 @@ func ui_press(id: String) -> void:
 			write_save()
 			state = "settings"
 		"edit_reset":
-			btn_jump = Rect2(0.03, 0.60, 0.17, 0.32)
-			btn_throw = Rect2(0.80, 0.60, 0.17, 0.32)
+			btn_jump = BTN_JUMP_DEFAULT
+			btn_throw = BTN_THROW_DEFAULT
+			btn_alpha = 0.6
 
 
 func ads_ok() -> bool:
@@ -1796,7 +1816,52 @@ func frac_rect(r: Rect2) -> Rect2:
 	return Rect2(r.position * s, r.size * s)
 
 
+func touch_rect(r: Rect2) -> Rect2:
+	## step 4: the touch area is 20% bigger than the oval you see (a thumb never misses)
+	var fr := frac_rect(r)
+	return fr.grow_individual(fr.size.x * 0.1, fr.size.y * 0.1, fr.size.x * 0.1, fr.size.y * 0.2)
+
+
+func edit_sliders() -> Array:
+	## step 4: the Buttons screen: see-through, width, height (id, label, rect, value 0..1)
+	var s := get_viewport_rect().size
+	var x0 := s.x * 0.5 - 230.0
+	var out := []
+	var vals := [btn_alpha, inverse_lerp(0.10, 0.32, btn_jump.size.x), inverse_lerp(0.10, 0.30, btn_jump.size.y)]
+	var names := [["alpha", "See-through"], ["w", "Width"], ["h", "Height"]]
+	for i in 3:
+		out.append({"id": names[i][0], "label": names[i][1], "rect": Rect2(x0, 210.0 + i * 70.0, 460.0, 40.0), "v": clampf(vals[i], 0.0, 1.0)})
+	return out
+
+
+func set_edit_slider(id: String, v: float) -> void:
+	v = clampf(v, 0.0, 1.0)
+	if id == "alpha":
+		btn_alpha = v
+		return
+	for which in ["jump", "throw"]:
+		var r: Rect2 = btn_jump if which == "jump" else btn_throw
+		var c := r.get_center()
+		var sz := r.size
+		if id == "w":
+			sz.x = lerpf(0.10, 0.32, v)
+		else:
+			sz.y = lerpf(0.10, 0.30, v)
+		r = Rect2(c - sz * 0.5, sz)
+		r.position.x = clampf(r.position.x, 0.0, 1.0 - r.size.x)
+		r.position.y = clampf(r.position.y, 0.0, 1.0 - r.size.y)
+		if which == "jump":
+			btn_jump = r
+		else:
+			btn_throw = r
+
+
 func edit_start(index: int, pos: Vector2) -> void:
+	for sl in edit_sliders():
+		if sl["rect"].grow(14.0).has_point(pos):
+			edit_drag[index] = {"which": "", "mode": "slider", "id": sl["id"], "rect": sl["rect"]}
+			set_edit_slider(sl["id"], (pos.x - sl["rect"].position.x) / sl["rect"].size.x)
+			return
 	for which in ["jump", "throw"]:
 		var r := frac_rect(btn_jump if which == "jump" else btn_throw)
 		var corner := r.position + r.size
@@ -1812,6 +1877,9 @@ func edit_move(index: int, pos: Vector2) -> void:
 	if not edit_drag.has(index):
 		return
 	var d: Dictionary = edit_drag[index]
+	if d["mode"] == "slider":
+		set_edit_slider(d["id"], (pos.x - d["rect"].position.x) / d["rect"].size.x)
+		return
 	var s := get_viewport_rect().size
 	var r: Rect2 = btn_jump if d["which"] == "jump" else btn_throw
 	if d["mode"] == "move":
@@ -1965,6 +2033,7 @@ func step(dt: float) -> void:
 
 	# ---- actions from input (finger down -> acted on this tick) ----
 	for a in pending:
+		btn_press[a] = Time.get_ticks_msec()        # step 4: the oval squashes and ripples
 		if a == "jump":
 			jbuffer = Tuning.JUMP_BUFFER
 		elif a == "throw":
@@ -2592,6 +2661,7 @@ func do_throw() -> void:
 	if next_x < INF:
 		rech = minf(rech, Tuning.RECHARGE_MAX_FRAC * (next_x - front) / sp)
 	recharge = maxf(rech, Tuning.RECHARGE_MIN)
+	recharge_total = recharge
 
 
 func lock_hole(h: Dictionary) -> void:
@@ -3136,6 +3206,17 @@ func draw_fx_list(v: Dictionary) -> void:
 func shots(delta: float) -> void:
 	## --shots=DIR: start, play with the autopilot, save a picture every 1.2 s and around each crash
 	shot_t += delta
+	if shot_state != "":
+		if shot_t > 0.4 and state != shot_state:
+			if shot_state == "dead":
+				begin()
+				die("TEST", null)
+			else:
+				state = shot_state
+		if shot_t > 1.6:
+			get_viewport().get_texture().get_image().save_png("%s/state_%s.png" % [shot_dir, shot_state])
+			get_tree().quit()
+		return
 	if state == "ready" and shot_t > 0.5:
 		begin()
 	var due := false
@@ -4360,7 +4441,7 @@ func draw_hud(v: Dictionary) -> void:
 	text_l("BEST %d m" % int(maxf(best_m, run_m())), Vector2(20, 28), 22, Color(0.8, 0.8, 0.9))
 	text_l("YOU %d m" % maxi(int(run_m()), 0), Vector2(20, 60), 30, white)
 	text_l("COINS %d" % coins_run, Vector2(20, 94), 20, Color(1, 0.82, 0.2))
-	draw_items_bar(Vector2(20, size.y - 70))
+	draw_items_bar(Vector2(20, 150))        # step 4: top left (the ovals now live at the bottom)
 	if show_debug:
 		if fever_t > 0.0:
 			text("STREAK BONUS x2  %.1f" % fever_t, Vector2(size.x * 0.5, 30), 22, Color(1.0, 0.8, 0.25))
@@ -4394,39 +4475,15 @@ func draw_hud(v: Dictionary) -> void:
 	if combo > 1:
 		text_l("COMBO x%d" % combo, Vector2(20, 122), 20, Color(1, 0.85, 0.2))
 
-	# controls
+	# controls: step 4: horizontal glass ovals under the land (Mode B = the buttons; Mode A = a guide)
 	if state == "play" or state == "edit":
-		if control_mode == "buttons" or state == "edit":
+		for which in ["jump", "throw"]:
+			draw_oval_button(which)
+		if state == "edit":
 			for which in ["jump", "throw"]:
-				var r := frac_rect(btn_jump if which == "jump" else btn_throw)
-				# D128 owner: round buttons from the owner's pictures (no boxes); medium size
-				var bt = btn_tex.get(which)
-				if bt == null:
-					bt = load("res://art/ui/%s.png" % ("btn_jump" if which == "jump" else "btn_hole"))
-					btn_tex[which] = bt
-				var d := minf(r.size.x, r.size.y) * 0.78
-				if bt is Texture2D:
-					draw_texture_rect(bt, Rect2(r.get_center() - Vector2(d, d) * 0.5, Vector2(d, d)), false, Color(1, 1, 1, 0.92))
-				else:
-					draw_circle(r.get_center(), d * 0.5, Color(1, 1, 1, 0.12))
-				if state == "edit":
-					draw_rect(r, Color(1, 1, 1, 0.5), false, 2.0)      # the touch area, only while moving them
-					draw_circle(r.position + r.size, 16, Color(1, 0.8, 0.2))
-		else:
-			# D119 owner: the middle gap is never drawn (no white bar anywhere); it still works if turned on
-			text("JUMP", Vector2(size.x * 0.12, size.y - 30), 18, Color(1, 1, 1, 0.25))
-			text("THROW", Vector2(size.x * 0.88, size.y - 30), 18, Color(1, 1, 1, 0.25))
-		# recharge ring on the throw side
-		var rc := Vector2(size.x - 60, size.y - 90)
-		var rr := 18.0
-		if control_mode == "buttons":
-			# D128: the recharge ring goes around the round hole button
-			var tr := frac_rect(btn_throw)
-			rc = tr.get_center()
-			rr = minf(tr.size.x, tr.size.y) * 0.78 * 0.5 + 6.0
-		draw_arc(rc, rr, 0, TAU, 48, Color(1, 1, 1, 0.15), 4)
-		if recharge <= 0.0:
-			draw_arc(rc, rr, 0, TAU, 48, Color(0.7, 0.4, 1.0), 4)
+				var er := frac_rect(btn_jump if which == "jump" else btn_throw)
+				draw_rect(er, Color(1, 1, 1, 0.35), false, 2.0)      # the area, only while moving them
+				draw_circle(er.position + er.size, 16, Color(1, 0.8, 0.2))
 
 	# tutorial hints
 	if tutorial and state == "play" and rewind_t < 0.0:
@@ -4456,7 +4513,18 @@ func draw_hud(v: Dictionary) -> void:
 
 	# D94: the menus (home, pause, game over, settings, skins) are drawn by scripts/menu.gd
 	if state == "edit":
-		text("Drag a button to move it. Drag the yellow corner to resize.", Vector2(size.x * 0.5, 160), 20, white)
+		text("Drag an oval to move it. Drag the yellow corner to resize it.", Vector2(size.x * 0.5, 160), 20, white)
+		# step 4: sliders: see-through, width, height (both ovals)
+		draw_rect(Rect2(size.x * 0.5 - 260, 186, 520, 228), Color(0.05, 0.05, 0.16, 0.75))
+		for sl in edit_sliders():
+			var sr: Rect2 = sl["rect"]
+			var cy := sr.get_center().y + 8.0
+			text_l(sl["label"], Vector2(sr.position.x, sr.position.y), 18, Color(1, 1, 1, 0.85))
+			draw_rect(Rect2(sr.position.x, cy - 3, sr.size.x, 6), Color(1, 1, 1, 0.18))
+			draw_rect(Rect2(sr.position.x, cy - 3, sr.size.x * sl["v"], 6), Color(0.7, 0.5, 1.0))
+			draw_circle(Vector2(sr.position.x + sr.size.x * sl["v"], cy), 13, Color.WHITE)
+			if sl["id"] == "alpha":
+				text_l("%d%%" % int(round(sl["v"] * 100)), Vector2(sr.end.x - 46, sr.position.y), 18, Color(1, 1, 1, 0.7))
 		for b in ui_buttons():
 			draw_rect(b["rect"], Color(0.25, 0.3, 0.5, 0.95))
 			draw_rect(b["rect"], Color(1, 1, 1, 0.4), false, 2.0)
@@ -4465,38 +4533,124 @@ func draw_hud(v: Dictionary) -> void:
 		text(death_cause, Vector2(size.x * 0.5, 40), 28, Color(1, 0.45, 0.45))
 
 
-func coach_hint(v: Dictionary) -> void:
-	## Air-hole coach (until 3 air holes are passed, saved):
-	## "JUMP + HOLD" when you are 0.25 s from the take-off spot, "THROW!" when the wall is in the Perfect window.
-	if air_learned >= 3:
+func oval_points(c: Vector2, rx: float, ry2: float, cut_x := INF) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 48:
+		var a := TAU * float(i) / 48.0
+		var q := c + Vector2(cos(a) * rx, sin(a) * ry2)
+		q.x = minf(q.x, cut_x)
+		pts.append(q)
+	return pts
+
+
+func draw_oval_button(which: String) -> void:
+	## step 4: a horizontal glass oval with the owner's round icon inside; squash + ripple when pressed;
+	## the hole oval fills with galaxy light from left to right while it recharges
+	var r := frac_rect(btn_jump if which == "jump" else btn_throw)
+	var al := btn_alpha if state != "edit" else maxf(btn_alpha, 0.35)
+	if al <= 0.01:
 		return
-	var size: Vector2 = v["size"]
+	var since := float(Time.get_ticks_msec() - int(btn_press.get(which, -100000))) / 1000.0
+	var held := which == "jump" and jump_held() and state == "play"
+	var pk := clampf(1.0 - since / 0.18, 0.0, 1.0)                  # 1 right after a press -> 0
+	var sx := 1.0 + 0.04 * pk
+	var sy := 1.0 - 0.08 * pk + (0.06 if held else 0.0)
+	var c := r.get_center()
+	var rx := r.size.x * 0.5 * sx
+	var ryy := r.size.y * 0.5 * sy
+	var hot := pk > 0.0 or held
+	var a2 := clampf(al * (1.4 if hot else 1.0), 0.0, 1.0)
+	var violet := Color(0.72, 0.5, 1.0) if which == "throw" else Color(0.45, 0.9, 1.0)
+	draw_colored_polygon(oval_points(c + Vector2(0, 5), rx, ryy), Color(0, 0, 0.05, 0.25 * a2))           # soft shadow
+	draw_colored_polygon(oval_points(c, rx, ryy), Color(0.06, 0.05, 0.18, 0.55 * a2))
+	if which == "throw" and state == "play":
+		var ready := recharge <= 0.0
+		var fill := 1.0 if ready else clampf(1.0 - recharge / maxf(recharge_total, 0.01), 0.0, 1.0)
+		var cut := c.x - rx + 2.0 * rx * fill
+		draw_colored_polygon(oval_points(c, rx * 0.94, ryy * 0.9, cut), Color(violet.r, violet.g, violet.b, (0.38 if ready else 0.2) * a2))
+	draw_polyline(oval_points(c, rx, ryy) + PackedVector2Array([c + Vector2(rx, 0)]), Color(violet.r, violet.g, violet.b, 0.85 * a2), 3.0, true)
+	draw_arc(c + Vector2(0, -ryy * 0.18), 1.0, 0, 0, 2, Color(0, 0, 0, 0))
+	# shine on the top edge
+	var shine := PackedVector2Array()
+	for i in 13:
+		var ang := PI * 1.15 + PI * 0.7 * float(i) / 12.0
+		shine.append(c + Vector2(cos(ang) * rx * 0.86, sin(ang) * ryy * 0.78))
+	draw_polyline(shine, Color(1, 1, 1, 0.35 * a2), 2.0, true)
+	var bt = btn_tex.get(which)
+	if bt == null:
+		bt = load("res://art/ui/%s.png" % ("btn_jump" if which == "jump" else "btn_hole"))
+		btn_tex[which] = bt
+	var d := minf(rx * 2.0, ryy * 2.0) * 0.82
+	if bt is Texture2D:
+		draw_texture_rect(bt, Rect2(c - Vector2(d, d) * 0.5, Vector2(d, d)), false, Color(1, 1, 1, clampf(a2 * 1.3, 0.0, 1.0)))
+	if not DisplayServer.is_touchscreen_available():
+		# PC: the key under the icon
+		var kx := rx * 0.66 if which == "jump" else -rx * 0.66
+		text("SPACE" if which == "jump" else "D", c + Vector2(kx, 0), 16, Color(1, 1, 1, 0.75 * clampf(al * 1.5, 0.3, 1.0)))
+	if pk > 0.0:
+		var rk := 1.0 - pk
+		draw_polyline(oval_points(c, rx * (1.0 + 0.35 * rk), ryy * (1.0 + 0.35 * rk)) + PackedVector2Array([c + Vector2(rx * (1.0 + 0.35 * rk), 0)]), Color(violet.r, violet.g, violet.b, 0.7 * pk), 3.0, true)
+
+
+func button_center(which: String) -> Vector2:
+	return frac_rect(btn_jump if which == "jump" else btn_throw).get_center()
+
+
+func draw_arrow_hint(which: String, label: String, now: bool) -> void:
+	## step 4: a bouncing arrow over the oval to press (tutorial, first runs, air-hole coach)
+	var r := frac_rect(btn_jump if which == "jump" else btn_throw)
+	var c := r.get_center()
+	var bob := sin(float(Time.get_ticks_msec()) / 110.0) * 8.0
+	var tip := Vector2(c.x, r.position.y - 8.0 + bob)
+	var col := Color(1.0, 0.82, 0.3) if which == "jump" else Color(0.82, 0.55, 1.0)
+	var w := 22.0 if now else 16.0
+	draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-w, -w * 1.1), tip + Vector2(-w * 0.4, -w * 1.1),
+		tip + Vector2(-w * 0.4, -w * 2.4), tip + Vector2(w * 0.4, -w * 2.4), tip + Vector2(w * 0.4, -w * 1.1), tip + Vector2(w, -w * 1.1)]), col)
+	text(label, tip + Vector2(0, -w * 2.4 - 20), 30 if now else 22, Color(1, 1, 1, 1.0 if now else 0.85))
+	if now:
+		draw_polyline(oval_points(c, r.size.x * 0.56, r.size.y * 0.58) + PackedVector2Array([c + Vector2(r.size.x * 0.56, 0)]), col, 5.0, true)
+
+
+func coach_hint(v: Dictionary) -> void:
+	## Air-hole coach (until 3 air holes are passed, saved): "JUMP + HOLD" at the take-off spot, then "THROW!".
+	## Step 4: for the first FIRST_RUNS_HINTS runs it also points at the right oval for every wall and jump.
 	var front := px + Tuning.HITBOX_W
 	var sp := maxf(speed, 1.0)
-	for o in objs:
-		if o["t"] != "wall" or not o.get("air", false) or o["passed"] or not o.has("take"):
-			continue
-		var jpos := Vector2(size.x * 0.18, size.y * 0.55)
-		var tpos := Vector2(size.x * 0.82, size.y * 0.55)
-		if control_mode == "buttons":
-			jpos = frac_rect(btn_jump).get_center()
-			tpos = frac_rect(btn_throw).get_center()
-		var to_take: float = (o["take"] - px) / sp
-		var ttc: float = (o["x"] - front) / sp
-		var st: Dictionary = Tuning.stage_at(run_m())
-		if on_ground and to_take > -0.1 and to_take < 0.6:
-			var now := to_take < 0.2
-			draw_arc(jpos, 50.0 + to_take * 120.0, 0, TAU, 48, Color(1.0, 0.8, 0.3, 0.9), 5)
-			text("JUMP + HOLD!" if now else "JUMP + HOLD", jpos, 28 if now else 20, Color.WHITE)
-		elif not on_ground and o["hole"] == null and ttc > 0.0 and ttc < 0.8:
-			var now2: bool = ttc <= st["perfect"] and ttc >= Tuning.HOLE_OPEN_S
-			draw_arc(tpos, 50.0 + ttc * 120.0, 0, TAU, 48, Color(0.8, 0.5, 1.0, 0.9), 5)
-			text("THROW!" if now2 else "THROW", tpos, 30 if now2 else 20, Color.WHITE)
+	var st: Dictionary = Tuning.stage_at(run_m())
+	if air_learned < 3:
+		for o in objs:
+			if o["t"] != "wall" or not o.get("air", false) or o["passed"] or not o.has("take"):
+				continue
+			var to_take: float = (o["take"] - px) / sp
+			var ttc: float = (o["x"] - front) / sp
+			if on_ground and to_take > -0.1 and to_take < 0.6:
+				draw_arrow_hint("jump", "JUMP + HOLD!" if to_take < 0.2 else "JUMP + HOLD", to_take < 0.2)
+				return
+			elif not on_ground and o["hole"] == null and ttc > 0.0 and ttc < 0.8:
+				var now2: bool = ttc <= st["perfect"] and ttc >= Tuning.HOLE_OPEN_S
+				draw_arrow_hint("throw", "THROW!" if now2 else "THROW", now2)
+				return
+			break
+	if runs_done >= FIRST_RUNS_HINTS:
 		return
+	for o in objs:
+		if o.get("passed", false) or o["x"] + o.get("w", 0.0) < px:
+			continue
+		var ttc2: float = (o["x"] - front) / sp
+		if ttc2 < 0.0:
+			continue
+		if o["t"] == "wall" and o["hole"] == null and ttc2 < 0.7 and is_same(find_target(), o):
+			var now3: bool = ttc2 <= st["perfect"] and ttc2 >= Tuning.HOLE_OPEN_S
+			draw_arrow_hint("throw", "THROW!" if now3 else "THROW", now3)
+			return
+		if (o["t"] == "hurdle" or o["t"] == "pit") and on_ground and ttc2 < 0.45:
+			draw_arrow_hint("jump", "JUMP!", ttc2 < 0.25)
+			return
+		if o["t"] in ["wall", "hurdle", "pit"]:
+			return
 
 
 func tutorial_hint(v: Dictionary) -> void:
-	var size: Vector2 = v["size"]
 	var front := px + Tuning.HITBOX_W
 	for o in objs:
 		if o["passed"]:
@@ -4504,20 +4658,15 @@ func tutorial_hint(v: Dictionary) -> void:
 		var ttc: float = (o["x"] - front) / maxf(speed, 1.0)
 		if ttc < 0.0:
 			continue
-		var side := size.x * 0.82 if o["t"] == "wall" else size.x * 0.18
-		var pos := Vector2(side, size.y * 0.55)
-		if control_mode == "buttons":
-			pos = frac_rect(btn_throw if o["t"] == "wall" else btn_jump).get_center()
 		if o["t"] == "wall" and o["hole"] == null and ttc < 1.4:
 			var st: Dictionary = Tuning.stage_at(0.0)
 			var now: bool = ttc <= st["perfect"] and ttc >= Tuning.HOLE_OPEN_S
-			draw_arc(pos, 60.0 + ttc * 60.0, 0, TAU, 48, Color(0.8, 0.5, 1.0, 0.9), 5)
-			text("THROW NOW!" if now else "THROW", pos, 28 if now else 20, Color.WHITE)
-		elif o["t"] == "hurdle" and ttc < 1.0:
-			# D128 owner: one clear hint: a circle closing in where you tap; only at the moment "JUMP!"
-			var now2 := ttc < 0.35
-			draw_arc(pos, 60.0 + ttc * 60.0, 0, TAU, 48, Color(1.0, 0.8, 0.3, 0.9), 5)
-			if now2:
-				draw_circle(pos, 58.0, Color(1.0, 0.8, 0.3, 0.25))
-				text("JUMP!", pos, 30, Color.WHITE)
+			draw_arrow_hint("throw", "THROW NOW!" if now else "THROW", now)
+		elif o["t"] == "hurdle" and ttc < 1.6:
+			# step 4 (owner): a jump prompt before the first hurdle, like the one before the first wall
+			if not tut_jump_told:
+				tut_jump_told = true
+				show_banner("TAP LEFT SIDE TO JUMP  -  HOLD = HIGHER" if control_mode == "split" else "TAP THE JUMP BUTTON  -  HOLD = HIGHER")
+			if ttc < 1.0:
+				draw_arrow_hint("jump", "JUMP!" if ttc < 0.35 else "JUMP", ttc < 0.35)
 		return
