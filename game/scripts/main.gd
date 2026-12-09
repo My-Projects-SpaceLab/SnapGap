@@ -36,7 +36,10 @@ var run_best_chain := 0
 var go_line := {}                # this game over's line: {text, box, col}
 var revenge_next := false
 var revenge := false             # retried within 3 s: x2 points for the first REVENGE_M metres
-const REVENGE_M := 300.0              # when the combo last went up (the chip pops)
+const REVENGE_M := 300.0
+var run_mood := "mixed"          # step 6
+var gauntlet_t := 0.0
+var next_gauntlet_m := 1000.0              # when the combo last went up (the chip pops)
 const FIRST_RUNS_HINTS := 3      # step 4: arrows point at the right oval during the first 3 runs
 var show_debug := false          # dev mode (F3): stage names, death reasons, numbers
 
@@ -582,6 +585,10 @@ func start_run() -> void:
 	speed = Tuning.RUN_START_SPEED     # step 1: already moving (the curve takes over within a second)
 	revenge = revenge_next
 	revenge_next = false
+	var moods: Array = Tuning.MOODS.keys()
+	run_mood = moods[randi() % moods.size()]
+	gauntlet_t = 0.0
+	next_gauntlet_m = Tuning.GAUNTLET_EVERY_M + randf_range(-Tuning.GAUNTLET_JITTER_M, Tuning.GAUNTLET_JITTER_M)
 	if revenge:
 		show_banner("REVENGE RUN  -  x2 POINTS FOR %d m" % int(REVENGE_M))
 	assist = assist_level()
@@ -803,6 +810,8 @@ func pick_section(stage_i: int, zone := "land") -> Dictionary:
 			for d in rr:
 				diff_plan.append(allowed_diff(d, mix))
 		want = diff_plan.pop_front()
+		if gauntlet_t > 0.0:
+			want = allowed_diff("hard", mix)            # step 6: the gauntlet is hard pieces only
 	var pool: Array = []
 	var ws: Array = []
 	var total := 0.0
@@ -978,6 +987,9 @@ func pick_pattern(st: Dictionary, v: float) -> String:
 				w.erase(k)
 	if w.is_empty():
 		return "hop"
+	var mood_w: Dictionary = Tuning.MOODS.get(run_mood, {})
+	for k in w.keys():
+		w[k] = float(w[k]) * float(mood_w.get(k, 1.0))   # step 6: this run's mood
 	return pick(w)
 
 
@@ -2053,6 +2065,8 @@ func step(dt: float) -> void:
 				show_banner("STAGE: " + Tuning.STAGES[si]["name"])
 			last_stage = si
 
+	if not tutorial and test_tpl.is_empty():
+		update_gauntlet(dt)
 	if bot_on and not tutorial:
 		bot_think()
 	if fever_t > 0.0:
@@ -2269,6 +2283,24 @@ func batch_record() -> void:
 		reset_world()
 		return
 	start_run()
+
+
+func update_gauntlet(dt: float) -> void:
+	## step 6: every ~1,000 m: 15 s of hard pieces only, x3 points, a bonus if you live through it
+	if gauntlet_t > 0.0:
+		gauntlet_t -= dt
+		if gauntlet_t <= 0.0:
+			points += Tuning.GAUNTLET_BONUS
+			popup(px, ry + 2.0, "GAUNTLET CLEARED  +%d" % Tuning.GAUNTLET_BONUS, Color(1.0, 0.75, 0.3), 40, true)
+			play("streak_bonus" if sfx.has("streak_bonus") else "bullseye")
+			haptic(Tuning.HAPTIC_BEST)
+			next_gauntlet_m = run_m() + Tuning.GAUNTLET_EVERY_M + randf_range(-Tuning.GAUNTLET_JITTER_M, Tuning.GAUNTLET_JITTER_M)
+	elif run_m() >= next_gauntlet_m:
+		gauntlet_t = Tuning.GAUNTLET_S
+		diff_plan.clear()
+		show_banner("GAUNTLET!  x%d POINTS  -  SURVIVE %d s" % [Tuning.GAUNTLET_MULT, int(Tuning.GAUNTLET_S)])
+		play("speed_up" if sfx.has("speed_up") else "whoosh")
+		kick = Vector2(0, 5)
 
 
 func update_breather(dt: float) -> void:
@@ -2552,7 +2584,7 @@ func coin_hidden(c: Dictionary) -> bool:
 func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 	## D75: turn one coin of the piece just placed into a power-up, when one is due (or out of mercy)
 	var need: int = Tuning.MERCY_DEATHS[0] + (absi(sec_name.hash()) % (Tuning.MERCY_DEATHS[1] - Tuning.MERCY_DEATHS[0] + 1))
-	var mercy: bool = sec_name != "" and test_tpl.is_empty() and int(section_deaths.get(sec_name, 0)) >= need
+	var mercy: bool = sec_name != "" and test_tpl.is_empty() and int(section_deaths.get(sec_name, 0)) >= need and best_m < Tuning.MERCY_BEST_M
 	if not mercy and m < next_power_m:
 		return
 	var spots: Array = []
@@ -2671,6 +2703,8 @@ func do_throw() -> void:
 	var mult := Tuning.FEVER_POINTS if (fever_t > 0.0 or power_t.has("double")) else 1   # double = score x2
 	if revenge and run_m() < REVENGE_M:
 		mult *= 2                                                         # step 5: revenge run
+	if gauntlet_t > 0.0:
+		mult *= Tuning.GAUNTLET_MULT                                      # step 6
 	if grade == "perfect":
 		item_streak += 1
 		if item_streak >= Tuning.ITEM_STREAK:
@@ -3398,7 +3432,15 @@ func shots(delta: float) -> void:
 			get_tree().quit()
 		return
 	if state == "ready" and shot_t > 0.5:
-		begin()
+		var sm := 0.0
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--start-m="):
+				sm = float(a.substr(10))     # checking tool: start the pictured runs at this distance
+		if sm > 0.0:
+			start_at_m(sm)
+			test_tpl = ""
+		else:
+			begin()
 	var due := false
 	if state == "play" and fmod(shot_t, 1.2) < delta:
 		due = true
@@ -4636,6 +4678,12 @@ func draw_top_hud(size: Vector2) -> void:
 		elif left <= maxf(50.0, best_m * 0.2):
 			var pul := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 120.0)
 			text("%d m to BEST" % left, Vector2(cx, 88), 20, Color(gold.r, gold.g, gold.b, pul))
+	if gauntlet_t > 0.0:
+		var gk := gauntlet_t / Tuning.GAUNTLET_S
+		var red := Color(1.0, 0.45, 0.35)
+		text("GAUNTLET  x%d   %d s" % [Tuning.GAUNTLET_MULT, int(ceil(gauntlet_t))], Vector2(cx, 112), 22, red)
+		draw_rect(Rect2(cx - 120, 126, 240, 5), Color(1, 1, 1, 0.15))
+		draw_rect(Rect2(cx - 120, 126, 240 * gk, 5), red)
 	# coins (the coin picture) + crystals, top left
 	if wtex.has("coin_0"):
 		draw_texture_rect(wtex["coin_0"], Rect2(18, 18, 30, 30), false)

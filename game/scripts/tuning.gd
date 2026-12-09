@@ -171,7 +171,7 @@ const POWER_EVERY_M := [140.0, 220.0]   # (old rule, kept for the coin lab)
 # whatever comes next (section or pattern); random type. In the Hard area (from HARD_FROM_M) one every
 # HARD_POWER_M, mostly shields. Mercy: die in the same section MERCY_DEATHS (5-7) times and the next
 # time it comes, a shield waits in it (once, then the count starts again).
-const POWER_SPACING := [200.0, 350.0, 400.0]
+const POWER_SPACING := [350.0, 450.0, 550.0]   # step 6: rarer (was 200 / 350 / 400): power-ups are a prize, not a habit
 const HARD_FROM_M := 2600.0           # step 1: hard area earlier (was 3,500 m)
 const HARD_POWER_M := 500.0
 const HARD_SHIELD_P := 0.6
@@ -188,7 +188,7 @@ const POWER_R := 0.35
 const POWERS := {
 	"magnet": {"time": 7.0, "color": Color(1.0, 0.4, 0.8)},     # pulls coins in
 	"shield": {"time": -1.0, "color": Color(0.4, 1.0, 0.6)},    # protects you until you get hit once
-	"auto": {"time": 7.0, "color": Color(0.75, 0.5, 1.0), "from_m": 1000.0, "from_m_later": 500.0},   # first game: 1,000 m; every game after: 500 m   # Perfect holes by themselves, on the ground or in a jump (you still jump)
+	"auto": {"time": 7.0, "color": Color(0.75, 0.5, 1.0), "from_m": 1000.0, "from_m_later": 1000.0},   # step 6: always from 1,000 m (was 500 after the first game)   # first game: 1,000 m; every game after: 500 m   # Perfect holes by themselves, on the ground or in a jump (you still jump)
 	"double": {"time": 7.0, "color": Color(1.0, 0.85, 0.2)},   # score x2 (and coins x2)
 }
 const POWER_LABELS := {"magnet": "M", "shield": "S", "auto": "A", "double": "x2"}
@@ -202,7 +202,7 @@ const SHIELD_INVULN_S := 0.6
 const SHIELD_RESCUE_S := 2.0
 const SHIELD_BOUNCE_V := 10.5
 const SHIELD_SLOW := 0.75
-const SHIELD_RECOVER_S := 35.0
+const SHIELD_RECOVER_S := 15.0        # step 6: the safe slow time after a shield save (was 35 s)
 
 # ============================ STREAK BONUS ============================
 const FEVER_STREAK := 5               # Perfects in a row
@@ -283,15 +283,31 @@ const ASSIST_SPEED := 0.06            # speed -6% at full help
 const ASSIST_SHORT_RUNS := 3
 const ASSIST_SHORT_M := 150.0
 const ASSIST_STREAK_BONUS := 0.5      # +50% more help for the next run after a streak of short runs
+# ============================ TENSION (step 6) ============================
+# GAUNTLET: every ~1,000 m (random +-150 m) a 15 s stretch of hard pieces only, x3 points, a bonus at the end.
+const GAUNTLET_EVERY_M := 1000.0
+const GAUNTLET_JITTER_M := 150.0
+const GAUNTLET_S := 15.0
+const GAUNTLET_MULT := 3
+const GAUNTLET_BONUS := 100
+# Run moods: every run favours one kind of piece in its patterns, so no two runs feel the same.
+const MOODS := {
+	"walls": {"wall": 1.6, "double": 1.6, "triple": 1.6, "wide": 1.4, "wood": 1.4, "red": 1.4, "big": 1.4},
+	"air": {"air_hole": 1.8, "bridge": 1.8, "air_double": 1.8, "spring": 1.5, "hurdle_wall": 1.8},
+	"leaps": {"leap": 1.7, "leap_hole": 1.6, "hole_leap": 1.6, "bricks": 1.5, "stairs": 1.5, "brick_gap": 1.5},
+	"mixed": {},
+}
+const MERCY_BEST_M := 600.0           # step 6: the mercy shield is only for players still learning (best under this)
+
 # ============================ INSTANT RETRY (step 1) ============================
 const RETRY_TAP_S := 0.25             # after a crash, a tap anywhere (not on a button) starts again after this
 
 # ============================ BREATHERS (speed dip) ============================
 const BREATHER_FIRST_M := 450.0
 const BREATHER_EVERY_M := 450.0
-const BREATHER_DIP := 0.05
+const BREATHER_DIP := 0.10            # step 6: a breather you can feel (was 5%)
 const BREATHER_DOWN_S := 1.0
-const BREATHER_HOLD_S := 10.0
+const BREATHER_HOLD_S := 4.0          # step 6: short and real (was 10 s at 5%)
 const BREATHER_UP_S := 3.0
 
 # ============================ TEST TOOLS ============================
