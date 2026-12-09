@@ -3438,7 +3438,6 @@ func shots(delta: float) -> void:
 				sm = float(a.substr(10))     # checking tool: start the pictured runs at this distance
 		if sm > 0.0:
 			start_at_m(sm)
-			test_tpl = ""
 		else:
 			begin()
 	var due := false
