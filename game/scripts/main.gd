@@ -2628,8 +2628,6 @@ func do_throw() -> void:
 
 	var hy: float = ry + Tuning.HITBOX_H * 0.5
 	belly_t = 0.25                                       # the hole comes out of the belly galaxy
-	# step 2 (owner's friend): you SEE the hole fly from Gappi's belly to the wall
-	add_fx("comet", px + Tuning.HITBOX_W * 0.6, hy, 0.24, {"x1": o["x"], "y1": hy})
 	if grade != "perfect":
 		haptic(Tuning.HAPTIC_THROW)
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
@@ -2674,7 +2672,7 @@ func do_throw() -> void:
 			points += 5 * combo * mult
 			# step 2: the Perfect pops right at Gappi, big, with a gold ring and a tiny buzz
 			popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 1.9, "PERFECT x%d" % combo if combo > 1 else "PERFECT", Color(1.0, 0.85, 0.2), 38, true)
-			sparkle(px + Tuning.HITBOX_W * 0.5, ry + 0.9)          # the owner's sparkle art, not a drawn ring
+			sparkle(px + Tuning.HITBOX_W * 0.5, ry + 0.9, 0.25)    # owner: small
 			haptic(Tuning.HAPTIC_PERFECT)
 			if sfx.has("perfect_5"):
 				play("perfect_%d" % clampi(combo, 1, 5), 1.0 + 0.03 * maxf(combo - 5, 0))   # step 3: 5 rising Perfect sounds
@@ -2867,7 +2865,7 @@ func near_miss_check(o: Dictionary) -> void:
 		points += Tuning.NEAR_MISS_POINTS * (2 if power_t.has("double") else 1)
 		var cx2 := px + Tuning.HITBOX_W * 0.5
 		popup(cx2 + 0.4, ry + 2.1, "CLOSE!  +%d" % Tuning.NEAR_MISS_POINTS, Color(1.0, 0.45, 0.85), 44, true)
-		sparkle(cx2, ry + 0.9)
+		sparkle(cx2, ry + 0.9, 0.3)
 		haptic(Tuning.HAPTIC_CLOSE)
 		if close_chain >= Tuning.CLOSE_CHAIN and fever_t <= 0.0 and not tutorial:
 			close_chain = 0
@@ -3235,20 +3233,6 @@ func draw_fx_list(v: Dictionary) -> void:
 				c.a = 0.9 * (1.0 - k)
 				var rr: float = lerpf(f["r0"], f["r1"], 1.0 - (1.0 - k) * (1.0 - k)) * ppm
 				draw_arc(w2s(v, f["x"], f["y"]), rr, 0.0, TAU, 40, c, 4.0 * (1.0 - k) + 1.0, true)
-			"comet":
-				# the owner's magic stream (art/world/fx_magic.png) pours from Gappi's belly to the wall,
-				# grows out in 70 ms, then fades
-				if not wtex.has("fx_magic"):
-					continue
-				var mt: Texture2D = wtex["fx_magic"]
-				var a := w2s(v, f["x"], f["y"])
-				var b := w2s(v, f["x1"], f["y1"])
-				var grow := clampf(f["t"] / 0.07, 0.0, 1.0)
-				var fade := 1.0 - clampf((f["t"] - 0.07) / maxf(f["life"] - 0.07, 0.01), 0.0, 1.0)
-				var full_w := maxf(b.x - a.x, 1.0)
-				var hgt := 1.5 * ppm
-				var src := Rect2(0, 0, mt.get_width() * grow, mt.get_height())
-				draw_texture_rect_region(mt, Rect2(a.x, a.y - hgt * 0.5, full_w * grow, hgt), src, Color(1, 1, 1, fade))
 			"flash":
 				var r := wrect(v, f["x"], f["y"], f["w"], Tuning.WALL_H)
 				draw_rect(r, Color(1, 1, 1, 0.55 * (1.0 - k)))
@@ -3721,10 +3705,10 @@ func update_sky_fx(delta: float) -> void:
 	sky_fx = keep
 
 
-func sparkle(x: float, y: float) -> void:
+func sparkle(x: float, y: float, sc := 0.6) -> void:
 	## D87: the sparkle burst (new best, crystals, evolving)
 	var v := view()
-	sky_fx.append({"k": "fx_sparkles", "p": w2s(v, x, y), "vel": Vector2(0, -20), "t": 0.0, "life": 0.9, "s": 0.6})
+	sky_fx.append({"k": "fx_sparkles", "p": w2s(v, x, y), "vel": Vector2(0, -20), "t": 0.0, "life": 0.9 if sc >= 0.5 else 0.5, "s": sc})
 
 
 func draw_pit(v: Dictionary, p: Dictionary) -> void:
@@ -4468,36 +4452,44 @@ func draw_runner_drawn(v: Dictionary) -> void:
 
 
 func draw_top_hud(size: Vector2) -> void:
-	## step 4b HUD: your distance big in the top centre, a thin line filling toward your BEST
-	## ("42 m to BEST" when close), the combo as a gold chip next to it; coins + crystals top left
+	## owner: BEST and YOU side by side in the top centre (quick to compare, like a high score);
+	## once you pass your best, BEST runs along with you (green). A thin line fills toward BEST;
+	## "42 m to BEST" when close. The combo is a gold chip after your number. Coins + crystals top left.
 	var rm := maxi(int(run_m()), 0)
 	var cx := size.x * 0.5
-	var dist_s := "%d m" % rm
-	text(dist_s, Vector2(cx + 2, 40), 44, Color(0.03, 0.02, 0.1, 0.55))
-	text(dist_s, Vector2(cx, 37), 44, Color.WHITE)
+	var beat := passed_best or best_m <= 0.0
+	var best_now := maxi(int(best_m), rm) if beat else int(best_m)
+	var gold := Color(1.0, 0.84, 0.35)
+	var green := Color(0.5, 1.0, 0.6)
+	var best_s := "BEST %d" % best_now
+	var you_s := "%d m" % rm
+	var bw := font.get_string_size(best_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	var yw := font.get_string_size(you_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+	var x0 := cx - (bw + 30.0 + yw) * 0.5
+	var bcol := green if (passed_best and not tutorial) else gold
+	text_l(best_s, Vector2(x0 + 2, 41), 26, Color(0.03, 0.02, 0.1, 0.55))
+	text_l(best_s, Vector2(x0, 39), 26, bcol)
+	var yx := x0 + bw + 30.0
+	text_l(you_s, Vector2(yx + 2, 39), 44, Color(0.03, 0.02, 0.1, 0.55))
+	text_l(you_s, Vector2(yx, 37), 44, Color.WHITE)
 	if combo > 1:
-		var dw := font.get_string_size(dist_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
 		var since := run_time - combo_t
 		var cs := 1.0 + 0.35 * clampf(1.0 - since / 0.15, 0.0, 1.0)
-		var cpos := Vector2(cx + dw * 0.5 + 34, 38)
+		var cpos := Vector2(yx + yw + 30, 38)
 		draw_circle(cpos, 21 * cs, Color(1.0, 0.78, 0.25, 0.95))
 		text("x%d" % combo, cpos, int(19 * cs), Color(0.25, 0.12, 0.02))
 	if not tutorial and best_m > 50.0:
-		var bw := 300.0
-		var bx := cx - bw * 0.5
+		var lw := 300.0
+		var lx := cx - lw * 0.5
 		var k := clampf(run_m() / best_m, 0.0, 1.0)
-		draw_rect(Rect2(bx, 66, bw, 6), Color(1, 1, 1, 0.16))
-		var gold := Color(1.0, 0.84, 0.35)
-		var green := Color(0.5, 1.0, 0.6)
-		draw_rect(Rect2(bx, 66, bw * k, 6), green if passed_best else gold)
+		draw_rect(Rect2(lx, 66, lw, 6), Color(1, 1, 1, 0.16))
+		draw_rect(Rect2(lx, 66, lw * k, 6), green if passed_best else gold)
 		var left := int(best_m - run_m())
 		if passed_best:
 			text("NEW BEST  +%d m" % int(run_m() - best_m), Vector2(cx, 88), 18, green)
 		elif left <= 300:
 			var pul := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 120.0)
 			text("%d m to BEST" % left, Vector2(cx, 88), 20, Color(gold.r, gold.g, gold.b, pul))
-		else:
-			text("BEST %d m" % int(best_m), Vector2(cx, 88), 16, Color(1, 1, 1, 0.55))
 	# coins (the coin picture) + crystals, top left
 	if wtex.has("coin_0"):
 		draw_texture_rect(wtex["coin_0"], Rect2(18, 18, 30, 30), false)
