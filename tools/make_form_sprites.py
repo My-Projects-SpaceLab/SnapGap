@@ -24,6 +24,7 @@ from make_sprites import belly  # noqa: E402
 import paint_form_skin  # noqa: E402
 
 OUT = os.path.join(HERE, "..", "game", "art", "gappi", "gapster")
+RAW = os.path.join(HERE, "..", "art_source", "gapster_raw")       # not in the game: source for the skins
 RUN_H_M = 1.12          # Gapster runs a little taller than Gappi (1.05 m): he has evolved
 ART_PPM = 128.0         # D137: same as Gappi: less shrinking in the game = sharper (was 256)
 SKINS = [("coral", 0.036, 1.0, 1.17, 0.02, False), ("lime", 0.238, 0.95, 1.13, 0.02, False),
@@ -85,6 +86,7 @@ def main():
     # owner (D136): the big, sharp leap for the whole jump; dizzy = the game-over card picture; the win
     # pose = the home picture (both already clean in every skin: art/forms/gapster_*_<skin>.png)
     FORMS = os.path.join(HERE, "..", "game", "art", "forms")
+    HOME_FUR = paint_form_skin.fur_values(os.path.join(FORMS, "gapster_stand.png"))
     dizzy = Image.open(os.path.join(FORMS, "gapster_dizzy.png")).convert("RGBA")
     stand = Image.open(os.path.join(FORMS, "gapster_stand.png")).convert("RGBA")
     card = {"dazed": "gapster_dizzy", "dazed_head": "gapster_dizzy", "dazed_flat": "gapster_dizzy",
@@ -125,6 +127,11 @@ def main():
             anchor = {"x": round(im.width / 2, 1), "y": float(im.height), "on": "feet"}
         im = finish(im)
         im.save(os.path.join(OUT, name + ".png"))
+        os.makedirs(RAW, exist_ok=True)
+        im.save(os.path.join(RAW, name + ".png"))       # the skins are painted from the drawn colours
+        if name not in card:
+            # D138 owner: the same colour depth, light and shadow as the home picture
+            paint_form_skin.paint(os.path.join(OUT, name + ".png"), os.path.join(OUT, name + ".png"), 0.5, 1, 1, 0, None, False, HOME_FUR)
         meta["sprites"][name] = {"w": im.width, "h": im.height, "anchor": anchor}
         print(f"{name:10} {im.width:4}x{im.height:<4} anchor {anchor}")
     rb = [(meta["sprites"]["run_%d" % (i + 1)]["h"] - meta["sprites"]["run_%d" % (i + 1)]["anchor"]["y"]) / ART_PPM for i in range(len(run))]
@@ -143,7 +150,7 @@ def main():
                 w, h = meta["sprites"][name]["w"], meta["sprites"][name]["h"]
                 finish(src.resize((w, h), Image.LANCZOS)).save(os.path.join(d, name + ".png"))
                 continue
-            paint_form_skin.paint(os.path.join(OUT, name + ".png"), os.path.join(d, name + ".png"), hue, s_k, v_k, s_add, None, ears)
+            paint_form_skin.paint(os.path.join(RAW, name + ".png"), os.path.join(d, name + ".png"), hue, s_k, v_k, s_add, None, ears)
         print("skin", sk, "done")
 
 

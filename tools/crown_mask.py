@@ -50,7 +50,7 @@ def crown_mask(path):
     cv2.grabCut(np.ascontiguousarray(rgb[y0:y1, x0:x1][..., ::-1]), sub, None, bg, fg, 8, cv2.GC_INIT_WITH_MASK)
     out = np.zeros((H, W), bool)
     out[y0:y1, x0:x1] = (sub == cv2.GC_FGD) | (sub == cv2.GC_PR_FGD)
-    out = ndimage.binary_fill_holes(out) & vis
+    out = ndimage.binary_fill_holes(ndimage.binary_closing(out, structure=np.ones((7, 7)))) & vis   # no tiny gaps
     # the pale glow painted around the crown, between the crystals and the empty background
     rg = max(4, int(round(16 * H / 720.0)))
     glow = vis & ndimage.binary_dilation(out, iterations=rg) & ndimage.binary_dilation(~vis, iterations=max(3, rg * 3 // 4)) & ~out & (v > 0.72) & (s < 0.3)
@@ -61,6 +61,10 @@ def crown_mask(path):
         above = yy < (bottom[None, :] - 2)
         r = max(4, int(round(18 * H / 720.0)))            # smaller pictures (gameplay frames): smaller reach
         glow |= vis & ~out & above & ndimage.binary_dilation(out, iterations=r) & (v > 0.74) & (s < 0.3)
+        # pale crystals (white / lavender / pink) next to the crown: anything up there that is not teal fur
+        rgbf = rgb.astype(float) / 255.0
+        teal = (rgbf[..., 1] > rgbf[..., 0] + 0.06) & (s > 0.2)
+        glow |= vis & ~out & above & ndimage.binary_dilation(out, iterations=r * 3) & (v > 0.7) & ~teal
     return out, glow
 
 

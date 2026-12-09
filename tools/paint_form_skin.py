@@ -27,7 +27,7 @@ def hsv_to_rgb(hsv):
         out[sel] = np.stack([a[sel], b[sel], c[sel]], -1)
     return out
 
-def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
+def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False, match=None):
     im = np.array(Image.open(src).convert('RGBA')).astype(float) / 255
     rgb, a = im[..., :3], im[..., 3]
     H, W = a.shape
@@ -80,6 +80,32 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
     w = np.clip((0.76 - h) / 0.04, 0, 1) * np.clip((h - 0.28) / 0.05, 0, 1)
     w = np.where(s < 0.06, 1.0, w)                     # near-grey fur highlights / shadows too
     w = w * vis * (~protect)
+    # D138: dark grey / black lines (swirl eyes, mouth, outlines) are never recoloured: they stay crisp
+    w = w * np.where(s < 0.3, np.clip((v - 0.38) / 0.17, 0, 1), 1.0)
+    # D138: near the crown only clear teal fur changes; pale / white / pink crystal bits keep their colour
+    if cm.any():
+        cy1 = np.where(cm)[0].max() + 3
+        zk = H / 720.0
+        zone = (yy <= cy1) & ndimage.binary_dilation(cm, iterations=max(3, int(25 * zk)))
+        tealfur = (h > 0.42) & (h < 0.545) & (s > 0.09)
+        w = np.where(zone & ~tealfur, 0.0, w)
+        # small coloured islands up there (inside crystals) keep the crystal's own colour
+        isl = (w > 0.05) & zone
+        li, ni = ndimage.label(isl)
+        if ni:
+            si_ = ndimage.sum(isl, li, range(1, ni + 1))
+            w = np.where(np.isin(li, [i + 1 for i in range(ni) if si_[i] < max(6, 200 * zk * zk)]), 0.0, w)
+    # tiny spots (< 80 px) that the crown almost surrounds are crown: they keep their colour
+    ch = w > 0.2
+    labc, nc = ndimage.label(ch)
+    if nc:
+        szc = ndimage.sum(ch, labc, range(1, nc + 1))
+        near_c = ndimage.binary_dilation(cm, iterations=4)
+        for i in np.nonzero(szc < 80)[0]:
+            comp = labc == (i + 1)
+            ring = ndimage.binary_dilation(comp, iterations=2) & ~comp & vis
+            if ring.any() and (cm[ring].mean() > 0.5 or near_c[comp].mean() > 0.9):
+                w = np.where(comp, 0.0, w)
     w = np.minimum(w, 1.0 - 0.5 * (ndimage.binary_dilation(cm, iterations=1) & ~cm))   # soft 1 px seam at the crown
     # hue: teal -> target; the purple side of the band goes to purple the long way round (never via teal)
     tgt = hue % 1.0
@@ -90,6 +116,21 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
     ns = np.clip(s * sk + sadd, 0, 1)
     ns = np.where(v < 0.97, np.maximum(ns, 0.16 * min(sk + sadd * 4, 1.0)), ns)   # grey nose / highlights get a soft tint
     nv = np.clip(v * vk, 0, 1)
+    if match is not None:
+        # D138 owner: same colour depth, light and shadow as the home picture (match = its fur values):
+        # every fur pixel keeps its rank, its colour comes from the same rank in the home picture
+        # the pink blush and near-white light on the fur keep their own colour (no blotches)
+        w = w * np.clip((rgb[..., 1] - rgb[..., 0] - 0.05) / 0.08, 0, 1)
+        fur = (w > 0.9)
+        if fur.sum() > 50:
+            mh, ms, mv = match
+            def qmap(x, ref_vals):
+                src_sorted = np.sort(x[fur])
+                ranks = np.searchsorted(src_sorted, x) / max(len(src_sorted) - 1, 1)
+                return np.interp(np.clip(ranks, 0, 1), np.linspace(0, 1, len(ref_vals)), ref_vals)
+            nh = h + (np.median(mh) - np.median(h[fur]))
+            ns = qmap(s, np.sort(ms))
+            nv = qmap(v, np.sort(mv))
     newc = hsv_to_rgb(np.stack([nh, ns, nv], -1))
     # inner ear purple: tint gently towards the new colour so it belongs to it
     out = rgb * (1 - w[..., None]) + newc * w[..., None]
@@ -111,6 +152,14 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
         light = (out.max(-1) > near_c.max(-1) + 0.04)[..., None]       # only where the edge is lighter
         out = np.where((ring[..., None] & light), near_c, out)
     Image.fromarray((np.concatenate([np.clip(out, 0, 1), a[..., None]], -1) * 255 + 0.5).astype(np.uint8)).save(dst)
+
+def fur_values(path):
+    """hue, saturation, value of the fur in a picture (the reference for match)"""
+    im = np.array(Image.open(path).convert('RGBA')).astype(float) / 255
+    hsv = rgb_to_hsv(im[..., :3]); h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    f = (im[..., 3] > 0.9) & (h > 0.42) & (h < 0.54) & (s > 0.12)
+    return h[f], s[f], v[f]
+
 
 if __name__ == '__main__':
     a = sys.argv
