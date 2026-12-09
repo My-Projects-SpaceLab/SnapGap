@@ -95,6 +95,9 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False, match=None):
     w = np.clip((0.76 - h) / 0.04, 0, 1) * np.clip((h - 0.28) / 0.05, 0, 1)
     w = np.where(s < 0.06, 1.0, w)                     # near-grey fur highlights / shadows too
     w = w * vis * (~protect)
+    # D139: pink paw pads, nose and blush keep their own pink on every skin
+    pinkish = ((h < 0.06) | (h > 0.88)) & (s > 0.14) & (rgb[..., 0] > rgb[..., 1] + 0.06)
+    w = w * (1.0 - ndimage.gaussian_filter(pinkish.astype(float), 0.8))
     # D138: dark grey / black lines (swirl eyes, mouth, outlines) are never recoloured: they stay crisp
     w = w * np.where(s < 0.16, np.clip((v - 0.38) / 0.17, 0, 1), 1.0)   # only real grey/black lines; dark teal fur shadow still changes
     # D138: near the crown only clear teal fur changes; pale / white / pink crystal bits keep their colour
