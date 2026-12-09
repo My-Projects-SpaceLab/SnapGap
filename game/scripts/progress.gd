@@ -5,97 +5,166 @@ extends RefCounted
 ## Saved as one dictionary (to_dict / from_dict) in the save file.
 
 # ---------------- badges ----------------
-# tab: journey / skill / collector / secret. stat: what it counts. levels: the numbers to reach.
-# names: one name per level. art: picture prefix (art/badges/<art><i>.png) or a list of pictures.
+# D132 (owner): badge rules v2. Fewer levels, each one means something.
+# tab: journey / skill / explorer / collector / secret. stat: what it counts. levels: the numbers to reach.
+# names: one name per level. art: one picture per level (art/badges/<name>.png).
+# tiers: one per level: common / rare / epic / legendary / funny (sound + coins). quiet: no popup.
 # reveal: games played before the badge is shown (0 = from the start). Secret badges show "?" until earned.
+# Pictures marked "borrowed" belong to an older level that is not used now (until the owner makes new art).
+const BADGE_VERSION := 2
 const BADGES = [
+	# ---- Journey: how far, how loyal ----
 	{"id": "starpath", "name": "Starpath", "tab": "journey", "stat": "best_run_m", "reveal": 0,
-		"levels": [500, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000],
-		"names": ["First Light", "Frostborn", "Into the Violet", "Crystal Heart", "Stoneglow", "Moonshore", "Tidewalker", "Starseeker", "Skyborne"],
-		"art": "starpath_", "what": "metres in one run"},
-	{"id": "regular", "name": "Galaxy Regular", "tab": "journey", "stat": "games", "reveal": 0,
-		"levels": [5, 25, 50, 100, 250, 500, 1000],
-		"names": ["Welcome, Runner", "Getting Hooked", "Part of the Galaxy", "Star Regular", "Moon Resident", "Galaxy Hero", "Living Legend"],
-		"art": "regular_", "what": "games played"},
-	{"id": "moon", "name": "Moon Calendar", "tab": "journey", "stat": "days", "reveal": 5,
-		"levels": [10, 30, 60, 100],
-		"names": ["Ten Bright Nights", "Moon Friend", "Moon Companion", "Hundred Moons"],
-		"art": "moon_", "what": "days played"},
+		"levels": [1000, 2500, 4000, 5000, 7000, 10000],
+		"names": ["Frostborn", "Into the Violet", "Stoneglow", "Moonshore", "Starseeker", "Skyborne"],
+		"tiers": ["common", "common", "rare", "rare", "epic", "legendary"],
+		"art": ["starpath_1", "starpath_2", "starpath_4", "starpath_5", "starpath_7", "starpath_8"], "what": "metres in one run"},
+	{"id": "regular", "name": "Galaxy Regular", "tab": "journey", "stat": "games", "reveal": 0, "quiet": true,
+		"levels": [50, 250, 1000],
+		"names": ["Part of the Galaxy", "Moon Resident", "Living Legend"],
+		"tiers": ["common", "common", "common"],
+		"art": ["regular_2", "regular_4", "regular_6"], "what": "games played"},
+	{"id": "moon", "name": "Moon Calendar", "tab": "journey", "stat": "days", "reveal": 5, "quiet": true,
+		"levels": [7, 30, 100],
+		"names": ["Seven Bright Nights", "Moon Friend", "Hundred Moons"],
+		"tiers": ["common", "common", "rare"],
+		"art": ["moon_0", "moon_1", "moon_3"], "what": "days played"},
 	{"id": "streak", "name": "Day Streak", "tab": "journey", "stat": "best_streak", "reveal": 5,
-		"levels": [3, 7, 15, 21, 30],
-		"names": ["Spark Streak", "Shining Week", "Loyal Star", "Moon Bond", "Eternal Orbit"],
-		"art": "streak_", "what": "days in a row"},
+		"levels": [7, 14, 30, 60],
+		"names": ["Shining Week", "Loyal Star", "Moon Bond", "Eternal Orbit"],
+		"tiers": ["common", "rare", "rare", "epic"],
+		"art": ["streak_1", "streak_2", "streak_3", "streak_4"], "what": "days in a row"},
 	{"id": "crown", "name": "Crystal Crown", "tab": "journey", "stat": "crystals", "reveal": 10,
-		"levels": [30, 50, 70],
-		"names": ["Gapster: Awakened", "Rising Crystal", "Gaplord: Crowned in Light"],
-		"art": "crown_", "what": "crystals"},
+		"levels": [50, 80],
+		"names": ["Gapster: Awakened", "Gaplord: Crowned in Light"],
+		"tiers": ["rare", "epic"],
+		"art": ["crown_0", "crown_2"], "what": "crystals"},
+	# ---- Skill: proof you are good ----
 	{"id": "snapchain", "name": "Snap Chain", "tab": "skill", "stat": "best_chain", "reveal": 0,
-		"levels": [10, 25, 40, 70],
+		"levels": [15, 30, 50, 80],
 		"names": ["In the Zone", "Flow State", "Snapstorm", "Pure Rhythm"],
+		"tiers": ["rare", "rare", "epic", "legendary"],
 		"art": ["snapchain_1", "snapchain_2", "snapchain_3", "snapchain_4"], "what": "Perfects in a row"},
-	{"id": "gapwalker", "name": "Gapwalker", "tab": "skill", "stat": "holes", "reveal": 0,
-		"levels": [25, 100, 250, 500, 1000, 2000, 3500, 5000, 7500, 10000],
-		"names": ["First Doorway", "Gap Explorer", "Wall Breaker", "Portal Runner", "Thousand Doors", "Rift Rider", "Gapmaster", "Wallsplitter", "Portal Legend", "Keeper of Gaps"],
-		"art": "gapwalker_", "what": "holes passed"},
-	{"id": "perfect", "name": "Perfect Pulse", "tab": "skill", "stat": "perfects", "reveal": 5,
-		"levels": [50, 200, 500, 1000, 2500, 5000],
-		"names": ["Sharp Eyes", "Golden Touch", "Born Precise", "Snap Virtuoso", "Timekeeper", "Heart of the Snap"],
-		"art": "perfect_", "what": "Perfects"},
-	{"id": "whisker", "name": "Whisker Escape", "tab": "skill", "stat": "escapes", "reveal": 5,
-		"levels": [1, 10, 50, 150, 300, 500, 1000],
-		"names": ["Phew!", "Brave Whiskers", "Daredevil", "Snap Dancer", "Edgewalker", "Fearless Heart", "Master of the Last Second"],
-		"art": "whisker_", "what": "escapes just before the snap"},
-	{"id": "sky", "name": "Sky Slipper", "tab": "skill", "stat": "air_holes", "reveal": 15,
-		"levels": [10, 50, 150, 300, 500],
-		"names": ["Lift Off", "Cloud Hopper", "Sky Weaver", "Starflyer", "Lord of the Air"],
-		"art": "sky_", "what": "jump holes passed"},
-	{"id": "glass", "name": "Glass Whisperer", "tab": "skill", "stat": "glass", "reveal": 15,
-		"levels": [50, 200, 500],
-		"names": ["Glass Breaker", "Glass Cutter", "Crystal Phantom"],
-		"art": "glass_", "what": "glass walls passed"},
-	{"id": "mushroom", "name": "Mushroom Bounce", "tab": "skill", "stat": "springs", "reveal": 5,
-		"levels": [10, 25, 100, 300],
-		"names": ["Tiny Hop", "Boing!", "Spring Hero", "Bounce King"],
-		"art": "mushroom_", "what": "springs used"},
-	{"id": "crumble", "name": "Crumbling Courage", "tab": "skill", "stat": "crumbles", "reveal": 5,
-		"levels": [50, 100, 300],
-		"names": ["Light Feet", "Never Look Down", "Fearless Feather"],
-		"art": "crumble_", "what": "crumbling bricks crossed"},
-	{"id": "bubble", "name": "Bubble Guard", "tab": "skill", "stat": "shield_saves", "reveal": 15,
-		"levels": [10, 30, 75, 100],
-		"names": ["Safe Bubble", "Bubble Keeper", "Guardian Heart", "Unbreakable"],
-		"art": "bubble_", "what": "saved by the shield"},
-	{"id": "thuds", "name": "Thuds", "tab": "skill", "stat": "bonks", "reveal": 15,
-		"levels": [50, 150, 250, 500],
-		"names": ["Thud!", "Hard Knock", "Head-to-Wall", "Wall Breaker"],
-		"art": "thuds_", "what": "bonks"},
-	{"id": "treasury", "name": "Orbit Treasury", "tab": "collector", "stat": "coins_earned", "reveal": 0,
-		"levels": [500, 1500, 5000, 10000, 25000, 50000],
-		"names": ["Lucky Paws", "Shimmer Saver", "Star Hoarder", "Comet Banker", "Galaxy Tycoon", "Golden Orbit"],
-		"art": "treasury_", "what": "coins in total"},
+	{"id": "whisker", "name": "Whisker Escape", "tab": "skill", "stat": "best_run_close", "reveal": 5,
+		"levels": [5, 10, 20],
+		"names": ["Phew!", "Edgewalker", "Master of the Last Second"],
+		"tiers": ["rare", "epic", "epic"],
+		"art": ["whisker_0", "whisker_3", "whisker_6"], "what": "CLOSE! calls in one run"},
+	{"id": "goldsnap", "name": "Gold Snapper", "tab": "skill", "stat": "gold_perfects", "reveal": 10,
+		"levels": [5, 25, 100],
+		"names": ["Golden Paws", "Gold Hunter", "King of Gold"],
+		"tiers": ["rare", "epic", "legendary"],
+		"art": ["perfect_1", "perfect_4", "treasury_5"], "what": "Perfects on gold walls"},   # borrowed pictures
+	{"id": "gauntlet", "name": "Gauntlet Survivor", "tab": "skill", "stat": "gauntlets", "reveal": 10,
+		"levels": [1, 5, 25],
+		"names": ["Still Standing", "Iron Whiskers", "Unbreakable Run"],
+		"tiers": ["rare", "epic", "legendary"],
+		"art": ["starpath_0", "starpath_6", "starpath_3"], "what": "gauntlets survived"},       # borrowed pictures
+	{"id": "madness", "name": "Madness", "tab": "skill", "stat": "madness", "reveal": 5,
+		"levels": [1, 10, 50],
+		"names": ["A Little Mad", "Wild Heart", "Pure Madness"],
+		"tiers": ["rare", "epic", "epic"],
+		"art": ["whisker_2", "whisker_4", "whisker_x500"], "what": "MADNESS x2 (3 CLOSE! in a row)"},   # borrowed
+	{"id": "overdrive", "name": "Overdrive", "tab": "skill", "stat": "overdrive_hold", "reveal": 15, "levels": [1],
+		"names": ["Overdrive"], "tiers": ["epic"],
+		"art": ["snapchain_0"], "what": "combo x5, then 10 more Perfects"},                     # borrowed picture
+	{"id": "cleanhands", "name": "Clean Hands", "tab": "skill", "stat": "clean_hands", "reveal": 15, "levels": [1],
+		"names": ["Clean Hands"], "tiers": ["epic"],
+		"art": ["perfect_3"], "what": "1,000 m with no early or late throw"},                   # borrowed picture
+	# ---- Explorer: quiet counters (no popup, they wait in Trophies) ----
+	{"id": "gapwalker", "name": "Gapwalker", "tab": "explorer", "stat": "holes", "reveal": 0, "quiet": true,
+		"levels": [500, 2500, 10000],
+		"names": ["Portal Runner", "Gapmaster", "Keeper of Gaps"],
+		"tiers": ["common", "common", "rare"],
+		"art": ["gapwalker_3", "gapwalker_6", "gapwalker_9"], "what": "holes passed"},
+	{"id": "perfect", "name": "Perfect Pulse", "tab": "explorer", "stat": "perfects", "reveal": 5, "quiet": true,
+		"levels": [500, 2500, 10000],
+		"names": ["Born Precise", "Timekeeper", "Heart of the Snap"],
+		"tiers": ["common", "common", "rare"],
+		"art": ["perfect_0", "perfect_2", "perfect_5"], "what": "Perfects"},
+	{"id": "sky", "name": "Sky Slipper", "tab": "explorer", "stat": "air_holes", "reveal": 15, "quiet": true,
+		"levels": [100, 500, 1500],
+		"names": ["Cloud Hopper", "Starflyer", "Lord of the Air"],
+		"tiers": ["common", "common", "rare"],
+		"art": ["sky_1", "sky_3", "sky_4"], "what": "jump holes passed"},
+	{"id": "glass", "name": "Glass Whisperer", "tab": "explorer", "stat": "glass", "reveal": 15, "quiet": true,
+		"levels": [250, 1000],
+		"names": ["Glass Breaker", "Crystal Phantom"],
+		"tiers": ["common", "common"],
+		"art": ["glass_0", "glass_2"], "what": "glass walls passed"},
+	{"id": "mushroom", "name": "Mushroom Bounce", "tab": "explorer", "stat": "springs", "reveal": 5, "quiet": true,
+		"levels": [100, 500],
+		"names": ["Spring Hero", "Bounce King"],
+		"tiers": ["common", "common"],
+		"art": ["mushroom_2", "mushroom_3"], "what": "springs used"},
+	{"id": "crumble", "name": "Crumbling Courage", "tab": "explorer", "stat": "crumbles", "reveal": 5, "quiet": true,
+		"levels": [250, 1000],
+		"names": ["Never Look Down", "Fearless Feather"],
+		"tiers": ["common", "common"],
+		"art": ["crumble_1", "crumble_2"], "what": "crumbling bricks crossed"},
+	{"id": "bubble", "name": "Bubble Guard", "tab": "explorer", "stat": "shield_saves", "reveal": 15, "quiet": true,
+		"levels": [25, 100],
+		"names": ["Bubble Keeper", "Unbreakable"],
+		"tiers": ["common", "common"],
+		"art": ["bubble_1", "bubble_3"], "what": "saved by the shield"},
+	{"id": "thuds", "name": "Thuds", "tab": "explorer", "stat": "bonks", "reveal": 15,
+		"levels": [250, 1000],
+		"names": ["Hard Knock", "Wall Breaker"],
+		"tiers": ["funny", "funny"],
+		"art": ["thuds_1", "thuds_3"], "what": "bonks (a joke badge, no coins)"},
+	# ---- Collector: coins ----
+	{"id": "treasury", "name": "Orbit Treasury", "tab": "collector", "stat": "coins_earned", "reveal": 0, "quiet": true,
+		"levels": [10000, 50000, 200000],
+		"names": ["Comet Banker", "Galaxy Tycoon", "Golden Orbit"],
+		"tiers": ["common", "rare", "epic"],
+		"art": ["treasury_x10k", "treasury_3", "treasury_4"], "what": "coins in total"},
 	{"id": "pocket", "name": "Pocketful of Comets", "tab": "collector", "stat": "best_run_coins", "reveal": 15,
-		"levels": [100, 200, 350, 500],
-		"names": ["Jingle Dash", "Gold Rush", "Treasure Storm", "Coin Comet"],
-		"art": "pocket_", "what": "coins in one run"},
-	# secret, one time
-	{"id": "welcome", "name": "Welcome to the Snap", "tab": "secret", "stat": "games", "levels": [1], "names": ["Welcome to the Snap"],
-		"art": ["welcome"], "hint": "Just start.", "what": "your first game"},
+		"levels": [250, 500, 900],
+		"names": ["Gold Rush", "Treasure Storm", "Coin Comet"],
+		"tiers": ["common", "rare", "epic"],
+		"art": ["pocket_1", "pocket_2", "pocket_3"], "what": "coins in one run"},
+	{"id": "greed", "name": "Greed Master", "tab": "collector", "stat": "greed_arcs", "reveal": 10,
+		"levels": [10, 50],
+		"names": ["Greedy Paws", "Greed Master"],
+		"tiers": ["rare", "epic"],
+		"art": ["treasury_1", "treasury_x1500"], "what": "whole greed-coin arcs collected"},   # borrowed pictures
+	# ---- Secret: one time ----
 	{"id": "pancake", "name": "Pancake Club", "tab": "secret", "stat": "crushes", "levels": [1], "names": ["Pancake Club"],
-		"art": ["pancake"], "hint": "Something about a closing hole...", "what": "crushed by a hole"},
+		"tiers": ["funny"], "art": ["pancake"], "hint": "Something about a closing hole...", "what": "crushed by a hole"},
 	{"id": "headhurter", "name": "Head Hurter", "tab": "secret", "stat": "bonks", "levels": [1], "names": ["Head Hurter"],
-		"art": ["headhurter"], "hint": "Ouch.", "what": "bonked into a wall"},
+		"tiers": ["funny"], "art": ["headhurter"], "hint": "Ouch.", "what": "bonked into a wall"},
 	{"id": "freepaws", "name": "Free Paws", "tab": "secret", "stat": "free_paws", "levels": [1], "names": ["Free Paws"],
-		"art": ["freepaws"], "hint": "Far, with nothing to help you.", "what": "1,000 m with no power-up"},
-	{"id": "oceanheart", "name": "Ocean Heart", "tab": "secret", "stat": "sea_crossed", "levels": [1], "names": ["Ocean Heart"],
-		"art": ["oceanheart"], "hint": "Something about the sea...", "what": "crossed the whole sea"},
-	{"id": "lightspeed", "name": "Lightspeed", "tab": "secret", "stat": "top_speed", "levels": [1], "names": ["Lightspeed"],
-		"art": ["lightspeed"], "hint": "Faster. Even faster.", "what": "reached top speed"},
-	{"id": "threeworlds", "name": "Three Worlds", "tab": "secret", "stat": "three_lands", "levels": [1], "names": ["Three Worlds"],
-		"art": ["threeworlds"], "hint": "Visit every land.", "what": "all three lands in one run"},
+		"tiers": ["rare"], "art": ["freepaws"], "hint": "Far, with nothing to help you.", "what": "1,000 m with no power-up"},
 	{"id": "nevergiveup", "name": "Never Give Up", "tab": "secret", "stat": "comeback", "levels": [1], "names": ["Never Give Up"],
-		"art": ["nevergiveup"], "hint": "Keep trying.", "what": "beat your best right after 5 crashes"},
+		"tiers": ["rare"], "art": ["nevergiveup"], "hint": "Keep trying.", "what": "beat your best right after 5 crashes"},
+	{"id": "lightspeed", "name": "Lightspeed", "tab": "secret", "stat": "top_speed", "levels": [1], "names": ["Lightspeed"],
+		"tiers": ["epic"], "art": ["lightspeed"], "hint": "Faster. Even faster.", "what": "reached top speed (16 m/s)"},
+	{"id": "threeworlds", "name": "Three Worlds", "tab": "secret", "stat": "three_lands", "levels": [1], "names": ["Three Worlds"],
+		"tiers": ["epic"], "art": ["threeworlds"], "hint": "Visit every land.", "what": "all three lands in one run"},
+	{"id": "oceanheart", "name": "Ocean Heart", "tab": "secret", "stat": "sea_crossed", "levels": [1], "names": ["Ocean Heart"],
+		"tiers": ["legendary"], "art": ["oceanheart"], "hint": "Something about the sea...", "what": "crossed the whole sea"},
 ]
-const TABS = [["journey", "Journey"], ["skill", "Skill"], ["collector", "Collector"], ["secret", "Secret"]]
+const TABS = [["journey", "Journey"], ["skill", "Skill"], ["explorer", "Explorer"], ["collector", "Collector"], ["secret", "Secret"]]
+
+# ---- SPARE (not in the game now; kept so nothing is lost) ----
+# Badges taken out in v2 (owner, D132). Put one back into BADGES to use it again.
+const SPARE_BADGES = [
+	{"id": "welcome", "name": "Welcome to the Snap", "tab": "secret", "stat": "games", "levels": [1], "names": ["Welcome to the Snap"],
+		"tiers": ["common"], "art": ["welcome"], "hint": "Just start.", "what": "your first game"},
+]
+# Pictures not used by any badge now (still in art/badges, free for new badges):
+const SPARE_ART = ["regular_0", "regular_1", "regular_3", "regular_5", "regular_x100", "regular_x500",
+	"moon_2", "streak_0", "crown_1", "gapwalker_0", "gapwalker_1", "gapwalker_2", "gapwalker_4", "gapwalker_5",
+	"gapwalker_7", "gapwalker_8", "sky_0", "sky_2", "sky_x150", "sky_xfairy", "sky_xgalaxy", "glass_1",
+	"mushroom_0", "mushroom_1", "crumble_0", "bubble_0", "bubble_2", "thuds_0", "thuds_2", "treasury_0",
+	"treasury_2", "pocket_0", "whisker_1", "whisker_5", "snapchain_x20", "welcome"]
+const TIER_COINS = {"common": 100, "rare": 200, "epic": 400, "legendary": 600, "funny": 0}
+const MAX_POPUPS := 1            # badge popups per game; the rest wait for the next games
+
+
+static func tier_of(b: Dictionary, i: int) -> String:
+	var t: Array = b.get("tiers", [])
+	return t[mini(i, t.size() - 1)] if t.size() > 0 else "common"
 
 
 static func reward_for(level_index: int, secret: bool) -> int:
@@ -115,7 +184,7 @@ const CHALLENGES = [
 	{"id": "holes", "text": "Pass %d holes", "stat": "holes", "per_game": 10.0, "need": 0, "badge": "gapwalker"},
 	{"id": "distance", "text": "Run %s m in total", "stat": "metres", "per_game": 400.0, "need": 0, "badge": "starpath"},
 	{"id": "games", "text": "Play %d games", "stat": "games", "per_game": 1.0, "need": 0, "badge": "regular"},
-	{"id": "escapes", "text": "Escape %d snaps just in time", "stat": "escapes", "per_game": 0.5, "need": 150, "badge": "whisker"},
+	{"id": "escapes", "text": "Get %d CLOSE! calls", "stat": "escapes", "per_game": 0.5, "need": 150, "badge": "whisker"},
 	{"id": "glass", "text": "Pass %d glass walls", "stat": "glass", "per_game": 1.5, "need": 150, "badge": "glass"},
 	{"id": "air", "text": "Pass %d jump holes", "stat": "air_holes", "per_game": 1.0, "need": 600, "badge": "sky"},
 	{"id": "springs", "text": "Use %d springs", "stat": "springs", "per_game": 1.0, "need": 600, "badge": "mushroom"},
@@ -138,12 +207,15 @@ var bonus_claimed := false
 var queue: Array = []            # rewards to show: {kind, badge?, level?, title, sub, art, coins}
 var crashes_since_best := 0
 var revealed_games := 0          # games at the last "new badges" message
+var later: Array = []            # D132: badge popups waiting for the next games (max 1 per game)
+var version := 0                 # badge rules version of this save
 
 
 func to_dict() -> Dictionary:
 	return {"stats": stats, "levels": levels, "seen": seen, "day_key": day_key, "last_day": last_day, "day": day,
 		"challenges": challenges, "yesterday_ids": yesterday_ids, "bonus_claimed": bonus_claimed,
-		"crashes_since_best": crashes_since_best, "revealed_games": revealed_games}
+		"crashes_since_best": crashes_since_best, "revealed_games": revealed_games, "later": later,
+		"version": BADGE_VERSION}
 
 
 func from_dict(d) -> void:
@@ -160,6 +232,8 @@ func from_dict(d) -> void:
 	bonus_claimed = d.get("bonus_claimed", false)
 	crashes_since_best = d.get("crashes_since_best", 0)
 	revealed_games = d.get("revealed_games", 0)
+	later = d.get("later", [])
+	version = int(d.get("version", 0))
 	# D100: if a badge's numbers changed, a saved level never stays above what the stats really reach
 	for b in BADGES:
 		var met := 0
@@ -168,6 +242,11 @@ func from_dict(d) -> void:
 				met += 1
 		if level_of(b["id"]) > met:
 			levels[b["id"]] = met
+		elif version < BADGE_VERSION:
+			levels[b["id"]] = met          # D132 new rules: what you already reached counts, without popups or coins
+	if version < BADGE_VERSION:
+		later = []
+		version = BADGE_VERSION
 
 
 func stat(n: String) -> float:
@@ -370,19 +449,27 @@ func end_run(run_m: float, run_coins: int, was_best: bool, crystals: int) -> int
 	else:
 		crashes_since_best += 1
 	var won := 0
+	var fresh: Array = []
 	for b in BADGES:
 		var id: String = b["id"]
 		var lv := level_of(id)
 		var have := stat(b["stat"])
 		while lv < b["levels"].size() and have >= float(b["levels"][lv]):
-			var secret: bool = b["tab"] == "secret"
-			var coins := reward_for(lv, secret)
+			var tier := tier_of(b, lv)
+			var coins: int = TIER_COINS.get(tier, 100)
 			won += coins
-			queue.append({"kind": "badge", "badge": id, "level": lv, "art": art(b, lv),
-				"title": b["names"][lv], "sub": b["name"] if b["levels"].size() > 1 else "Secret badge",
-				"coins": coins, "count": lv + 1, "total": b["levels"].size()})
+			if not b.get("quiet", false):
+				var sub: String = b["name"] if b["levels"].size() > 1 else ("Secret badge" if b["tab"] == "secret" else "Skill badge")
+				fresh.append({"kind": "badge", "badge": id, "level": lv, "art": art(b, lv), "tier": tier,
+					"title": b["names"][lv], "sub": sub, "coins": coins, "count": lv + 1, "total": b["levels"].size()})
 			lv += 1
 		levels[id] = lv
+	# D132: max MAX_POPUPS badge popups per game; the best (rarest) first, the rest wait for the next games
+	var rank := {"legendary": 0, "epic": 1, "rare": 2, "common": 3, "funny": 4}
+	later.append_array(fresh)
+	later.sort_custom(func(x, y): return int(rank.get(x.get("tier", "common"), 3)) < int(rank.get(y.get("tier", "common"), 3)))
+	for i in mini(MAX_POPUPS, later.size()):
+		queue.append(later.pop_front())
 	for c in challenges:
 		if not c["done"] and challenge_value(c) >= float(c["target"]):
 			c["done"] = true

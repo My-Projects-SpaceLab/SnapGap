@@ -115,6 +115,10 @@ var last_haptic := 0
 var close_chain := 0             # close calls in a row
 var zoom_kick := 0.0
 var near_miss_n := 0             # close calls this run
+var od_perfects := 0             # D132 badge: Perfects in a row while the combo is x5 (overdrive)
+var bad_throws := 0              # D132 badge: early or late throws this run (Clean Hands)
+var greed_total := {}            # D132 badge: greed arc id -> coins in it
+var greed_got := {}              # D132 badge: greed arc id -> coins taken
 var last_close_t := -99.0
 var form_seen := -1              # D64: evolution banner once per new form
 var items := 0                   # D67: crystal shards (D130: the crystals you can SPEND on skins)
@@ -218,6 +222,7 @@ var coins_raw := 0               # coins picked up this run before Lucky Coins
 var trophy_tab := "journey"      # D99: Trophies screen tab
 var trophy_sel := ""             # D99: the badge opened on the Trophies screen
 var reward_t := 0.0              # D99: seconds the current reward popup has been open
+var reward_heard := false        # D132: the popup's sound was played
 var unlock_pending := ""         # D96: a skin unlocked this run: shown as a popup at game over
 var last_ui_pos := Vector2.ZERO
 var new_best_run := false        # D94: this run beat the best distance (game over panel)
@@ -604,6 +609,10 @@ func reset_world() -> void:
 	combo_shatter_t = -1.0
 	close_chain = 0
 	near_miss_n = 0
+	od_perfects = 0
+	bad_throws = 0
+	greed_total.clear()
+	greed_got.clear()
 	last_close_t = -99.0
 	fx.clear()
 	kick = Vector2.ZERO
@@ -738,6 +747,7 @@ func roll_risk(from_i: int) -> void:
 		return
 	var arc_x := -INF
 	var arc_gold := false
+	var arc_id := greed_total.size() * 1000 + from_i         # D132: a new id per arc (for the badge)
 	for i in range(from_i, objs.size()):
 		var o: Dictionary = objs[i]
 		var om := float(o["x"]) - origin
@@ -751,9 +761,12 @@ func roll_risk(from_i: int) -> void:
 				continue
 			if float(o["x"]) - arc_x > 2.0:
 				arc_gold = rng.randf() < Tuning.GREED_COIN_P    # one roll per arc: the whole arc turns gold
+				arc_id += 1
 			arc_x = float(o["x"])
 			if arc_gold:
 				o["big"] = true
+				o["arc"] = arc_id
+				greed_total[arc_id] = int(greed_total.get(arc_id, 0)) + 1
 
 
 func spawn_loop() -> void:
@@ -1328,7 +1341,7 @@ func ui_buttons() -> Array:
 			out.append({"id": "pause_settings", "rect": Rect2(pr.end.x - 70, pr.position.y + 20, 50, 50), "label": ""})
 		"dead":
 			if dead_t > 0.6 and not tutorial and unlock_pending == "" and not prog.queue.is_empty():
-				out.append({"id": "reward_ok", "rect": Rect2(cx - 140, cy + 200, 280, 70), "label": "Next" if prog.queue.size() > 1 else "Continue"})
+				out.append({"id": "reward_ok", "rect": Rect2(cx - 140, cy + 222, 280, 70), "label": "Next" if prog.queue.size() > 1 else "Continue"})
 			elif dead_t > 0.6 and not tutorial and unlock_pending != "":
 				out.append({"id": "unlock_use", "rect": Rect2(cx - 200, cy + 150, 190, 64), "label": "Use"})
 				out.append({"id": "unlock_play", "rect": Rect2(cx + 10, cy + 150, 190, 64), "label": "Play Again"})
@@ -1379,7 +1392,7 @@ func ui_buttons() -> Array:
 				out.append({"id": "trophy_close", "rect": Rect2(dp.end.x - 86, dp.position.y + 30, 56, 56), "label": ""})
 			else:
 				for k in Progress.TABS.size():
-					out.append({"id": "tab_" + Progress.TABS[k][0], "rect": Rect2(cx - 380 + k * 192.0, 96, 180, 50), "label": Progress.TABS[k][1]})
+					out.append({"id": "tab_" + Progress.TABS[k][0], "rect": Rect2(cx - 400 + k * 162.0, 96, 152, 50), "label": Progress.TABS[k][1]})
 				var cards := trophy_cards()
 				for k in cards.size():
 					out.append({"id": "badge_" + cards[k]["id"], "rect": Rect2(cx - 600 + (k % 4) * 302.0, 166 + (k / 4) * 182.0, 290, 170), "label": ""})
@@ -1585,6 +1598,7 @@ func ui_press(id: String) -> void:
 			if not prog.queue.is_empty():
 				prog.queue.pop_front()
 				reward_t = 0.0
+				reward_heard = false
 				write_save()
 		"second_life":
 			if life_offer():
@@ -2419,6 +2433,8 @@ func update_gauntlet(dt: float) -> void:
 		gauntlet_t -= dt
 		if gauntlet_t <= 0.0:
 			points += Tuning.GAUNTLET_BONUS
+			if counting():
+				prog.add("gauntlets")                                  # D132 badge
 			popup(px, ry + 2.0, "GAUNTLET CLEARED  +%d" % Tuning.GAUNTLET_BONUS, Color(1.0, 0.75, 0.3), 40, true)
 			play("streak_bonus" if sfx.has("streak_bonus") else "bullseye")
 			haptic(Tuning.HAPTIC_BEST)
@@ -2645,6 +2661,21 @@ func block_landing(prev_y: float) -> float:
 	return best
 
 
+func reward_sound(q: Dictionary) -> void:
+	## D132: each badge tier has its own sound (game/sound/sfx/badge_*.wav); challenges use the common one
+	var k: String = String(q.get("kind", ""))
+	if k == "info":
+		return
+	var tier: String = String(q.get("tier", "common"))
+	var snd: String = {"common": "badge_common", "rare": "badge_rare", "epic": "badge_epic",
+		"legendary": "badge_legend", "funny": "badge_funny"}.get(tier, "badge_common")
+	if sfx.has(snd):
+		play(snd, 1.0, -3.0)
+	else:
+		play("unlock" if sfx.has("unlock") else "bullseye")
+	haptic(Tuning.HAPTIC_BEST)
+
+
 func counting() -> bool:
 	## D99: only real runs count for badges and challenges
 	return not tutorial and not batch_on and test_tpl.is_empty()
@@ -2858,6 +2889,8 @@ func do_throw() -> void:
 		perfect_streak = 0
 	match grade:
 		"early":
+			bad_throws += 1
+			od_perfects = 0
 			points += 1 * mult
 			combo_break()
 			combo = 1
@@ -2879,7 +2912,13 @@ func do_throw() -> void:
 				play("perfect_%d" % clampi(combo, 1, 5), 1.0 + 0.03 * maxf(combo - 5, 0))   # step 3: 5 rising Perfect sounds
 			else:
 				play("perfect", pow(2.0, float(mini(combo - 1, 5)) * 2.0 / 12.0))   # one step higher per combo
+			if combo >= 5:
+				od_perfects += 1                                       # D132: holding overdrive
+				if od_perfects >= 10 and counting():
+					prog.flag("overdrive_hold")
 			if o.get("gold", false):
+				if counting():
+					prog.add("gold_perfects")                          # D132 badge
 				# A9: GOLD SNAP: the riskier wall pays big for a Perfect
 				coins_run += Tuning.GOLD_WALL_COINS
 				points += 5 * combo * mult * (Tuning.GOLD_WALL_POINTS - 1)
@@ -2890,6 +2929,8 @@ func do_throw() -> void:
 			combo_t = run_time
 			flash_t = 0.12
 		"late":
+			bad_throws += 1
+			od_perfects = 0
 			combo_break()
 			combo = 1
 			if show_debug:
@@ -3063,6 +3104,11 @@ func collide() -> void:
 				var cv := 2 if (fever_t > 0.0 or power_t.get("double", 0.0) > 0.0) else 1
 				if o.get("big", false):
 					cv *= Tuning.GREED_COIN_VALUE                          # A9: greed coin
+					var aid: int = int(o.get("arc", -1))
+					if aid >= 0:
+						greed_got[aid] = int(greed_got.get(aid, 0)) + 1
+						if greed_got[aid] == int(greed_total.get(aid, 0)) and counting():
+							prog.add("greed_arcs")                     # D132: the whole arc
 				coins_run += cv
 				play("coin", (1.25 if o.get("big", false) else 1.0) + randf() * 0.08)
 				burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5)
@@ -3092,6 +3138,8 @@ func near_miss_check(o: Dictionary) -> void:
 			close_chain = 0
 			fever_t = Tuning.FEVER_TIME
 			show_banner("MADNESS!  x2")
+			if counting():
+				prog.add("madness")                                    # D132 badge
 			play("streak_bonus" if sfx.has("streak_bonus") else "bullseye", 1.0 if sfx.has("streak_bonus") else 0.7)
 		play("whoosh")
 		play("pass", 1.15)
@@ -3236,6 +3284,9 @@ func die(cause: String, o) -> void:
 			prog.flag("free_paws")
 		if speed >= Tuning.SPEED_START + Tuning.SPEED_GAIN - 0.05:
 			prog.flag("top_speed")
+		prog.best("best_run_close", near_miss_n)                       # D132: Whisker Escape
+		if rm >= 1000.0 and bad_throws == 0:
+			prog.flag("clean_hands")
 		coins_raw = coins_run
 		var lucky := int(upgrades.get("coins", 0))
 		if lucky > 0:
@@ -3435,7 +3486,8 @@ func build_sounds() -> void:
 	for n in ["jump", "jump_high", "land", "throw", "hole_open", "hole_warn", "snap", "pass", "crush", "bonk",
 			"fall", "splash", "perfect_1", "perfect_2", "perfect_3", "perfect_4", "perfect_5", "good", "coin",
 			"crystal", "power_up", "shield_on", "shield_break", "spring", "crumble", "drop_wall", "glass_break",
-			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back"]:
+			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back",
+			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny"]:
 		var path := "res://sound/sfx/%s.wav" % n
 		if ResourceLoader.exists(path):
 			sfx[n] = load(path)
@@ -3503,6 +3555,12 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = want
 	update_sky_fx(delta)
 	reward_t += delta
+	if state == "dead" and dead_t > 0.6 and not tutorial and unlock_pending == "" and not prog.queue.is_empty():
+		if not reward_heard:
+			reward_heard = true
+			reward_sound(prog.queue[0])
+	else:
+		reward_heard = false
 	# D94 menus
 	if state != ui_state_was:
 		ui_state_was = state
@@ -3716,6 +3774,10 @@ func shots(delta: float) -> void:
 				prog.queue.clear()
 				unlock_pending = ""
 				for a in OS.get_cmdline_user_args():
+					if a.begins_with("--reward-tier="):          # D132 test picture: a badge popup of this tier
+						var bd: Dictionary = prog.badge("gauntlet")
+						prog.queue.append({"kind": "badge", "badge": "gauntlet", "level": 1, "art": prog.art(bd, 1),
+							"tier": a.substr(14), "title": bd["names"][1], "sub": bd["name"], "coins": 400, "count": 2, "total": 3})
 					if a.begins_with("--line-id="):
 						var g: Dictionary = Lines.group(a.substr(10))
 						go_line = {"text": String(g["lines"][0]).replace("{gap}", "12").replace("{goal}", "1,000"), "box": g["box"], "col": g["col"], "id": g["id"], "fx": 0}

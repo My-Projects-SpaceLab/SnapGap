@@ -1348,7 +1348,16 @@ func draw_reward() -> void:
 		sparkle(c + Vector2(cos(ang) * 190, sin(ang) * 150), 7.0 + (i % 3) * 4.0, clampf(sin(t * 3.0 + i) * 1.3, 0.0, 1.0) * grow)
 	var head = "NEW BADGE!" if q["kind"] == "badge" else ("CHALLENGE" if q["kind"] == "challenge" else "SURPRISE")
 	var ty = c.y + 150
-	txt(head, Vector2(c.x, c.y - 168), 22, 7, GOLD, "c")
+	var hc = GOLD
+	if q["kind"] == "badge":
+		# D132: the tier in the title, in its own colour
+		var tr: String = String(q.get("tier", "common"))
+		var tw = {"common": ["NEW BADGE!", Color(0.85, 0.92, 1.0)], "rare": ["RARE BADGE!", Color(0.45, 0.8, 1.0)],
+			"epic": ["EPIC BADGE!", Color(0.82, 0.55, 1.0)], "legendary": ["LEGENDARY BADGE!", GOLD],
+			"funny": ["FUNNY BADGE!", Color(1.0, 0.6, 0.75)]}.get(tr, ["NEW BADGE!", GOLD])
+		head = tw[0]
+		hc = tw[1]
+	txt(head, Vector2(c.x, c.y - 168), 22, 7, hc, "c")
 	txt(String(q["title"]), Vector2(c.x, ty), 40, 7)
 	txt(String(q.get("sub", "")), Vector2(c.x, ty + 40), 20, 5, SOFT, "c", false)
 	if q["kind"] == "badge" and int(q.get("total", 1)) > 1:
