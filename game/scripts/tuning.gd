@@ -212,17 +212,18 @@ const FEVER_POINTS := 2
 
 # ============================ FEEL ============================
 # Step 2 (2026-12-09): hit-stop on (tiny freezes make hits feel heavy), CLOSE! for everyone, short haptics
-const FREEZE_THROW := 0.016
-const FREEZE_PERFECT := 0.045
-const FREEZE_SNAP := 0.03             # the hole slams shut right behind you
+# Owner (2026-12-09): the tiny freezes on throw / Perfect / snap felt like lag: off. Only the crash freezes.
+const FREEZE_THROW := 0.0
+const FREEZE_PERFECT := 0.0
+const FREEZE_SNAP := 0.0
 const DEATH_FREEZE := 0.08            # the crash: a frozen moment, then slow motion
 const DEATH_SLOW_S := 0.33            # ...particles move at 25% until this
 const NEAR_MISS_S := 0.12
-const NEAR_MISS_SCALE := 0.3
-const NEAR_MISS_TIME := 0.35
+const NEAR_MISS_SCALE := 0.6           # owner: gentler slow motion (was 0.3: "slow, then super jet")
+const NEAR_MISS_TIME := 0.3
 const NEAR_MISS_POINTS := 10
 const CLOSE_CHAIN := 3                # 3 close calls in a row = MADNESS (the x2 streak bonus)
-const NEAR_MISS_ZOOM := 0.05          # the view moves 5% closer during the CLOSE! slow motion
+const NEAR_MISS_ZOOM := 0.03          # the view moves 5% closer during the CLOSE! slow motion
 # Haptics in milliseconds (phones only, and only when Vibration is on; never two within HAPTIC_GAP_MS)
 # Owner (2026-12-09): light and smooth: felt, never heavy (a small pulse under the action). Tune here.
 const HAPTIC_JUMP := 5
@@ -237,8 +238,8 @@ const HAPTIC_DEATH := 30
 const HAPTIC_GAP_MS := 70
 const HAPTIC_AMP := 0.45              # strength 0..1 (Android): soft
 const HAPTIC_AMP_DEATH := 0.7
-const SLOWMO_IN_RATE := 8.0
-const SLOWMO_OUT_RATE := 3.0
+const SLOWMO_IN_RATE := 6.0
+const SLOWMO_OUT_RATE := 1.2          # back to full speed smoothly over ~0.35 s (was 3.0: a jump)
 const DEATH_SHAKE := 0.8              # step 2: shake = trauma (offset grows with its square)
 
 # ============================ PLACEMENT ============================

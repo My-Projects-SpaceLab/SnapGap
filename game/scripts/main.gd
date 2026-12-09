@@ -276,6 +276,15 @@ func _ready() -> void:
 			Engine.time_scale = 4.0
 			start_run()
 			return
+	if OS.get_cmdline_user_args().has("--audiocheck"):
+		# checking tool: which sounds are loaded and whether the sound is muted
+		var files := 0
+		for k in sfx:
+			if sfx[k] is AudioStreamWAV and String(sfx[k].resource_path).begins_with("res://sound/"):
+				files += 1
+		print("AUDIO sound_on=%s  sounds=%d  from files=%d  master muted=%s  master dB=%.1f  players=%d" % [sound_on, sfx.size(), files, AudioServer.is_bus_mute(0), AudioServer.get_bus_volume_db(0), players.size()])
+		get_tree().quit()
+		return
 	if OS.get_cmdline_user_args().has("--batch"):
 		# measuring tool: godot --headless -- --batch  (the bot plays every skill level, prints, quits)
 		tutorial_done = true
@@ -1200,11 +1209,11 @@ func _notification(what: int) -> void:
 			state = "pause"
 		jump_fingers.clear()
 		key_jump_held = false
-		if ads != null:
-			ads.set_focus_mute(true)              # step 3: silent while the tab / app is in the background
+		if ads != null and OS.has_feature("web"):
+			ads.set_focus_mute(true)              # web portals: silent while the tab is in the background
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		if ads != null:
-			ads.set_focus_mute(false)
+			ads.set_focus_mute(false)             # (always un-mute when the window comes back)
 
 
 # ---------- on-screen UI buttons (pause, menus) ----------
@@ -1244,22 +1253,23 @@ func ui_buttons() -> Array:
 			out.append({"id": "pause_settings", "rect": Rect2(pr.end.x - 70, pr.position.y + 20, 50, 50), "label": ""})
 		"dead":
 			if dead_t > 0.6 and not tutorial and unlock_pending == "" and not prog.queue.is_empty():
-				out.append({"id": "reward_ok", "rect": Rect2(cx - 140, cy + 200, 280, 70), "label": "Nice!"})
+				out.append({"id": "reward_ok", "rect": Rect2(cx - 140, cy + 200, 280, 70), "label": "Next" if prog.queue.size() > 1 else "Continue"})
 			elif dead_t > 0.6 and not tutorial and unlock_pending != "":
 				out.append({"id": "unlock_use", "rect": Rect2(cx - 200, cy + 150, 190, 64), "label": "Use"})
 				out.append({"id": "unlock_play", "rect": Rect2(cx + 10, cy + 150, 190, 64), "label": "Play Again"})
 			elif dead_t > 0.6 and not tutorial:
 				var dp := dead_panel()
-				out.append({"id": "play_again", "rect": Rect2(cx - 200, dp.position.y + 418, 400, 80), "label": "Play Again"})
+				var gy: float = go_layout()["play_y"]
+				out.append({"id": "play_again", "rect": Rect2(cx - 260, gy, 520, 80), "label": "Play Again"})
 				# D110: 1st crash: Extra Life + x2 Coins side by side; 2nd / 3rd: Extra Life (+coins) alone
 				var two := lives_used == 0 and coins_run > 0
 				if life_offer():
-					var lr := Rect2(cx - 205, dp.position.y + 512, 200, 58) if two else Rect2(cx - 160, dp.position.y + 512, 320, 58)
+					var lr := Rect2(cx - 260, gy + 94, 254, 60) if two else Rect2(cx - 260, gy + 94, 520, 60)
 					out.append({"id": "second_life", "rect": lr, "label": "Extra Life"})
 				if two and not coins_doubled and ads_ok():
-					out.append({"id": "double_coins", "rect": Rect2(cx + 5, dp.position.y + 512, 200, 58), "label": "Coins x2"})
-				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 112, dp.position.y + 34, 72, 72), "label": ""})
-				out.append({"id": "share", "rect": Rect2(dp.end.x - 196, dp.position.y + 34, 72, 72), "label": ""})   # D131
+					out.append({"id": "double_coins", "rect": Rect2(cx + 6, gy + 94, 254, 60), "label": "Coins x2"})
+				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 124, dp.position.y + 30, 64, 64), "label": ""})   # inside the frame
+				out.append({"id": "share", "rect": Rect2(dp.end.x - 200, dp.position.y + 30, 64, 64), "label": ""})   # D131
 		"settings":
 			var sp := settings_panel()
 			out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
@@ -1336,9 +1346,19 @@ func pause_panel() -> Rect2:
 	return Rect2(s.x * 0.5 - 180, s.y * 0.5 - 225, 360, 450)
 
 
+func go_layout() -> Dictionary:
+	## owner's card: everything placed from the top, no empty gap above Play Again (menu.gd uses the same)
+	var dp := dead_panel()
+	var top_box: bool = not go_line.is_empty() and go_line["box"] != "bubble"
+	var y0: float = dp.position.y + (190.0 if top_box else 116.0)
+	var content_end: float = y0 + 170.0 if top_box else y0 + 144.0 + 74.0 + 46.0
+	return {"top_box": top_box, "y0": y0, "play_y": content_end + 22.0}
+
+
 func dead_panel() -> Rect2:
 	var s := get_viewport_rect().size
-	return Rect2(s.x * 0.5 - 360, s.y * 0.5 - 300, 720, 600)      # owner's card: title + line inside
+	var h := 590.0
+	return Rect2(s.x * 0.5 - 360, s.y * 0.5 - h * 0.5 - 12.0, 720, h)      # owner's card: title + line inside
 
 
 func trophy_cards() -> Array:
@@ -2183,20 +2203,31 @@ func step(dt: float) -> void:
 			if hh["open_m"] > 0.0 and not hh.get("snapped", false) and hh["ran"] >= hh["open_m"]:
 				hh["snapped"] = true
 				if absf(o["x"] - px) < 22.0:
-					# step 2: the SNAP slams: a flat ring of sparks, a white flash on the wall, a camera punch
-					play("snap")
+					# Owner: the snap depends on WHERE you are when the hole closes:
+					#   inside the wall   -> no snap sound (the crash sound comes right away)
+					#   not there yet     -> a warning tick + the snap (you threw too early: it closed in front)
+					#   just passed (<1.5 m behind you) -> the full slam (the thrill: you made it)
+					#   passed long ago   -> a soft, low snap far behind you
 					var mid: float = o["x"] + o["w"] * 0.5
 					var b0h: float = float(o.get("base", 0.0))
-					for i in 16:
-						var sgn := -1.0 if i % 2 == 0 else 1.0
-						particles.append({"x": mid, "y": b0h + 0.7, "vx": sgn * randf_range(2.5, 6.0), "vy": randf_range(-0.5, 2.0),
-							"t": 0.0, "life": 0.35 + randf() * 0.2, "col": Color(0.85, 0.55, 1.0)})
-					add_fx("flash", o["x"], b0h, 0.1, {"w": o["w"]})
-					var behind: bool = o["passed"] and px - (o["x"] + o["w"]) < 4.0
-					kick = Vector2(0, 6.0 if behind else 3.0)
-					if behind:
-						freeze = maxf(freeze, Tuning.FREEZE_SNAP)
-						haptic(Tuning.HAPTIC_SNAP)
+					var front2 := px + Tuning.HITBOX_W
+					var behind_m: float = px - (o["x"] + o["w"])
+					var inside: bool = front2 > o["x"] and px < o["x"] + o["w"]
+					if not inside:
+						if front2 <= o["x"]:
+							play("hole_warn")
+							play("snap")
+						elif behind_m < 1.5:
+							play("snap")
+							kick = Vector2(0, 5.0)
+							haptic(Tuning.HAPTIC_SNAP)
+						else:
+							play("snap", 0.85, -14.0)
+						for i in 16:
+							var sgn := -1.0 if i % 2 == 0 else 1.0
+							particles.append({"x": mid, "y": b0h + 0.7, "vx": sgn * randf_range(2.5, 6.0), "vy": randf_range(-0.5, 2.0),
+								"t": 0.0, "life": 0.35 + randf() * 0.2, "col": Color(0.85, 0.55, 1.0)})
+						add_fx("flash", o["x"], b0h, 0.1, {"w": o["w"]})
 
 	collide()
 	if state != "play":
@@ -3314,14 +3345,14 @@ const SFX_DB := {"coin": -6.0, "land": -8.0, "jump": -4.0, "ui_tap": -6.0, "ui_b
 	"game_over": -5.0, "pass": -3.0, "snap": 1.0}   # step 3: loud signature sounds, soft frequent ones
 
 
-func play(id: String, pitch := 1.0) -> void:
+func play(id: String, pitch := 1.0, db := 0.0) -> void:
 	if not sound_on or not sfx.has(id) or players.is_empty():
 		return
 	var p: AudioStreamPlayer = players[next_player]
 	next_player = (next_player + 1) % players.size()
 	p.stream = sfx[id]
 	p.pitch_scale = pitch
-	p.volume_db = SFX_DB.get(id, 0.0)
+	p.volume_db = SFX_DB.get(id, 0.0) + db
 	p.play()
 
 
@@ -4746,9 +4777,9 @@ func draw_hud(v: Dictionary) -> void:
 	draw_top_hud(size)
 	if show_debug:
 		if fever_t > 0.0:
-			text("STREAK BONUS x2  %.1f" % fever_t, Vector2(size.x * 0.5, 30), 22, Color(1.0, 0.8, 0.25))
+			text("STREAK BONUS x2  %.1f" % fever_t, Vector2(size.x * 0.5, 160), 22, Color(1.0, 0.8, 0.25))
 		elif perfect_streak > 0:
-			text("perfect streak %d/%d" % [perfect_streak, Tuning.FEVER_STREAK], Vector2(size.x * 0.5, 30), 16, Color(1, 0.85, 0.4, 0.8))
+			text("perfect streak %d/%d" % [perfect_streak, Tuning.FEVER_STREAK], Vector2(size.x * 0.5, 160), 16, Color(1, 0.85, 0.4, 0.8))
 	# active power-ups (owner: never over the game): small chips with the power-up's own picture and a
 	# draining ring, in a row at the top left under the crystals; the last 25% blinks
 	var ix := 36.0
@@ -4829,7 +4860,7 @@ func draw_hud(v: Dictionary) -> void:
 			draw_rect(b["rect"], Color(1, 1, 1, 0.4), false, 2.0)
 			text(b["label"], b["rect"].get_center(), 22, white)
 	if state == "dead" and show_debug:
-		text(death_cause, Vector2(size.x * 0.5, 40), 28, Color(1, 0.45, 0.45))
+		text(death_cause, Vector2(size.x * 0.5, 150), 28, Color(1, 0.45, 0.45))     # dev mode only
 
 
 func draw_oval_button(which: String) -> void:

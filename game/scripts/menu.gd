@@ -549,7 +549,8 @@ func draw_game_over() -> void:
 	var dp: Rect2 = m.dead_panel()
 	panel(dp, 34)
 	var gl: Dictionary = m.go_line
-	var top_box: bool = not gl.is_empty() and gl["box"] != "bubble"
+	var lay: Dictionary = m.go_layout()
+	var top_box: bool = lay["top_box"]
 	txt("Game Over", Vector2(s.x * 0.5, dp.position.y + 52), 42, 7)
 	var lx = dp.position.x + 56
 	var vx = dp.position.x + 400
@@ -564,7 +565,7 @@ func draw_game_over() -> void:
 	var counting = go_shown < m.coins_run
 	var rows = [["Distance", "%s m" % _num(int(m.run_m()))], ["Best distance", "%s m" % _num(int(m.best_m))],
 		["Coins", "+%d" % int(go_shown)], ["Crystals", "+%d" % m.items_run]]
-	var y0: float = dp.position.y + (190.0 if top_box else 116.0)
+	var y0: float = lay["y0"]
 	for i in rows.size():
 		var y = y0 + i * 48
 		txt(rows[i][0], Vector2(lx, y), 26, 5, SOFT, "l", false)
@@ -619,13 +620,13 @@ func draw_game_over() -> void:
 		pill(dc, "glass", "", 20)
 		coin(dc.get_center() + Vector2(-38, 0), 26)
 		txt("x2 Coins", dc.get_center() + Vector2(16, 0), 20, 6)
-	icon("home", btn("dead_home").get_center(), 84)
+	icon("home", btn("dead_home").get_center(), 66)
 	# D131: share button (round, three dots joined = the usual "share" sign)
 	var shb = btn("share")
 	if shb.size.x > 0.0:
 		var k2 = kit.get("round")
 		if k2 != null:
-			draw_texture_rect(k2, Rect2(shb.get_center() - Vector2(42, 42), Vector2(84, 84)), false)
+			draw_texture_rect(k2, Rect2(shb.get_center() - Vector2(33, 33), Vector2(66, 66)), false)
 		else:
 			draw_circle(shb.get_center(), 36, Color(0.1, 0.1, 0.3, 0.9))
 		var c0 = shb.get_center()
@@ -1266,7 +1267,7 @@ func draw_reward() -> void:
 	if int(q.get("coins", 0)) > 0:
 		coin(Vector2(c.x - 34, ty + 102), 30)
 		txt("+%d" % int(q["coins"]), Vector2(c.x - 12, ty + 102), 26, 7, GOLD, "l")
-	pill(btn("reward_ok"), "primary", "Nice!", 30)
+	pill(btn("reward_ok"), "primary", "Next" if m.prog.queue.size() > 1 else "Continue", 30)
 	if m.prog.queue.size() > 1:
 		txt("%d more" % (m.prog.queue.size() - 1), Vector2(c.x, btn("reward_ok").end.y + 22), 16, 5, SOFT, "c", false)
 
