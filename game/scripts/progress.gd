@@ -15,10 +15,10 @@ const BADGE_VERSION := 2
 const BADGES = [
 	# ---- Journey: how far, how loyal ----
 	{"id": "starpath", "name": "Starpath", "tab": "journey", "stat": "best_run_m", "reveal": 0,
-		"levels": [1000, 2500, 4000, 5000, 7000, 10000],
-		"names": ["Frostborn", "Into the Violet", "Stoneglow", "Moonshore", "Starseeker", "Skyborne"],
-		"tiers": ["common", "common", "rare", "rare", "epic", "legendary"],
-		"art": ["starpath_1", "starpath_2", "starpath_4", "starpath_5", "starpath_7", "starpath_8"], "what": "metres in one run"},
+		"levels": [500, 1000, 2500, 4000, 5000, 7000, 10000],
+		"names": ["First Light", "Frostborn", "Into the Violet", "Stoneglow", "Moonshore", "Starseeker", "Skyborne"],
+		"tiers": ["common", "common", "common", "rare", "rare", "epic", "legendary"],
+		"art": ["starpath_0", "starpath_1", "starpath_2", "starpath_4", "starpath_5", "starpath_7", "starpath_8"], "what": "metres in one run"},
 	{"id": "regular", "name": "Galaxy Regular", "tab": "journey", "stat": "games", "reveal": 0, "quiet": true,
 		"levels": [50, 250, 1000],
 		"names": ["Part of the Galaxy", "Moon Resident", "Living Legend"],
@@ -41,15 +41,15 @@ const BADGES = [
 		"art": ["crown_0", "crown_2"], "what": "crystals"},
 	# ---- Skill: proof you are good ----
 	{"id": "snapchain", "name": "Snap Chain", "tab": "skill", "stat": "best_chain", "reveal": 0,
-		"levels": [15, 30, 50, 80],
-		"names": ["In the Zone", "Flow State", "Snapstorm", "Pure Rhythm"],
-		"tiers": ["rare", "rare", "epic", "legendary"],
-		"art": ["snapchain_1", "snapchain_2", "snapchain_3", "snapchain_4"], "what": "Perfects in a row"},
+		"levels": [10, 15, 30, 50, 80],
+		"names": ["Warming Up", "In the Zone", "Flow State", "Snapstorm", "Pure Rhythm"],
+		"tiers": ["common", "rare", "rare", "epic", "legendary"],
+		"art": ["snapchain_x20", "snapchain_1", "snapchain_2", "snapchain_3", "snapchain_4"], "what": "Perfects in a row"},
 	{"id": "whisker", "name": "Whisker Escape", "tab": "skill", "stat": "best_run_close", "reveal": 5,
-		"levels": [5, 10, 20],
-		"names": ["Phew!", "Edgewalker", "Master of the Last Second"],
-		"tiers": ["rare", "epic", "epic"],
-		"art": ["whisker_0", "whisker_3", "whisker_6"], "what": "CLOSE! calls in one run"},
+		"levels": [3, 5, 10, 20],
+		"names": ["Close Shave", "Phew!", "Edgewalker", "Master of the Last Second"],
+		"tiers": ["common", "rare", "epic", "epic"],
+		"art": ["whisker_1", "whisker_0", "whisker_3", "whisker_6"], "what": "CLOSE! calls in one run"},
 	{"id": "goldsnap", "name": "Gold Snapper", "tab": "skill", "stat": "gold_perfects", "reveal": 10,
 		"levels": [5, 25, 100],
 		"names": ["Golden Paws", "Gold Hunter", "King of Gold"],
@@ -59,7 +59,7 @@ const BADGES = [
 		"levels": [1, 5, 25],
 		"names": ["Still Standing", "Iron Whiskers", "Unbreakable Run"],
 		"tiers": ["rare", "epic", "legendary"],
-		"art": ["starpath_0", "starpath_6", "starpath_3"], "what": "gauntlets survived"},       # borrowed pictures
+		"art": ["gapwalker_8", "starpath_6", "starpath_3"], "what": "gauntlets survived"},       # borrowed pictures
 	{"id": "madness", "name": "Madness", "tab": "skill", "stat": "madness", "reveal": 5,
 		"levels": [1, 10, 50],
 		"names": ["A Little Mad", "Wild Heart", "Pure Madness"],
@@ -67,7 +67,7 @@ const BADGES = [
 		"art": ["whisker_2", "whisker_4", "whisker_x500"], "what": "MADNESS x2 (3 CLOSE! in a row)"},   # borrowed
 	{"id": "overdrive", "name": "Overdrive", "tab": "skill", "stat": "overdrive_hold", "reveal": 15, "levels": [1],
 		"names": ["Overdrive"], "tiers": ["epic"],
-		"art": ["snapchain_0"], "what": "combo x5, then 10 more Perfects"},                     # borrowed picture
+		"art": ["snapchain_0"], "what": "combo x5, then 20 more Perfects"},                     # borrowed picture
 	{"id": "cleanhands", "name": "Clean Hands", "tab": "skill", "stat": "clean_hands", "reveal": 15, "levels": [1],
 		"names": ["Clean Hands"], "tiers": ["epic"],
 		"art": ["perfect_3"], "what": "1,000 m with no early or late throw"},                   # borrowed picture
@@ -119,12 +119,12 @@ const BADGES = [
 		"tiers": ["common", "rare", "epic"],
 		"art": ["treasury_x10k", "treasury_3", "treasury_4"], "what": "coins in total"},
 	{"id": "pocket", "name": "Pocketful of Comets", "tab": "collector", "stat": "best_run_coins", "reveal": 15,
-		"levels": [250, 500, 900],
-		"names": ["Gold Rush", "Treasure Storm", "Coin Comet"],
-		"tiers": ["common", "rare", "epic"],
-		"art": ["pocket_1", "pocket_2", "pocket_3"], "what": "coins in one run"},
+		"levels": [150, 250, 500, 900],
+		"names": ["Jingle Dash", "Gold Rush", "Treasure Storm", "Coin Comet"],
+		"tiers": ["common", "common", "rare", "epic"],
+		"art": ["pocket_0", "pocket_1", "pocket_2", "pocket_3"], "what": "coins in one run"},
 	{"id": "greed", "name": "Greed Master", "tab": "collector", "stat": "greed_arcs", "reveal": 10,
-		"levels": [10, 50],
+		"levels": [25, 100],
 		"names": ["Greedy Paws", "Greed Master"],
 		"tiers": ["rare", "epic"],
 		"art": ["treasury_1", "treasury_x1500"], "what": "whole greed-coin arcs collected"},   # borrowed pictures
@@ -155,9 +155,9 @@ const SPARE_BADGES = [
 # Pictures not used by any badge now (still in art/badges, free for new badges):
 const SPARE_ART = ["regular_0", "regular_1", "regular_3", "regular_5", "regular_x100", "regular_x500",
 	"moon_2", "streak_0", "crown_1", "gapwalker_0", "gapwalker_1", "gapwalker_2", "gapwalker_4", "gapwalker_5",
-	"gapwalker_7", "gapwalker_8", "sky_0", "sky_2", "sky_x150", "sky_xfairy", "sky_xgalaxy", "glass_1",
+	"gapwalker_7", "sky_0", "sky_2", "sky_x150", "sky_xfairy", "sky_xgalaxy", "glass_1",
 	"mushroom_0", "mushroom_1", "crumble_0", "bubble_0", "bubble_2", "thuds_0", "thuds_2", "treasury_0",
-	"treasury_2", "pocket_0", "whisker_1", "whisker_5", "snapchain_x20", "welcome"]
+	"treasury_2", "whisker_5", "welcome"]
 const TIER_COINS = {"common": 100, "rare": 200, "epic": 400, "legendary": 600, "funny": 0}
 const MAX_POPUPS := 1            # badge popups per game; the rest wait for the next games
 
@@ -467,6 +467,11 @@ func end_run(run_m: float, run_coins: int, was_best: bool, crystals: int) -> int
 	# D132: max MAX_POPUPS badge popups per game; the best (rarest) first, the rest wait for the next games
 	var rank := {"legendary": 0, "epic": 1, "rare": 2, "common": 3, "funny": 4}
 	later.append_array(fresh)
+	# one popup per badge: if two levels of the same badge wait, only the higher one shows (both are paid)
+	var top := {}
+	for q in later:
+		top[q["badge"]] = maxi(int(top.get(q["badge"], -1)), int(q["level"]))
+	later = later.filter(func(q): return int(q["level"]) == int(top[q["badge"]]))
 	later.sort_custom(func(x, y): return int(rank.get(x.get("tier", "common"), 3)) < int(rank.get(y.get("tier", "common"), 3)))
 	for i in mini(MAX_POPUPS, later.size()):
 		queue.append(later.pop_front())

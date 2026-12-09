@@ -592,15 +592,21 @@ func draw_game_over() -> void:
 	coin(Vector2(vx - 112, y0 + 96), 28 * (1.2 if counting else 1.0))
 	crystal(Vector2(vx - 104, y0 + 144), 24)
 	var dzt = form_tex("dizzy", m.skin)
+	var stand_pic := false
 	if dzt == null:
-		dzt = tex.get("dizzy")
+		# owner: a Gappi skin shows its own clean store / home picture (only plain Gappi has a dizzy picture)
+		if m.skin != "normal" and tex.has("stand_" + m.skin):
+			dzt = tex["stand_" + m.skin]
+			stand_pic = true
+		else:
+			dzt = tex.get("dizzy")
 	if dzt != null:
 		var dt: Texture2D = dzt
-		var h = 190.0
+		var h = 205.0 if stand_pic else 190.0
 		var w = h * dt.get_size().x / dt.get_size().y
 		var gx = dp.end.x - 190
-		var top = y0 - 16
-		var head = Vector2(gx, top + 14)
+		var top = y0 - (22 if stand_pic else 16)
+		var head = Vector2(gx, top + (40 if stand_pic else 14))
 		var t = float(Time.get_ticks_msec()) / 1000.0
 		var stars = []
 		for i in 5:

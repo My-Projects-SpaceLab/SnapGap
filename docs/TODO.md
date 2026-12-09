@@ -11,7 +11,7 @@
   "Someone just made your record look easy.", "Are you going to let them keep winning?",
   "STILL PLAYING SECOND PLACE?", "YOUR CROWN HAS BEEN STOLEN.", "YOU WERE 3 METRES FROM TAKING THEIR CROWN."
   (lines live in game/scripts/lines.gd).
-- [ ] Game-over card: the Gappi picture uses the skin you're wearing.
+- [x] Game-over card: the Gappi picture uses the skin you're wearing (its store / home picture, D133).
 - [ ] Game-over lines + start hints: plan in `docs/design/GAME_OVER_LINES.md` (owner to approve, then build).
 - [x] Prices + two crystal counts + previews + crystal packs (D130). Owner: Gaplord has 3 paid skins; the 10/10/15/15 list had 4 values, so 10/10/15 was used. Check.
 - [x] Gold surprise also on home (D129).

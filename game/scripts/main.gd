@@ -2914,7 +2914,7 @@ func do_throw() -> void:
 				play("perfect", pow(2.0, float(mini(combo - 1, 5)) * 2.0 / 12.0))   # one step higher per combo
 			if combo >= 5:
 				od_perfects += 1                                       # D132: holding overdrive
-				if od_perfects >= 10 and counting():
+				if od_perfects >= 20 and counting():
 					prog.flag("overdrive_hold")
 			if o.get("gold", false):
 				if counting():
