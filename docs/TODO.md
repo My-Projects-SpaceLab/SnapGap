@@ -4,6 +4,12 @@
 **Now:** wait for the CrazyGames review. Nothing else is needed for v1.
 
 **Open list (2026-12-03):**
+- [ ] Gapster hit / stuck / splash frames sharper (they show in slow motion and in shared clips): needs a bigger
+  picture of only those poses from the owner (now from the small pose sheet). (owner, 2026-12-09)
+- [ ] Gapster win pose: it plays 0.8 s when you pass your best in a run; now it is the home picture (one frame).
+  Better: a small cheer (2-4 frames, a hop or paws up) from the owner. (owner, 2026-12-09)
+- [ ] Gapster in the run and on the game-over card as sharp and clear as on the home page (not brighter):
+  sharper drawing when the picture is shown small. (owner, 2026-12-09)
 - [ ] Friend / leaderboard game-over lines (owner, 2026-12-09): add them ONLY when the game has real friend or
   leaderboard data (never claim what the game cannot prove): "Your friend would have survived that.",
   "Your friend survived longer than you.", "Your friend is 3 metres ahead.", "Somebody just beat your score.",
