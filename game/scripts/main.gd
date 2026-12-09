@@ -249,6 +249,7 @@ func _ready() -> void:
 	build_sounds()
 	load_sections()
 	load_sprites()
+	use_clean_shield()
 	reset_world()
 	setup_ads()
 	setup_menu_layer()
@@ -360,6 +361,13 @@ func menu_covers() -> bool:
 
 func blur_on() -> bool:
 	return state == "pause" or (state == "dead" and dead_t > 0.6 and not tutorial) or (state == "settings" and settings_back == "pause")
+
+
+func use_clean_shield() -> void:
+	## the shield picture with the grey cut-out halo removed (art/gappi/shield_clean.png; shield.png kept)
+	var t = load("res://art/gappi/shield_clean.png")
+	if t is Texture2D:
+		spr["shield"] = smooth_tex(t)
 
 
 func load_world_art() -> void:
@@ -626,6 +634,7 @@ func start_run() -> void:
 	state = "play"
 	run_used_power = false
 	speed = Tuning.RUN_START_SPEED     # step 1: already moving (the curve takes over within a second)
+	view_h = Tuning.ZOOM_NEAR_H        # owner: the view starts where it belongs (no slow slide of the background)
 	revenge = revenge_next
 	revenge_next = false
 	var moods: Array = Tuning.MOODS.keys()
@@ -2215,7 +2224,7 @@ func step(dt: float) -> void:
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
 		passed_best = true
 		victory_t = 0.0
-		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
+		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2, 0.3)      # owner: small (was a big dusty cloud)
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6), 46, true)
 		haptic(Tuning.HAPTIC_BEST)
 		play("new_best" if sfx.has("new_best") else "bullseye", 1.0 if sfx.has("new_best") else 1.2)
@@ -3636,11 +3645,6 @@ func draw_combo_trail(v: Dictionary) -> void:
 		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
 		draw_texture_rect(spr[fr], rect, false, Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, (0.34 if over else 0.24) * (1.0 - float(i - 1) / float(n))))
 		draw_set_transform(shake_off)
-	if over:
-		var gc := w2s(v, cx, ry + 0.5)
-		var pul := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 110.0)
-		draw_circle(gc, 0.75 * float(v["ppm"]), Color(0.6, 0.35, 1.0, 0.10 * pul))
-		draw_circle(gc, 0.55 * float(v["ppm"]), Color(0.7, 0.45, 1.0, 0.12 * pul))
 
 
 func draw_best_marker(v: Dictionary) -> void:
@@ -3944,11 +3948,7 @@ func _draw() -> void:
 			var cp := w2s(v, o["x"], o["y"])
 			var big: bool = o.get("big", false)
 			var bk := 1.45 if big else 1.0
-			if big:
-				var pl := 0.7 + 0.3 * sin(float(Time.get_ticks_msec()) / 120.0 + float(o["x"]))
-				draw_circle(cp, Tuning.COIN_R * ppm * 2.6, Color(1.0, 0.75, 0.2, 0.16 * pl))   # A9: greed coin
-			draw_circle(cp, Tuning.COIN_R * ppm * 1.9 * bk, Color(1.0, 0.8, 0.3, 0.1))     # option D: a soft glow
-			draw_circle(cp, Tuning.COIN_R * ppm * 1.45 * bk, Color(1.0, 0.85, 0.35, 0.14))
+			# (owner: no glow on coins: it was tiring to look at; greed coins are simply bigger)
 			if wtex.has("coin_0"):
 				# D81: the coin turns all the way round (8 pictures)
 				var cf: Texture2D = wtex["coin_%d" % (int(run_time * 10.0 + float(o["x"]) * 0.7) % coin_frames())]
@@ -4164,8 +4164,8 @@ func draw_background(v: Dictionary) -> void:
 	# floating islands
 	var now := Time.get_ticks_msec() / 1000.0
 	var spacing := size.x * 0.42
-	var off := fposmod(bg_px * 0.3, spacing)
-	var base_i := int(floorf(bg_px * 0.3 / spacing))
+	var off := fposmod(bg_px * 0.18, spacing)          # owner: background slower (was 0.3)
+	var base_i := int(floorf(bg_px * 0.18 / spacing))
 	for k in range(-1, int(size.x / spacing) + 2):
 		var idx := base_i + k
 		var key := "bg_island_%d" % (absi(idx * 7 + 3) % 4)
@@ -4180,7 +4180,7 @@ func draw_background(v: Dictionary) -> void:
 	# hills, bottom tucked behind the ground
 	var hh := size.y * 0.42
 	# owner (option D): the mushroom mountains step back 15% so the track, walls and coins stand out
-	draw_tiled_layer(v, wtex["bg_hills"], 0.2, gy - hh + size.y * 0.06, hh, Color(0.85, 0.85, 0.85))
+	draw_tiled_layer(v, wtex["bg_hills"], 0.12, gy - hh + size.y * 0.06, hh, Color(0.85, 0.85, 0.85))   # owner: slower (was 0.2)
 
 
 func draw_fx(size: Vector2, sparkles: bool) -> void:
