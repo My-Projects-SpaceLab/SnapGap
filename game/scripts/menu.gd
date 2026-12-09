@@ -378,6 +378,8 @@ func _draw() -> void:
 			draw_challenges()
 	if m.ads != null and m.ads.showing:
 		draw_dev_ad()
+	if m.is_portrait():
+		draw_rotate()
 	if m.state != "play" and m.msg_t > 0.0:
 		var s: Vector2 = get_viewport_rect().size
 		var c: Color = m.msg_col
@@ -386,6 +388,23 @@ func _draw() -> void:
 		var r = Rect2(s.x * 0.5 - w * 0.5, s.y - 90, w, 50)
 		draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.8 * c.a), Color(1, 1, 1, 0.3 * c.a), 1, 25, 10), r)
 		txt(m.msg, r.get_center(), 24, 6, c)
+
+
+func draw_rotate() -> void:
+	## A17: phone held upright (mobile web): a calm full screen asking to turn it sideways
+	var s: Vector2 = get_viewport_rect().size
+	if tex.has("bg_home_blur"):
+		draw_texture_rect(tex["bg_home_blur"], cover(tex["bg_home_blur"]), false)
+	draw_rect(Rect2(Vector2.ZERO, s), Color(0.03, 0.02, 0.1, 0.7))
+	var c := s * 0.5 + Vector2(0, -60)
+	var t := float(Time.get_ticks_msec()) / 1000.0
+	var ang := -PI * 0.5 * clampf(fmod(t, 2.4) / 1.0, 0.0, 1.0)   # the phone turns, waits, turns again
+	draw_set_transform(c, ang, Vector2(1.6, 1.6))
+	draw_style_box(sbox(Color(0.1, 0.1, 0.25, 0.9), Color(0.75, 0.65, 1.0), 4, 22), Rect2(-70, -120, 140, 240))
+	draw_circle(Vector2(0, 98), 8, Color(0.75, 0.65, 1.0))
+	draw_set_transform(Vector2.ZERO)
+	txt("Turn your phone sideways", Vector2(s.x * 0.5, c.y + 290), 72, 7)
+	txt("SnapGap plays in landscape", Vector2(s.x * 0.5, c.y + 380), 44, 5, SOFT, "c", false)
 
 
 func draw_loading() -> void:

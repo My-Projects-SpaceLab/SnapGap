@@ -1167,6 +1167,8 @@ func jump_held() -> bool:
 
 func touch_down(index: int, pos: Vector2) -> void:
 	var size := get_viewport_rect().size
+	if is_portrait():
+		return
 	if ads != null and ads.showing:
 		ads.close_dev_ad()               # D108: the fake ad's close button (after its countdown)
 		return
@@ -1178,7 +1180,7 @@ func touch_down(index: int, pos: Vector2) -> void:
 			return
 	match state:
 		"loading":
-			state = "ready"              # tap skips the loading picture
+			after_loading()              # tap skips the loading picture
 		"edit":
 			edit_start(index, pos)
 		"dead":
@@ -2018,6 +2020,9 @@ func edit_move(index: int, pos: Vector2) -> void:
 # ================= simulation =================
 func _physics_process(delta: float) -> void:
 	var real_dt := delta
+	if is_portrait():
+		pending.clear()
+		return                          # A17: phone held upright: the game waits (menu.gd shows "turn your phone")
 	if msg_t > 0.0:
 		msg_t -= real_dt
 	if banner_t > 0.0:
@@ -3398,6 +3403,11 @@ func play(id: String, pitch := 1.0, db := 0.0) -> void:
 func _process(delta: float) -> void:
 	if shot_dir != "":
 		shots(delta)
+	# A17: on PC the mouse cursor hides while you play (it is back in every menu)
+	var hide_mouse := state == "play" and not DisplayServer.is_touchscreen_available()
+	var want := Input.MOUSE_MODE_HIDDEN if hide_mouse else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
 	update_sky_fx(delta)
 	reward_t += delta
 	# D94 menus
@@ -3408,7 +3418,7 @@ func _process(delta: float) -> void:
 	if state == "loading":
 		loading_t += delta
 		if loading_t > Tuning.LOADING_S:
-			state = "ready"
+			after_loading()
 	if blur_rect != null:
 		blur_rect.visible = blur_on()
 		blur_rect.size = get_viewport_rect().size
@@ -3610,6 +3620,19 @@ func shots(delta: float) -> void:
 		shot_n += 1
 	if shot_t > 90.0:
 		get_tree().quit()
+
+
+func after_loading() -> void:
+	## B5: a brand-new player goes straight from loading into the run (the tutorial); home comes later
+	if not tutorial_done and test_tpl.is_empty() and shot_dir == "":
+		start_tutorial()
+	else:
+		state = "ready"
+
+
+func is_portrait() -> bool:
+	var sz := get_viewport_rect().size
+	return sz.y > sz.x * 1.05
 
 
 func view() -> Dictionary:
