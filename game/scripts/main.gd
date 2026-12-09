@@ -132,6 +132,8 @@ var shot_dir := ""              # --shots=DIR: autoplay and save screenshots (a 
 var shot_t := 0.0
 var shot_state := ""
 var badgesim_n := 0
+var holelog_n := 0               # --holelog=N: log every hole of N runs (when it closes, where Gappi is)
+var hole_log: Array = []
 var badgesim_games := 0
 var shot_n := 0
 var shot_dead := 0
@@ -264,6 +266,15 @@ func _ready() -> void:
 			state = "ready"
 			return
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--holelog="):
+			holelog_n = int(a.substr(10))
+			badgesim_n = holelog_n
+			tutorial_done = true
+			bot_on = true
+			bot_skill = 1
+			Engine.time_scale = 4.0
+			start_run()
+			return
 		if a.begins_with("--badgesim="):
 			# measuring tool: godot --headless -- --badgesim=15 [--skill=1]  a new player's first N games:
 			# which badges / challenges / coins come in which game (prints, then quits)
@@ -2013,6 +2024,11 @@ func _physics_process(delta: float) -> void:
 			got.append("%s%s" % [q["title"], " (%s)" % q.get("sub", "") if q["kind"] == "badge" else ""])
 			coins_b += int(q.get("coins", 0))
 		print("GAME %2d  %5d m  coins run %4d  reward coins %4d  | %s" % [badgesim_games, int(run_m()), coins_run, coins_b, ", ".join(got)])
+		if badgesim_games >= badgesim_n and holelog_n > 0:
+			for e in hole_log:
+				print("HOLE %s" % JSON.stringify(e))
+			get_tree().quit()
+			return
 		if badgesim_games >= badgesim_n:
 			var tl: Vector2i = prog.total_levels()
 			print("TOTAL badge levels %d / %d   coins now %d" % [tl.x, tl.y, coins_total])
@@ -2202,6 +2218,12 @@ func step(dt: float) -> void:
 				lock_hole(hh)
 			if hh["open_m"] > 0.0 and not hh.get("snapped", false) and hh["ran"] >= hh["open_m"]:
 				hh["snapped"] = true
+				if holelog_n > 0:
+					hole_log.append({"mat": o["mat"], "grade": hh.get("grade", "?"), "speed": speed,
+						"throw_gap_m": float(o.get("log_throw_gap", -1.0)),
+						"throw_to_enter": float(o.get("log_enter_t", -1.0)) - float(o.get("log_throw_t", 0.0)),
+						"exit_to_snap": run_time - float(o.get("log_exit_t", run_time)) if o.has("log_exit_t") else -1.0,
+						"snap_behind_m": px - (o["x"] + o["w"]), "passed": o["passed"], "open_m": hh["open_m"]})
 				if absf(o["x"] - px) < 22.0:
 					# Owner: the snap depends on WHERE you are when the hole closes:
 					#   inside the wall   -> no snap sound (the crash sound comes right away)
@@ -2213,16 +2235,10 @@ func step(dt: float) -> void:
 					var front2 := px + Tuning.HITBOX_W
 					var behind_m: float = px - (o["x"] + o["w"])
 					var inside: bool = front2 > o["x"] and px < o["x"] + o["w"]
-					if not inside:
+					if not inside and not o.get("snap_heard", false):
 						if front2 <= o["x"]:
-							play("hole_warn")
+							play("hole_warn")          # it closed in front of you (thrown too early): you see it
 							play("snap")
-						elif behind_m < 1.5:
-							play("snap")
-							kick = Vector2(0, 5.0)
-							haptic(Tuning.HAPTIC_SNAP)
-						else:
-							play("snap", 0.85, -14.0)
 						for i in 16:
 							var sgn := -1.0 if i % 2 == 0 else 1.0
 							particles.append({"x": mid, "y": b0h + 0.7, "vx": sgn * randf_range(2.5, 6.0), "vy": randf_range(-0.5, 2.0),
@@ -2728,6 +2744,9 @@ func do_throw() -> void:
 		"floor_snap": st["floor_snap"], "margin_shrink_s": 0.0, "grade": grade,
 		"base": float(o.get("base", 0.0))}
 	o["hole"] = hole
+	if holelog_n > 0:
+		o["log_throw_t"] = run_time
+		o["log_throw_gap"] = o["x"] - front
 	if o["mat"] != "glass" and hole["ready_m"] <= 0.0:
 		lock_hole(hole)
 
@@ -2885,6 +2904,8 @@ func collide() -> void:
 					return
 				var band := hole_band(h)
 				if y0 >= band.x - 0.001 and y1 <= band.y + 0.001:
+					if holelog_n > 0 and not o.has("log_enter_t"):
+						o["log_enter_t"] = run_time
 					o["inside"] = true
 					continue
 				# D82: feet a little below the hole's floor while not rising: step up onto it
@@ -2905,6 +2926,13 @@ func collide() -> void:
 				return
 			elif x0 >= o["x"] + o["w"] and not o["passed"]:
 				o["passed"] = true
+				if holelog_n > 0 and o["hole"] != null:
+					o["log_exit_t"] = run_time
+				# owner (measured: the hole really closes 0.4-1.1 s later, Gappi 4-10 m past, off screen):
+				# the SNAP sound plays the moment you come out of the wall; the late closing stays silent
+				if o["hole"] != null and float(o["hole"]["open_m"]) > 0.0 and o["inside"]:
+					play("snap")
+					o["snap_heard"] = true
 				if o["inside"] and o["hole"] != null:
 					near_miss_check(o)
 					var ph: Dictionary = o["hole"]
@@ -3203,7 +3231,7 @@ func pick_line(rm: float, cause: String) -> Dictionary:
 		shown_lines.pop_front()
 	var goal := maxi(500, int(ceil((best_m + 1.0) / 500.0)) * 500)
 	var txt := line.replace("{gap}", str(int(ceil(gap_best)))).replace("{n}", str(n)).replace("{goal}", _num_str(goal))
-	return {"text": txt, "box": g["box"], "col": g["col"], "id": g["id"], "fx": randi() % 3}
+	return {"text": txt, "box": g["box"], "col": g["col"], "id": g["id"], "fx": randi() % 3, "said": 0, "end_t": -1.0}
 
 
 func _num_str(v: int) -> String:
@@ -3481,7 +3509,10 @@ func shots(delta: float) -> void:
 						go_line = {"text": String(g["lines"][0]).replace("{gap}", "12").replace("{goal}", "1,000"), "box": g["box"], "col": g["col"], "id": g["id"], "fx": 0}
 			else:
 				state = shot_state
-		if shot_t > 1.6:
+		if OS.get_cmdline_user_args().has("--seq") and shot_t > 1.0 and shot_t < 2.6:
+			get_viewport().get_texture().get_image().save_png("%s/seq_%03d.png" % [shot_dir, shot_n])
+			shot_n += 1
+		if shot_t > 2.7:
 			get_viewport().get_texture().get_image().save_png("%s/state_%s.png" % [shot_dir, shot_state])
 			get_tree().quit()
 		return

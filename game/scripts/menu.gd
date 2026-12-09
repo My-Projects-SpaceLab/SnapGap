@@ -686,14 +686,79 @@ func draw_go_line(c: Vector2, bw: float, bh: float) -> void:
 	var ribbon: bool = gl["box"] == "ribbon"
 	if ribbon:
 		col = Color(0.36, 0.17, 0.04)                 # dark text on the gold ribbon
+	# owner: the line must SPEAK, not sit in a box: the words land one by one, each with a voice blip
+	# (deep for anger, bright for respect); CAPITAL words are bigger and shake; a red line ends with a
+	# heavy thump and the box shakes; a gold line ends with a shine; the bubble breathes like Gappi talking
 	var full: String = gl["text"]
 	var tw := bw * (0.64 if ribbon else 0.8)
 	var fs := 34
-	while fs > 12 and text_w(full, fs, 7) > tw:
+	while fs > 12 and text_w(full, fs, 7) > tw * 0.92:
 		fs -= 1
-	var shown := int(ceil(float(full.length()) * clampf((t - 0.12) / 0.35, 0.0, 1.0)))
-	var fw := text_w(full, fs, 7)
-	txt(full.substr(0, shown), Vector2(-fw * 0.5, -3.0 if ribbon else 0.0), fs, 7, col, "l", not ribbon)
+	var words: PackedStringArray = full.split(" ")
+	var step := 0.11
+	var t0 := 0.14
+	var shown := 0
+	for i in words.size():
+		if t >= t0 + i * step:
+			shown = i + 1
+	var red: bool = gl["col"] == "red"
+	var gold: bool = gl["col"] == "gold"
+	if shown > int(gl.get("said", 0)):
+		gl["said"] = shown
+		m.play("ui_tap", (0.62 if red else (1.4 if gold else 1.0)) + randf() * 0.08, 2.0)
+		if shown == words.size():
+			gl["end_t"] = t
+			if red:
+				m.play("snap", 0.7, -2.0)
+				m.haptic(12)
+			elif gold:
+				m.play("crystal" if m.sfx.has("crystal") else "bullseye")
+			else:
+				m.play("pass", 0.9, -4.0)
+	var end_t: float = float(gl.get("end_t", -1.0))
+	var after := t - end_t if end_t >= 0.0 else -1.0
+	if red and after >= 0.0 and after < 0.22:
+		draw_set_transform(c + off + Vector2(sin(after * 80.0) * 7.0 * (1.0 - after / 0.22), 0), rot, Vector2(sc, sc))
+		if tx != null:
+			slice5(tx, Rect2(-bw * 0.5, -bh * 0.5, bw, bh))
+	elif gl["box"] == "bubble" and k >= 1.0:
+		var br := 1.0 + 0.015 * sin(t * 5.0)
+		draw_set_transform(c + off, rot, Vector2(br, br))
+		if tx != null:
+			slice5(tx, Rect2(-bw * 0.5, -bh * 0.5, bw, bh))
+	# word sizes (CAPS words 12% bigger)
+	var caps := []
+	var widths := []
+	var total := 0.0
+	var space := text_w(" ", fs, 7)
+	for w in words:
+		var is_caps := w.length() > 1 and w == w.to_upper() and w != w.to_lower()
+		caps.append(is_caps)
+		var ww := text_w(w, int(fs * (1.12 if is_caps else 1.0)), 7)
+		widths.append(ww)
+		total += ww
+	total += space * float(words.size() - 1)
+	var x := -total * 0.5
+	var y := -3.0 if ribbon else 0.0
+	var now := float(Time.get_ticks_msec()) / 1000.0
+	for i in words.size():
+		if i < shown:
+			var age := t - (t0 + i * step)
+			var punch := 1.0 + 0.3 * clampf(1.0 - age / 0.12, 0.0, 1.0)
+			var size := int(fs * (1.12 if caps[i] else 1.0) * punch)
+			var jit := Vector2.ZERO
+			if caps[i] and red:
+				jit = Vector2(sin(now * 47.0 + i) * 1.6, cos(now * 39.0 + i) * 1.2)
+			var wc := col
+			if caps[i] and not ribbon:
+				wc = col.lightened(0.2)
+			txt(words[i], Vector2(x + widths[i] * 0.5, y) + jit, size, 7, wc, "c", not ribbon)
+		x += widths[i] + space
+	if gold and after >= 0.0:
+		# a shine: two twinkling stars at the ribbon's ends
+		for q in 2:
+			var tw2 := 0.5 + 0.5 * sin(now * 6.0 + q * 2.0)
+			star5(Vector2((-1.0 if q == 0 else 1.0) * bw * 0.36, -bh * 0.32), 7.0 + 5.0 * tw2, Color(1, 1, 0.85, 0.5 + 0.5 * tw2))
 	draw_set_transform(Vector2.ZERO)
 
 
