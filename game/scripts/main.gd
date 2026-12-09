@@ -717,6 +717,36 @@ func pick(weights: Dictionary) -> String:
 
 func spawn_ahead() -> void:
 	## D32: the track is built from authored patterns, not single random pieces.
+	var first_new := objs.size()
+	spawn_loop()
+	roll_risk(first_new)
+
+
+func roll_risk(from_i: int) -> void:
+	## A9: random risk / reward on what was just placed: gold walls and greed coins
+	if tutorial or not test_tpl.is_empty():
+		return
+	var arc_x := -INF
+	var arc_gold := false
+	for i in range(from_i, objs.size()):
+		var o: Dictionary = objs[i]
+		var om := float(o["x"]) - origin
+		if o["t"] == "wall" and o["mat"] == "brick" and float(o.get("drop_y", 0.0)) <= 0.0 and float(o["open_m"]) > 0.0:
+			if om >= Tuning.GOLD_WALL_FROM_M and rng.randf() < Tuning.GOLD_WALL_P:
+				o["gold"] = true
+				o["open_m"] = float(o["open_m"]) * Tuning.GOLD_WALL_OPEN
+		elif o["t"] == "coin" and om >= Tuning.GOLD_WALL_FROM_M:
+			var risky: bool = float(o["y"]) >= 1.0 or not pit_at(float(o["x"])).is_empty()
+			if not risky:
+				continue
+			if float(o["x"]) - arc_x > 2.0:
+				arc_gold = rng.randf() < Tuning.GREED_COIN_P    # one roll per arc: the whole arc turns gold
+			arc_x = float(o["x"])
+			if arc_gold:
+				o["big"] = true
+
+
+func spawn_loop() -> void:
 	while next_spawn_x < px + Tuning.SPAWN_AHEAD_M:
 		var m := next_spawn_x - origin
 		var st: Dictionary = Tuning.stage_at(m)
@@ -2829,6 +2859,13 @@ func do_throw() -> void:
 				play("perfect_%d" % clampi(combo, 1, 5), 1.0 + 0.03 * maxf(combo - 5, 0))   # step 3: 5 rising Perfect sounds
 			else:
 				play("perfect", pow(2.0, float(mini(combo - 1, 5)) * 2.0 / 12.0))   # one step higher per combo
+			if o.get("gold", false):
+				# A9: GOLD SNAP: the riskier wall pays big for a Perfect
+				coins_run += Tuning.GOLD_WALL_COINS
+				points += 5 * combo * mult * (Tuning.GOLD_WALL_POINTS - 1)
+				popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 2.5, "GOLD SNAP!  +%d" % Tuning.GOLD_WALL_COINS, Color(1.0, 0.78, 0.25), 40, true)
+				play("streak_bonus" if sfx.has("streak_bonus") else "bullseye", 1.2)
+				haptic(Tuning.HAPTIC_CLOSE)
 			combo = mini(combo + 1, st["max_combo"])
 			combo_t = run_time
 			flash_t = 0.12
@@ -3003,8 +3040,11 @@ func collide() -> void:
 			var cr := Tuning.COIN_R
 			if o["x"] > x0 - cr and o["x"] < x1 + cr and o["y"] > y0 - cr and o["y"] < y1 + cr:
 				o["taken"] = true
-				coins_run += 2 if (fever_t > 0.0 or power_t.get("double", 0.0) > 0.0) else 1
-				play("coin", 1.0 + randf() * 0.08)
+				var cv := 2 if (fever_t > 0.0 or power_t.get("double", 0.0) > 0.0) else 1
+				if o.get("big", false):
+					cv *= Tuning.GREED_COIN_VALUE                          # A9: greed coin
+				coins_run += cv
+				play("coin", (1.25 if o.get("big", false) else 1.0) + randf() * 0.08)
 				burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5)
 
 
@@ -3777,9 +3817,16 @@ func _draw() -> void:
 				var wb := float(o.get("base", 0.0)) + float(o.get("drop_y", 0.0))
 				var p0 := w2s(v, o["x"], wb)
 				var p1 := w2s(v, o["x"], wb + Tuning.WALL_H)
-				draw_line(p0, p1, Color(1, 1, 1, 0.16), 8.0)
-				draw_line(p0, p1, Color(1, 1, 1, 0.7), 2.0)
-				draw_line(p1, w2s(v, o["x"] + o["w"], wb + Tuning.WALL_H), Color(1, 1, 1, 0.5), 2.0)
+				var ec := Color(1, 1, 1)
+				if o.get("gold", false):
+					# A9: a gold wall: warm gold over the wall, a thick pulsing gold edge
+					ec = Color(1.0, 0.8, 0.3)
+					var pul := 0.7 + 0.3 * sin(float(Time.get_ticks_msec()) / 140.0)
+					draw_rect(wrect(v, o["x"], wb, o["w"], Tuning.WALL_H), Color(1.0, 0.75, 0.2, 0.22 * pul))
+					draw_line(p0, p1, Color(1.0, 0.8, 0.3, 0.3 * pul), 16.0)
+				draw_line(p0, p1, Color(ec.r, ec.g, ec.b, 0.16), 8.0)
+				draw_line(p0, p1, Color(ec.r, ec.g, ec.b, 0.75), 2.0 if not o.get("gold", false) else 3.5)
+				draw_line(p1, w2s(v, o["x"] + o["w"], wb + Tuning.WALL_H), Color(ec.r, ec.g, ec.b, 0.55), 2.0)
 		elif o["t"] == "hurdle" and wtex.has("hurdle_crystal"):
 			draw_hurdle_art(v, o)
 		elif o["t"] == "hurdle":
@@ -3862,12 +3909,17 @@ func _draw() -> void:
 			if coin_hidden(o):
 				continue
 			var cp := w2s(v, o["x"], o["y"])
-			draw_circle(cp, Tuning.COIN_R * ppm * 1.9, Color(1.0, 0.8, 0.3, 0.1))     # option D: a soft glow
-			draw_circle(cp, Tuning.COIN_R * ppm * 1.45, Color(1.0, 0.85, 0.35, 0.14))
+			var big: bool = o.get("big", false)
+			var bk := 1.45 if big else 1.0
+			if big:
+				var pl := 0.7 + 0.3 * sin(float(Time.get_ticks_msec()) / 120.0 + float(o["x"]))
+				draw_circle(cp, Tuning.COIN_R * ppm * 2.6, Color(1.0, 0.75, 0.2, 0.16 * pl))   # A9: greed coin
+			draw_circle(cp, Tuning.COIN_R * ppm * 1.9 * bk, Color(1.0, 0.8, 0.3, 0.1))     # option D: a soft glow
+			draw_circle(cp, Tuning.COIN_R * ppm * 1.45 * bk, Color(1.0, 0.85, 0.35, 0.14))
 			if wtex.has("coin_0"):
 				# D81: the coin turns all the way round (8 pictures)
 				var cf: Texture2D = wtex["coin_%d" % (int(run_time * 10.0 + float(o["x"]) * 0.7) % coin_frames())]
-				var chh := Tuning.COIN_R * ppm * 2.5
+				var chh := Tuning.COIN_R * ppm * 2.5 * bk
 				var cww := chh * cf.get_size().x / cf.get_size().y
 				draw_texture_rect(cf, Rect2(cp - Vector2(cww, chh) * 0.5, Vector2(cww, chh)), false)
 			else:

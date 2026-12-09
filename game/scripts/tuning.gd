@@ -298,7 +298,17 @@ const MOODS := {
 	"leaps": {"leap": 1.7, "leap_hole": 1.6, "hole_leap": 1.6, "bricks": 1.5, "stairs": 1.5, "brick_gap": 1.5},
 	"mixed": {},
 }
-const MERCY_BEST_M := 600.0           # step 6: the mercy shield is only for players still learning (best under this)
+const MERCY_BEST_M := 600.0
+# A9 risk and reward (owner: random, crazy, worth the risk):
+# GOLD WALL: some brick walls turn gold; the hole closes sooner, a Perfect pays big
+const GOLD_WALL_FROM_M := 300.0
+const GOLD_WALL_P := 0.12             # about 1 brick wall in 8
+const GOLD_WALL_OPEN := 0.8           # its hole stays open 20% shorter
+const GOLD_WALL_COINS := 5
+const GOLD_WALL_POINTS := 3           # x3 points for that Perfect
+# GREED COINS: on the risky line (high on the jump, over a gap) a whole coin arc can turn into big gold coins
+const GREED_COIN_P := 0.25
+const GREED_COIN_VALUE := 3           # step 6: the mercy shield is only for players still learning (best under this)
 
 # ============================ INSTANT RETRY (step 1) ============================
 const RETRY_TAP_S := 0.25             # after a crash, a tap anywhere (not on a button) starts again after this
