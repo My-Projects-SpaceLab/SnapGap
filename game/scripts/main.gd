@@ -234,6 +234,8 @@ var blur_rect: ColorRect
 var gold_unlocked := false       # D89: gold Gappi, unlocked at GOLD_SKIN_ITEMS crystals (saved)
 var skin := "normal"             # D89: "normal" or "gold" (saved)
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
+var form_spr := {}               # D135: Gapster's own run pictures: skin id ("gapster", "gapster_coral"..) -> {frame: tex}
+var form_meta := {}              # D135: art/gappi/gapster/sprites.json
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
 var view_h := Tuning.ZOOM_NEAR_H  # D86: metres visible top to bottom (smart zoom)
 var sky_fx: Array = []           # D87: shooting stars / comets / meteors / sparkles on screen
@@ -434,6 +436,35 @@ func load_sprites() -> void:
 						spr_skins[sk] = {}
 					spr_skins[sk][n] = smooth_tex(gt)
 	spr_gold = spr_skins.get("gold", {})
+	# D135: Gapster's own pictures in the run (one folder per skin, same frame names as Gappi)
+	var gf := FileAccess.open("res://art/gappi/gapster/sprites.json", FileAccess.READ)
+	if gf != null:
+		var gj = JSON.parse_string(gf.get_as_text())
+		if typeof(gj) == TYPE_DICTIONARY:
+			form_meta = gj
+			for sd in Tuning.FORM_SKINS[1]:
+				var sid: String = sd["id"]
+				for n in (form_meta["sprites"] as Dictionary):
+					var path := "res://art/gappi/%s/%s.png" % [sid, n]
+					if ResourceLoader.exists(path):
+						var t = load(path)
+						if t is Texture2D:
+							if not form_spr.has(sid):
+								form_spr[sid] = {}
+							form_spr[sid][n] = smooth_tex(t)
+
+
+func runner_art(fr: String) -> Dictionary:
+	## D135: the picture + its size data for a frame: Gapster's own when playing Gapster, else Gappi's
+	if gappi_form() == 1 and not form_meta.is_empty():
+		var sid := current_skin()
+		var set: Dictionary = form_spr.get(sid, form_spr.get("gapster", {}))
+		if set.has(fr) and (form_meta["sprites"] as Dictionary).has(fr):
+			return {"tex": set[fr], "m": form_meta["sprites"][fr], "ppm": float(form_meta["art_ppm"]), "belly": float(form_meta["belly_y_m"])}
+	var tex: Texture2D = spr.get(fr)
+	if gappi_form() == 0 and spr_skins.has(skin) and spr_skins[skin].has(fr):
+		tex = spr_skins[skin][fr]        # D105: skins are only for Gappi (not Gapster / Gaplord)
+	return {"tex": tex, "m": spr_meta["sprites"][fr], "ppm": float(spr_meta["art_ppm"]), "belly": float(spr_meta["belly_y_m"])}
 
 
 # ================= save =================
@@ -3689,20 +3720,21 @@ func draw_combo_trail(v: Dictionary) -> void:
 	var fr := runner_frame()
 	if not spr.has(fr):
 		return
-	var m: Dictionary = spr_meta["sprites"][fr]
+	var ra := runner_art(fr)
+	var m: Dictionary = ra["m"]
 	var a: Dictionary = m["anchor"]
-	var k: float = float(v["ppm"]) / float(spr_meta["art_ppm"])
+	var k: float = float(v["ppm"]) / float(ra["ppm"])
 	var over := combo >= 5
 	var col := Color(0.75, 0.5, 1.0) if over else Color(1.0, 0.85, 0.45)
 	var cx := px + Tuning.HITBOX_W * 0.5
-	var y := ry + float(spr_meta["belly_y_m"]) if a["on"] == "belly" else ry
+	var y := ry + float(ra["belly"]) if a["on"] == "belly" else ry
 	var rect := Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"])))
 	var n := 4 if over else 3
 	for i in range(n, 0, -1):
 		var back := float(i) * (0.32 if over else 0.26)
 		var at := w2s(v, cx - back, y)
 		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
-		draw_texture_rect(spr[fr], rect, false, Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, (0.34 if over else 0.24) * (1.0 - float(i - 1) / float(n))))
+		draw_texture_rect(ra["tex"], rect, false, Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, (0.34 if over else 0.24) * (1.0 - float(i - 1) / float(n))))
 		draw_set_transform(shake_off)
 
 
@@ -4854,11 +4886,11 @@ func draw_runner_art(v: Dictionary) -> void:
 	var fr := runner_frame()
 	if not spr.has(fr):
 		fr = "run_1"
-	var tex: Texture2D = spr[fr]
-	if gappi_form() == 0 and spr_skins.has(skin) and spr_skins[skin].has(fr):
-		tex = spr_skins[skin][fr]        # D105: skins are only for Gappi (not Gapster / Gaplord)
-	var m: Dictionary = spr_meta["sprites"][fr]
-	var art_ppm: float = spr_meta["art_ppm"]
+	var ra := runner_art(fr)
+	var tex: Texture2D = ra["tex"]
+	var m: Dictionary = ra["m"]
+	var art_ppm: float = ra["ppm"]
+	var belly_y: float = ra["belly"]
 	var k: float = float(v["ppm"]) / art_ppm
 	var a: Dictionary = m["anchor"]
 	var cx := px + Tuning.HITBOX_W * 0.5
@@ -4872,7 +4904,7 @@ func draw_runner_art(v: Dictionary) -> void:
 			cx = wx - 0.25
 	var at: Vector2
 	if a["on"] == "belly":
-		at = w2s(v, cx, ry + float(spr_meta["belly_y_m"]))
+		at = w2s(v, cx, ry + belly_y)
 	else:
 		at = w2s(v, cx, ry)
 	var sq := 0.0 if state == "dead" else squash

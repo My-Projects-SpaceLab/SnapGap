@@ -29,7 +29,11 @@ def crown_mask(path):
     if n == 0:
         return np.zeros((H, W), bool)
     sz = ndimage.sum(core, lab, range(1, n + 1))
-    core = core & (lab == 1 + int(np.argmax(sz)))
+    # the crown is the TOP group (a blown stream can be bigger but sits lower)
+    tops = ndimage.minimum(yy, lab, range(1, n + 1))
+    cand = [i for i in range(n) if sz[i] > 0.15 * sz.max()]
+    best = min(cand, key=lambda i: tops[i])
+    core = core & (lab == best + 1)
     near = ndimage.binary_dilation(core, iterations=12)
     m = np.full((H, W), cv2.GC_BGD, np.uint8)
     m[vis & near] = cv2.GC_PR_BGD
@@ -48,13 +52,15 @@ def crown_mask(path):
     out[y0:y1, x0:x1] = (sub == cv2.GC_FGD) | (sub == cv2.GC_PR_FGD)
     out = ndimage.binary_fill_holes(out) & vis
     # the pale glow painted around the crown, between the crystals and the empty background
-    glow = vis & ndimage.binary_dilation(out, iterations=16) & ndimage.binary_dilation(~vis, iterations=12) & ~out & (v > 0.72) & (s < 0.4)
+    rg = max(4, int(round(16 * H / 720.0)))
+    glow = vis & ndimage.binary_dilation(out, iterations=rg) & ndimage.binary_dilation(~vis, iterations=max(3, rg * 3 // 4)) & ~out & (v > 0.72) & (s < 0.3)
     # and pale pixels next to the crown that sit above (or beside) it, never below it on the fur
     if out.any():
         bottom = np.where(out.any(0), H - 1 - np.argmax(out[::-1], 0), -1)
         bottom = ndimage.maximum_filter1d(bottom, 7)
         above = yy < (bottom[None, :] - 2)
-        glow |= vis & ~out & above & ndimage.binary_dilation(out, iterations=18) & (v > 0.74) & (s < 0.45)
+        r = max(4, int(round(18 * H / 720.0)))            # smaller pictures (gameplay frames): smaller reach
+        glow |= vis & ~out & above & ndimage.binary_dilation(out, iterations=r) & (v > 0.74) & (s < 0.3)
     return out, glow
 
 

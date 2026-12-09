@@ -45,11 +45,17 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
         sz = ndimage.sum(holes, lab, range(1, n + 1))
         cm |= np.isin(lab, [i + 1 for i in range(n) if sz[i] < 60])
     # galaxy belly: the big blue / purple blob, holes filled (bright centre too)
-    gm = vis & (h > 0.58) & (h < 0.85) & (s > 0.35) & (yy > H * 0.3)
+    gm = vis & (h > 0.58) & (h < 0.85) & (s > 0.35)
     gm = ndimage.binary_opening(gm, iterations=2)
     lab, n = ndimage.label(gm)
     if n > 0:
-        sz = ndimage.sum(gm, lab, range(1, n + 1)); gm = lab == (1 + int(np.argmax(sz)))
+        # the belly, and other big dark galaxy shapes (the blown stream in "blow"); never the lighter inner ears
+        sz = ndimage.sum(gm, lab, range(1, n + 1)); mv = ndimage.mean(v, lab, range(1, n + 1))
+        keep = np.zeros_like(gm)
+        for i in range(n):
+            if sz[i] == sz.max() or (sz[i] > 0.05 * sz.max() and mv[i] < 0.72):
+                keep |= lab == (i + 1)
+        gm = keep
     gm = ndimage.binary_fill_holes(ndimage.binary_closing(gm, structure=np.ones((15, 15))))
     gm = ndimage.binary_dilation(gm, iterations=2)
     # eyes: round shapes around the dark pupils (the light lower iris too); fur next to them still changes
@@ -61,7 +67,7 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False):
         sz = ndimage.sum(em0, lab, range(1, n + 1))
         xx = np.ones((H, 1)) * np.arange(W)[None, :]
         for i in np.argsort(-sz)[:2]:
-            if sz[i] < 150:
+            if sz[i] < 40:
                 continue
             ys, xs = np.where(lab == i + 1)
             cy, cx = ys.mean(), xs.mean()

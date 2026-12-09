@@ -47,8 +47,24 @@ def frames(path, min_size=3000, row_h=150):
     return [r[2] for r in res]
 
 
+def defringe(im):
+    """the light paper edge (outer 3 px) takes the colour just inside it"""
+    from scipy import ndimage
+    a = np.array(im).astype(float)
+    solid = a[..., 3] > 230
+    inner = ndimage.binary_erosion(solid, iterations=3)
+    if not inner.any():
+        return im
+    _, (iy, ix) = ndimage.distance_transform_edt(~inner, return_indices=True)
+    near = a[iy, ix, :3]
+    ring = (a[..., 3] > 0) & ~inner & (a[..., :3].max(-1) > near.max(-1) + 10)
+    a[..., :3] = np.where(ring[..., None], near, a[..., :3])
+    return Image.fromarray(a.astype(np.uint8))
+
+
 def finish(im):
     # owner (D135): sharp and clean, not dull and not too bright
+    im = defringe(im)
     rgb = im.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.6, percent=110, threshold=2))
     rgb = ImageEnhance.Contrast(rgb).enhance(1.06)
     out = rgb.convert("RGBA")
@@ -82,12 +98,13 @@ def main():
     px_per_m = float(np.median([f.height for f in run])) / RUN_H_M
     meta = {"art_ppm": ART_PPM, "sprites": {}}
     sb_cache = {}
+    FIX = {"jump_3": 1.35, "jump_top": 1.35}     # the big leap picture: as long as Gapster really is
     for name, img, sheet in named:
         key = id(sheet)
         if key not in sb_cache:
             sb_cache[key] = sheet_belly(sheet)
         sb = sb_cache[key]
-        k = (ref / sb) * (ART_PPM / px_per_m)
+        k = (ref / sb) * (ART_PPM / px_per_m) * FIX.get(name, 1.0)
         if name == "splash":
             img = img.crop((0, 0, img.width, int(img.height * 0.82)))     # the game draws its own water
         im = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
