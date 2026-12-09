@@ -20,7 +20,7 @@ const BTN_JUMP_DEFAULT := Rect2(0.02, 0.805, 0.18, 0.175)
 const BTN_THROW_DEFAULT := Rect2(0.80, 0.805, 0.18, 0.175)
 var btn_jump := BTN_JUMP_DEFAULT   # Mode B touch areas (Mode A: the same ovals are drawn as a guide)
 var btn_throw := BTN_THROW_DEFAULT
-var btn_alpha := 0.6             # step 4: how see-through the ovals are (0 = hidden, 1 = solid)
+var btn_alpha := 0.8             # owner: 80% by default (0 = hidden, 1 = solid)
 var btn_press := {}              # "jump"/"throw" -> time pressed (ms), for the press animation
 var recharge_total := 0.1
 var tut_jump_told := false
@@ -432,6 +432,8 @@ func load_save(text := "") -> void:
 	btn_jump = cf.get_value("p", "btn_jump", btn_jump)
 	btn_throw = cf.get_value("p", "btn_throw", btn_throw)
 	btn_alpha = cf.get_value("p", "btn_alpha", btn_alpha)
+	if is_equal_approx(btn_alpha, 0.6):
+		btn_alpha = 0.8                   # owner: the new default (a value the player set stays)
 	if btn_jump.is_equal_approx(Rect2(0.03, 0.60, 0.17, 0.32)) or btn_jump.is_equal_approx(Rect2(0.015, 0.775, 0.20, 0.20)):
 		btn_jump = BTN_JUMP_DEFAULT       # step 4: the old default sat on the land: move it below
 	if btn_throw.is_equal_approx(Rect2(0.80, 0.60, 0.17, 0.32)) or btn_throw.is_equal_approx(Rect2(0.785, 0.775, 0.20, 0.20)):
@@ -1594,7 +1596,7 @@ func ui_press(id: String) -> void:
 		"edit_reset":
 			btn_jump = BTN_JUMP_DEFAULT
 			btn_throw = BTN_THROW_DEFAULT
-			btn_alpha = 0.6
+			btn_alpha = 0.8
 
 
 func ads_ok() -> bool:
@@ -3189,11 +3191,11 @@ func pick_line(rm: float, cause: String) -> Dictionary:
 	elif rm > best_m and best_m > 0.0:
 		id = "best"
 	elif best_m > 0.0 and gap_best > 0.0 and gap_best <= maxf(10.0, best_m * 0.08):
-		id = "near_best_tiny" if gap_best <= 3.0 else "near_best"
-		if id == "near_best" and randf() < 0.33:
+		id = "near_best"
+		if randf() < 0.33:
 			id = "motivation"
 	elif death_sec_n >= 2:
-		id = "revenge_jump" if jumpy else ("revenge_2" if death_sec_n == 2 else "revenge")
+		id = "revenge"
 	elif prev.size() >= 3 and rm >= 2.0 * avg and rm >= 300.0:
 		id = "long_lost"
 	elif rm < 120.0 and runs_done >= 3:
@@ -3204,8 +3206,7 @@ func pick_line(rm: float, cause: String) -> Dictionary:
 		id = "short_streak"
 	elif run_best_chain >= 8:
 		id = "chain"
-	elif best_m >= 1000.0 and runs_since_best >= 10 and randf() < 0.3:
-		id = "crown_dust"
+		n = run_best_chain
 	elif best_m >= 500.0 and recent_runs.size() >= 1 and float(recent_runs[-1]) > rm * 1.5 and rm < best_m * 0.3:
 		id = "ego_prev"
 	elif best_m >= 500.0 and rm < best_m * 0.3:
@@ -3231,6 +3232,7 @@ func pick_line(rm: float, cause: String) -> Dictionary:
 		shown_lines.pop_front()
 	var goal := maxi(500, int(ceil((best_m + 1.0) / 500.0)) * 500)
 	var txt := line.replace("{gap}", str(int(ceil(gap_best)))).replace("{n}", str(n)).replace("{goal}", _num_str(goal))
+	txt = txt.replace("{m}", _num_str(int(rm))).replace("{best}", _num_str(int(best_m))).replace("{gain}", _num_str(int(rm - best_m)))
 	return {"text": txt, "box": g["box"], "col": g["col"], "id": g["id"], "fx": randi() % 3, "said": 0, "end_t": -1.0}
 
 
@@ -3468,12 +3470,22 @@ func draw_death_marks(v: Dictionary) -> void:
 		if a["on"] == "belly":
 			at = w2s(v, wx, float(spr_meta["belly_y_m"]))
 		var newest := i == death_marks.size() - 1
-		var al := 0.42 if newest else 0.26
+		# owner's choice (option C): a dark shadow of the dizzy Gappi with a red glow, "YOU DIED HERE  66 m"
+		var al := 1.0 if newest else 0.6
+		var rect := Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"])))
+		var pulse := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 260.0 + i)
+		for gs in [1.16, 1.1, 1.05]:
+			draw_set_transform(shake_off + at, 0.0, Vector2(k, k) * gs)
+			draw_texture_rect(spr[fr], rect, false, Color(1.0, 0.25, 0.3, 0.22 * al * pulse))
 		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
-		draw_texture_rect(spr[fr], Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"]))), false, Color(0.75, 0.88, 1.0, al))
+		draw_texture_rect(spr[fr], rect, false, Color(0.1, 0.05, 0.14, 0.82 * al))
 		draw_set_transform(shake_off)
-		if newest:
-			text("%d m" % int(dm["m"]), w2s(v, wx, 1.55), 16, Color(0.8, 0.9, 1.0, 0.6))
+		var lp := w2s(v, wx, 1.65)
+		var label := ("YOU DIED HERE  %d m" if newest else "%d m") % int(dm["m"])
+		var lsz := 20 if newest else 16
+		for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
+			text(label, lp + o2, lsz, Color(0.05, 0.02, 0.08, 0.85 * al))
+		text(label, lp, lsz, Color(1.0, 0.5, 0.5, al))
 
 
 func draw_fx_list(v: Dictionary) -> void:

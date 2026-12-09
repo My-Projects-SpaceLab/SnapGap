@@ -4,6 +4,13 @@
 **Now:** wait for the CrazyGames review. Nothing else is needed for v1.
 
 **Open list (2026-12-03):**
+- [ ] Friend / leaderboard game-over lines (owner, 2026-12-09): add them ONLY when the game has real friend or
+  leaderboard data (never claim what the game cannot prove): "Your friend would have survived that.",
+  "Your friend survived longer than you.", "Your friend is 3 metres ahead.", "Somebody just beat your score.",
+  "Your competition isn't sleeping.", "Your friends are moving ahead.", "Second place looks comfortable on you.",
+  "Someone just made your record look easy.", "Are you going to let them keep winning?",
+  "STILL PLAYING SECOND PLACE?", "YOUR CROWN HAS BEEN STOLEN.", "YOU WERE 3 METRES FROM TAKING THEIR CROWN."
+  (lines live in game/scripts/lines.gd).
 - [ ] Game-over card: the Gappi picture uses the skin you're wearing.
 - [ ] Game-over lines + start hints: plan in `docs/design/GAME_OVER_LINES.md` (owner to approve, then build).
 - [x] Prices + two crystal counts + previews + crystal packs (D130). Owner: Gaplord has 3 paid skins; the 10/10/15/15 list had 4 values, so 10/10/15 was used. Check.
