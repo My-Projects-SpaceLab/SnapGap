@@ -114,6 +114,8 @@ var batch_quit := false
 var shot_dir := ""              # --shots=DIR: autoplay and save screenshots (a checking tool)
 var shot_t := 0.0
 var shot_state := ""
+var badgesim_n := 0
+var badgesim_games := 0
 var shot_n := 0
 var shot_dead := 0
 var assist := 0.0                # step 1b: help for struggling players this run (0 = none)
@@ -236,6 +238,19 @@ func _ready() -> void:
 			bot_on = true
 			bot_skill = 1
 			state = "ready"
+			return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--badgesim="):
+			# measuring tool: godot --headless -- --badgesim=15 [--skill=1]  a new player's first N games:
+			# which badges / challenges / coins come in which game (prints, then quits)
+			badgesim_n = int(a.substr(11))
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--skill="):
+					bot_skill = int(b.substr(8))
+			tutorial_done = true
+			bot_on = true
+			Engine.time_scale = 4.0
+			start_run()
 			return
 	if OS.get_cmdline_user_args().has("--batch"):
 		# measuring tool: godot --headless -- --batch  (the bot plays every skill level, prints, quits)
@@ -1916,6 +1931,21 @@ func _physics_process(delta: float) -> void:
 		banner_t -= real_dt
 	if flash_t > 0.0:
 		flash_t -= real_dt
+	if state == "dead" and badgesim_n > 0:
+		badgesim_games += 1
+		var got := []
+		var coins_b := 0
+		for q in prog.queue:
+			got.append("%s%s" % [q["title"], " (%s)" % q.get("sub", "") if q["kind"] == "badge" else ""])
+			coins_b += int(q.get("coins", 0))
+		print("GAME %2d  %5d m  coins run %4d  reward coins %4d  | %s" % [badgesim_games, int(run_m()), coins_run, coins_b, ", ".join(got)])
+		if badgesim_games >= badgesim_n:
+			var tl: Vector2i = prog.total_levels()
+			print("TOTAL badge levels %d / %d   coins now %d" % [tl.x, tl.y, coins_total])
+			get_tree().quit()
+			return
+		start_run()
+		return
 	if state == "dead":
 		dead_t += real_dt
 		if (bot_on and not batch_on and shot_dir == "" and dead_t > 1.0) or (not test_tpl.is_empty() and dead_t > 0.6):
