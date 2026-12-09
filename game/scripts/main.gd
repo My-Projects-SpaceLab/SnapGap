@@ -136,6 +136,7 @@ var batch_quit := false
 var shot_dir := ""              # --shots=DIR: autoplay and save screenshots (a checking tool)
 var shot_t := 0.0
 var shot_state := ""
+var landscape_tried := false
 var badgesim_n := 0
 var holelog_n := 0               # --holelog=N: log every hole of N runs (when it closes, where Gappi is)
 var hole_log: Array = []
@@ -1202,8 +1203,18 @@ func jump_held() -> bool:
 	return key_jump_held or bot_hold or not jump_fingers.is_empty()
 
 
+func try_landscape() -> void:
+	## mobile web (not on a portal): ask the browser for fullscreen + landscape on the first tap.
+	## Android Chrome allows it; iPhone Safari does not (it keeps the "turn your phone" screen).
+	if landscape_tried or not OS.has_feature("web") or (ads != null and ads.portal() != ""):
+		return
+	landscape_tried = true
+	JavaScriptBridge.eval("try{var d=document.documentElement;(d.requestFullscreen?d.requestFullscreen():Promise.reject()).then(function(){return screen.orientation.lock('landscape');}).catch(function(){});}catch(e){}")
+
+
 func touch_down(index: int, pos: Vector2) -> void:
 	var size := get_viewport_rect().size
+	try_landscape()
 	if is_portrait():
 		return
 	if ads != null and ads.showing:
@@ -3089,8 +3100,9 @@ func draw_shield(v: Dictionary) -> void:
 	if not on:
 		return
 	var col: Color = Tuning.POWERS["shield"]["color"]
-	var c := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + Tuning.HITBOX_H * 0.55)
-	var r := 0.72 * float(v["ppm"]) * (1.0 + 0.04 * sin(Time.get_ticks_msec() / 160.0))
+	# owner: a wider bubble, centred on Gappi's picture, with room around him
+	var c := w2s(v, px + Tuning.HITBOX_W * 0.5 - 0.04, ry + 0.52)
+	var r := 0.92 * float(v["ppm"]) * (1.0 + 0.03 * sin(Time.get_ticks_msec() / 160.0))
 	if spr.has("shield"):
 		# D78: the owner's portal shield, Gappi runs inside it
 		var sm: Dictionary = spr_meta["sprites"]["shield"]
@@ -3578,6 +3590,21 @@ func draw_death_marks(v: Dictionary) -> void:
 		text(label, lp, lsz, Color(1.0, 0.5, 0.5, al))
 
 
+func surface_at(x: float) -> float:
+	## owner: where the BEST flag and the marks stand: the ground (0) where there is ground; over a gap the
+	## highest bridge / brick top there (the low bridges Gappi runs on); NAN = nothing to stand on
+	var gap := pit_at(x)
+	if gap.is_empty():
+		return 0.0
+	var best_y := NAN
+	for o in objs:
+		if o["t"] == "block" and not o.get("gone", false) and x >= float(o["x"]) and x <= float(o["x"]) + float(o["w"]):
+			var top := float(o["y1"])
+			if top <= 0.05 and (is_nan(best_y) or top > best_y):
+				best_y = top
+	return best_y
+
+
 func pit_at(x: float) -> Dictionary:
 	for o in objs:
 		if o["t"] == "pit" and x >= float(o["x"]) and x <= float(o["x"]) + float(o["w"]):
@@ -3624,19 +3651,23 @@ func draw_best_marker(v: Dictionary) -> void:
 	var bx: float = origin + best_m
 	for k in range(1, 11):
 		var mx := bx - k * 5.0
-		var mp := w2s(v, mx, 0.0)
-		if mp.x < -30.0 or mp.x > size.x + 30.0 or not pit_at(mx).is_empty():
-			continue                      # no mark over a gap or the sea
+		var sy := surface_at(mx)
+		if is_nan(sy):
+			continue                      # nothing to stand on: no mark
+		var mp := w2s(v, mx, sy)
+		if mp.x < -30.0 or mp.x > size.x + 30.0:
+			continue
 		var col := Color(1.0, 0.45, 0.45) if k <= 2 else Color(1.0, 0.8, 0.4)
 		draw_line(mp + Vector2(0, 2), mp + Vector2(0, -0.17 * ppm), col, 3.0)
 		var ls := str(k * 5)
 		for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
 			text(ls, mp + Vector2(0, -0.36 * ppm) + o2, 17, Color(0.05, 0.02, 0.1, 0.85))
 		text(ls, mp + Vector2(0, -0.36 * ppm), 17, col)
-	var gap := pit_at(bx)
-	if not gap.is_empty():
-		bx = float(gap["x"]) - 0.35      # the best ended over a gap: the flag stands on the edge before it
-	var bp := w2s(v, bx, 0.0)
+	var fy := surface_at(bx)
+	if is_nan(fy):
+		bx = float(pit_at(bx)["x"]) - 0.35      # nothing under it: the flag stands on the edge before the gap
+		fy = 0.0
+	var bp := w2s(v, bx, fy)
 	if bp.x < -200.0 or bp.x > size.x + 30.0:
 		return
 	# the red line painted on the ground (slanted, like a start line seen from the side)
