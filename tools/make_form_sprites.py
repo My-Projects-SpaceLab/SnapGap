@@ -1,0 +1,118 @@
+"""Build Gapster's in-game frames from the owner's sheets (D135) into game/art/gappi/gapster/.
+
+Same rules as tools/make_sprites.py (Gappi): every frame cut out of its sheet, one scale for all
+(the galaxy belly has the same size everywhere), the belly centre is the anchor, sprites.json written.
+Frames are stored at ART_PPM pixels per metre (2x Gappi's, so they stay sharp on big screens).
+Then every skin is painted with tools/paint_form_skin.py (folders gapster_<skin>/).
+
+Use:  python3 tools/make_form_sprites.py RUN_SHEET.png POSES_SHEET.png LEAP.png
+  RUN_SHEET: 8 run frames (2 rows of 4)
+  POSES_SHEET: row 1 walk (8), row 2 leap / ready / blow / blow, row 3 idle (5), row 4 stuck / oops / splash / dizzy
+  LEAP: one big leap picture
+"""
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image, ImageEnhance, ImageFilter
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from cutout import components, cut  # noqa: E402
+from make_sprites import belly  # noqa: E402
+import paint_form_skin  # noqa: E402
+
+OUT = os.path.join(HERE, "..", "game", "art", "gappi", "gapster")
+RUN_H_M = 1.12          # Gapster runs a little taller than Gappi (1.05 m): he has evolved
+ART_PPM = 256.0
+SKINS = [("coral", 0.036, 1.0, 1.17, 0.02, False), ("lime", 0.238, 0.95, 1.13, 0.02, False),
+         ("berry", 0.93, 1.05, 1.12, 0.05, False), ("plum", 0.80, 1.0, 1.0, 0.05, False),
+         ("snow", 0.62, 0.12, 1.28, 0.0, True), ("shadow", 0.70, 0.35, 0.62, 0.05, True)]
+
+
+def frames(path, min_size=3000, row_h=150):
+    out, keep = cut(path)
+    lab, sizes = components(keep)
+    res = []
+    a0 = np.array(out)
+    for k, s in sizes.items():
+        if s < min_size:
+            continue
+        ys, xs = np.nonzero(lab == k)
+        a = a0.copy()
+        a[..., 3] = np.where(lab == k, a[..., 3], 0)
+        res.append((ys.min(), xs.min(), Image.fromarray(a).crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))))
+    res.sort(key=lambda t: (t[0] // row_h, t[1]))
+    return [r[2] for r in res]
+
+
+def finish(im):
+    # owner (D135): sharp and clean, not dull and not too bright
+    rgb = im.convert("RGB").filter(ImageFilter.UnsharpMask(radius=1.6, percent=110, threshold=2))
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.06)
+    out = rgb.convert("RGBA")
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
+def main():
+    run_sheet, poses_sheet, leap_pic = sys.argv[1:4]
+    os.makedirs(OUT, exist_ok=True)
+    run = frames(run_sheet, 20000, 300)
+    poses = frames(poses_sheet, 6000, 150)
+    leap = frames(leap_pic, 50000, 700)
+    print("run", len(run), "poses", len(poses), "leap", len(leap))
+    walk, row2, idle, trouble = poses[0:8], poses[8:12], poses[12:17], poses[17:21]
+    named = []          # (name, image, sheet frames used for the scale)
+    named += [("run_%d" % (i + 1), f, run) for i, f in enumerate(run)]
+    named += [("jump_1", run[1], run), ("jump_2", row2[0], poses), ("jump_3", leap[0], leap),
+              ("jump_5", row2[0], poses), ("jump_top", leap[0], leap), ("falling", trouble[1], poses),
+              ("blow", row2[2], poses), ("stuck", trouble[0], poses), ("hit", trouble[1], poses),
+              ("headhit", trouble[1], poses), ("bodyhit", trouble[1], poses), ("splash", trouble[2], poses),
+              ("dazed", trouble[3], poses), ("dazed_head", trouble[3], poses), ("dazed_flat", trouble[3], poses),
+              ("crush_1", trouble[0], poses), ("crush_2", trouble[3], poses), ("crush_3", trouble[3], poses)]
+    named += [("victory_%d" % (j + 1), idle[i], poses) for j, i in enumerate((0, 1, 2, 3))]
+
+    def sheet_belly(fs):
+        ds = [b[2] for b in (belly(f) for f in fs) if b]
+        return float(np.median(ds)) if ds else None
+
+    ref = sheet_belly(run)
+    px_per_m = float(np.median([f.height for f in run])) / RUN_H_M
+    meta = {"art_ppm": ART_PPM, "sprites": {}}
+    sb_cache = {}
+    for name, img, sheet in named:
+        key = id(sheet)
+        if key not in sb_cache:
+            sb_cache[key] = sheet_belly(sheet)
+        sb = sb_cache[key]
+        k = (ref / sb) * (ART_PPM / px_per_m)
+        if name == "splash":
+            img = img.crop((0, 0, img.width, int(img.height * 0.82)))     # the game draws its own water
+        im = img.resize((max(1, round(img.width * k)), max(1, round(img.height * k))), Image.LANCZOS)
+        b = belly(im)
+        if b and abs(b[2] - sb * k) < 0.35 * sb * k:
+            anchor = {"x": round(b[0], 1), "y": round(b[1], 1), "on": "belly"}
+        else:
+            anchor = {"x": round(im.width / 2, 1), "y": float(im.height), "on": "feet"}
+        im = finish(im)
+        im.save(os.path.join(OUT, name + ".png"))
+        meta["sprites"][name] = {"w": im.width, "h": im.height, "anchor": anchor}
+        print(f"{name:10} {im.width:4}x{im.height:<4} anchor {anchor}")
+    rb = [(meta["sprites"]["run_%d" % (i + 1)]["h"] - meta["sprites"]["run_%d" % (i + 1)]["anchor"]["y"]) / ART_PPM for i in range(len(run))]
+    meta["belly_y_m"] = round(float(np.median(rb)), 3)
+    with open(os.path.join(OUT, "sprites.json"), "w") as f:
+        json.dump(meta, f, indent=1)
+    print("belly height above feet (m):", meta["belly_y_m"])
+    # every skin, painted from these frames
+    for sk, hue, s_k, v_k, s_add, ears in SKINS:
+        d = OUT + "_" + sk
+        os.makedirs(d, exist_ok=True)
+        for name in meta["sprites"]:
+            paint_form_skin.paint(os.path.join(OUT, name + ".png"), os.path.join(d, name + ".png"), hue, s_k, v_k, s_add, None, ears)
+        print("skin", sk, "done")
+
+
+if __name__ == "__main__":
+    main()
