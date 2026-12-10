@@ -4,6 +4,15 @@
 **Now:** wait for the CrazyGames review. Nothing else is needed for v1.
 
 **Open list (2026-12-03):**
+- [ ] Home page redesign: owner picks A Galaxy Dock / B Star Rail / C Cosmic Floors (live preview), then
+  build it in the game: page opening motion, mouse / tilt depth, sparkles, NEXT goal, streak chip. Gappi,
+  logo and PLAY keep their places. Then the same style for Store, Gappi, Trophies (tree), Settings.
+- [ ] Gapster single full-size pictures from the owner (run, stuck, splash, dazed, win) -> redo one by one.
+- [ ] Gaplord gameplay pictures (owner, at production time).
+- [ ] Sound pass (after the home page).
+- [ ] Madness world after ~4 km (owner choosing: Blood Moon / Sky Breaks / Eclipse; monster idea at 4,100 m).
+- [ ] Challenge a friend link (same run for the friend; last).
+- [ ] Double snap (risk step), camera look-ahead, music, web build check (last).
 - [ ] Gapster hit / stuck / splash frames sharper (they show in slow motion and in shared clips): needs a bigger
   picture of only those poses from the owner (now from the small pose sheet). (owner, 2026-12-09)
 - [ ] Gapster win pose: it plays 0.8 s when you pass your best in a run; now it is the home picture (one frame).

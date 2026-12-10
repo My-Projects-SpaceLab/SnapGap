@@ -30,6 +30,8 @@ func _ready() -> void:
 			"line_ribbon", "line_plate", "line_bubble",
 			"dizzy_gold", "dizzy_pink", "dizzy_lilac", "dizzy_cream", "dizzy_peach"]:
 		var t = load("res://art/ui/%s.png" % n)
+		if n == "logo" and ResourceLoader.exists("res://art/ui/logo_sharp.png"):
+			t = load("res://art/ui/logo_sharp.png")       # D141 owner: the logo sharper and clearer (original kept)
 		if t is Texture2D:
 			tex[n] = m.smooth_tex(t)
 	# D98: the owner's HD kit (art/ui/kit): round icons, frame, pills, switches, segments, bar
