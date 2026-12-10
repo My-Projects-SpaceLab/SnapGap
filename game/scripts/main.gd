@@ -1589,6 +1589,8 @@ func settings_rows() -> Array:
 	rows.append(["set_lang", "Language"])
 	if ads != null and ads.privacy_options_needed():
 		rows.append(["set_privacy", "Privacy options"])   # D123: ad consent can be changed (EU / UK, phone)
+	rows.append(["set_policy", "Privacy policy"])          # D141 owner: the website's pages
+	rows.append(["set_terms", "Terms of use"])
 	return rows
 
 
@@ -1770,6 +1772,10 @@ func ui_press(id: String) -> void:
 			start_tutorial()
 		"set_privacy":
 			ads.show_privacy_options()
+		"set_policy":
+			OS.shell_open(Tuning.SITE_URL + "/privacy.html")
+		"set_terms":
+			OS.shell_open(Tuning.SITE_URL + "/terms.html")
 		"set_lang":
 			say("More languages later", Color(0.8, 0.9, 1.0))
 		"edit_done":

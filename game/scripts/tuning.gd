@@ -629,3 +629,5 @@ static func full_jump_air() -> float:
 static func jump_len(v: float) -> float:
 	## horizontal length of a full (held) jump at speed v
 	return v * full_jump_air()
+
+const SITE_URL := "https://my-projects-spacelab.github.io"   # D141: privacy policy and terms pages
