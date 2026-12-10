@@ -270,6 +270,7 @@ const WALL_KINDS := ["wall", "glass", "wood", "red", "dropwall"]   # section pie
 const SECTION_SHARE := 0.6            # chance the next block of track is a hand-made section (else a pattern)
 
 # ============================ TUTORIAL ============================
+const REVIVE_SHIELD_S := 4.0         # D148 owner: after an extra life, a shield this long (3-5 s)
 const TUT_RUNUP_S := 2.5             # D148 owner: each tutorial piece comes a bit sooner (was 3.0)
 const TUT_REWIND_S := 7.0             # a fail puts you this far before the failed piece; cleared pieces are gone
 const TUT_WALL_OPEN_M := 12.0

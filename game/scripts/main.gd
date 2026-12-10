@@ -169,6 +169,7 @@ var next_power_m := Tuning.POWER_FIRST_M
 var power_t := {}                # kind -> seconds left (magnet / auto / double)
 var shield_on := false
 var invuln_t := 0.0
+var revive_shield := false         # D148: the invuln time comes from an extra life (show its chip)
 var rescue_t := 0.0              # D74: shield saved a fall: keep bouncing up until you land
 var slow_t := 0.0                # D74: after the shield is used, speed eases back over this time
 # hand-made sections (res://sections/*.tscn) and the section test bench
@@ -2660,10 +2661,19 @@ func revive() -> void:
 			continue
 		keep.append(o)
 	objs = keep
+	# D148 owner: the extra life always starts on something solid: over a gap or the sea a safe
+	# platform appears under Gappi (a long sea that started earlier was still under him)
+	var under := pit_at(px + Tuning.HITBOX_W * 0.5)
+	if not under.is_empty() or not pit_at(px + 10.0).is_empty():
+		var pf := Placement.make_block(px - 3.0, 24.0, -0.5, 0.0, false)
+		pf["style"] = "sea" if under.get("water", false) or pit_at(px + 10.0).get("water", false) else "bridge"
+		pf["revive"] = true
+		objs.append(pf)
 	ry = 0.0
 	vy = 0.0
 	on_ground = true
-	invuln_t = 2.0
+	invuln_t = Tuning.REVIVE_SHIELD_S       # D148 owner: a shield for a few seconds (shown top left)
+	revive_shield = true
 	slow_t = Tuning.SHIELD_RECOVER_S * 0.5
 	state = "play"
 	if bonus > 0:
@@ -4694,32 +4704,27 @@ func draw_combo_trail(v: Dictionary) -> void:
 
 
 func draw_best_marker(v: Dictionary) -> void:
-	## owner: ONE best: small countdown marks every 5 m (50 ... 5) along the ground, gold, red for the last
-	## 10 m; at 0 a red line painted on the ground and the glowing green BEST pennant
+	## owner: ONE best: a dashed line on the ground's front edge for the last 50 m (gold, red for the last
+	## 10 m); at 0 a red line painted on the ground and the glowing green BEST pennant
 	var ppm: float = v["ppm"]
 	var size: Vector2 = v["size"]
 	var bx: float = origin + best_m
-	for k in range(1, 11):
-		var mx := bx - k * 5.0
-		var sy := surface_at(mx)
-		if is_nan(sy):
-			continue                      # nothing to stand on: no mark
-		var mp := w2s(v, mx, sy)
-		if mp.x < -30.0 or mp.x > size.x + 30.0:
-			continue
-		var col := Color(1.0, 0.35, 0.4) if k <= 2 else Color(1.0, 0.8, 0.35)
-		# D148 owner: easy to see at speed: a glowing line painted across the ground top (back to front
-		# edge), the number big at the front edge
-		var front := sy - (0.42 if sy == 0.0 else 0.0)
-		var fp := w2s(v, mx, front)
-		var bp2 := w2s(v, mx + 0.12, sy + 0.04)
-		draw_line(bp2, fp, Color(col.r, col.g, col.b, 0.3), 18.0)
-		draw_line(bp2, fp, col, 7.0)
-		var ls := str(k * 5)
-		var tp := fp + Vector2(0, 0.32 * ppm)
-		for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-2, -2), Vector2(2, 2)]:
-			text(ls, tp + o2, 26, Color(0.05, 0.02, 0.1, 0.9))
-		text(ls, tp, 26, col)
+	# D148 owner: no number marks: a dashed line along the ground's front edge for the last 50 m before
+	# your best (gold, red for the last 10 m), lying on the edge like a painted road line
+	var dash := 0.7
+	var gapm := 0.45
+	var xm := bx - 50.0
+	while xm < bx - 0.05:
+		var xe := minf(xm + dash, bx)
+		var sy := surface_at(xm)
+		if not is_nan(sy) and sy == 0.0 and not is_nan(surface_at(xe)):
+			var a1 := w2s(v, xm, -0.24)
+			var a2 := w2s(v, xe, -0.24)
+			if a2.x > -10.0 and a1.x < size.x + 10.0:
+				var col := Color(1.0, 0.3, 0.38) if bx - xm <= 10.0 else Color(1.0, 0.8, 0.35)
+				draw_line(a1, a2, Color(col.r, col.g, col.b, 0.3), 9.0)
+				draw_line(a1, a2, col, 4.0)
+		xm += dash + gapm
 	var fy := surface_at(bx)
 	if is_nan(fy):
 		bx = float(pit_at(bx)["x"]) - 0.35      # nothing under it: the flag stands on the edge before the gap
@@ -4818,6 +4823,8 @@ func shots(delta: float) -> void:
 	var due := false
 	if state == "play" and fmod(shot_t, 1.2) < delta:
 		due = true
+	if state == "dead" and OS.get_cmdline_user_args().has("--revive") and dead_t > 0.6 and lives_used == 0:
+		revive()                           # checking tool: the extra life (pictures follow every 1.2 s)
 	if state == "dead":
 		for when in [0.15, 0.5, 1.4]:
 			if dead_t >= when and dead_t - delta < when:
@@ -6251,7 +6258,9 @@ func draw_hud(v: Dictionary) -> void:
 	var ix := 36.0
 	var iy := 112.0
 	var icons: Array = power_t.keys()
-	if shield_on:
+	if invuln_t <= 0.0:
+		revive_shield = false
+	if shield_on or (revive_shield and invuln_t > 0.0):
 		icons.append("shield")
 	for k in icons:
 		var col: Color = Tuning.POWERS[k]["color"]
@@ -6259,6 +6268,8 @@ func draw_hud(v: Dictionary) -> void:
 		var frac := 1.0
 		if power_t.has(k):
 			frac = clampf(power_t[k] / power_time(k), 0.0, 1.0)
+		elif k == "shield" and revive_shield and not shield_on:
+			frac = clampf(invuln_t / Tuning.REVIVE_SHIELD_S, 0.0, 1.0)   # D148: the extra life's shield drains
 		var warn := frac < 0.25 and power_t.has(k) and fmod(Time.get_ticks_msec() / 150.0, 2.0) < 1.0
 		draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
 		draw_arc(c2, 19, 0, TAU, 32, Color(1, 1, 1, 0.12), 3, true)
