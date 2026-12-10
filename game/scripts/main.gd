@@ -242,6 +242,7 @@ var rail_sel := ""               # the card whose detail is open ("" = none)
 var rail_tab := {"shop": 0, "settings": 0}
 var rail_scroll := 0.0           # the list's scroll (when the cards do not fit)
 var rail_content_h := 0.0
+var rail_drag := 0.0
 var rail_k := 0.0                # 0 = home, 1 = a page is open (PLAY + logo glide)
 var rail_det_k := 0.0            # 1 = a detail is open (PLAY + logo hide under it)
 var rail_open_t := 9.0           # seconds since the page opened (slide + cards in)
@@ -1331,13 +1332,16 @@ func _input(event: InputEvent) -> void:
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and state == "play":
 			pending.append("throw")
 		elif mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and rail_mode and state in RAIL_PAGES:
-			rail_scroll = clampf(rail_scroll + (-48.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 48.0), 0.0, rail_max_scroll())
+			rail_step(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
 		if state == "edit":
 			edit_move(sd.index, sd.position)
 		elif rail_mode and state in RAIL_PAGES and rail_list_rect().has_point(sd.position):
-			rail_scroll = clampf(rail_scroll - sd.relative.y, 0.0, rail_max_scroll())   # D142: drag the list
+			rail_drag -= sd.relative.y                    # D142: drag the list (a row at a time)
+			if absf(rail_drag) > 46.0:
+				rail_step(1 if rail_drag > 0.0 else -1)
+				rail_drag = 0.0
 	elif event is InputEventKey:
 		var k := event as InputEventKey
 		if k.echo:
@@ -1709,6 +1713,8 @@ func rail_detail_rect() -> Rect2:
 func rail_content_rect() -> Rect2:
 	var lr := rail_list_rect()
 	var top := 80.0 if rail_tabs().is_empty() else 124.0
+	if rail_page() == "skins":
+		top += 58.0                                  # D143 owner: the EVOLUTION bar
 	return Rect2(lr.position.x + 18, lr.position.y + top, lr.size.x - 36, lr.size.y - top - 14)
 
 
@@ -1727,11 +1733,23 @@ func rail_page() -> String:
 
 
 func top_chip_rects() -> Dictionary:
+	## D143 owner: chips as wide as what they hold, close together (8 px)
 	var s := get_viewport_rect().size
-	var d := {"best": Rect2(24, 20, 206, 46), "badges": Rect2(238, 20, 176, 46),
-		"crystals": Rect2(s.x - 372, 20, 160, 46), "coins": Rect2(s.x - 204, 20, 180, 46), "ad": Rect2(s.x - 372, 72, 348, 34)}
+	var tw := func(t: String, sz: int) -> float:
+		return font.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var tl: Vector2i = prog.total_levels()
+	var bw: float = 56.0 + tw.call("BEST", 15) + tw.call("%d m" % int(best_m) + "  ", 22)
+	var gw: float = 66.0 + tw.call("Badges", 15) + tw.call("%d / %d" % [tl.x, tl.y], 20)
+	var d := {"best": Rect2(24, 20, bw, 44)}
+	d["badges"] = Rect2(32 + bw, 20, gw, 44)
 	if prog.stat("streak") >= 2.0:
-		d["streak"] = Rect2(422, 20, 156, 46)
+		d["streak"] = Rect2(40 + bw + gw, 20, 52.0 + tw.call("%d-day streak" % int(prog.stat("streak")), 17), 44)
+	var kw: float = 86.0 + tw.call(str(coins_total) + "00", 22)
+	var cw: float = 80.0 + tw.call(str(items) + "0", 22)
+	d["coins"] = Rect2(s.x - 24 - kw, 20, kw, 44)
+	d["crystals"] = Rect2(s.x - 32 - kw - cw, 20, cw, 44)
+	var aw: float = 70.0 + tw.call("+%d coins" % Tuning.HOME_AD_COINS, 16) + tw.call("Watch ad", 16)
+	d["ad"] = Rect2(s.x - 24 - aw, 70, aw, 32)
 	return d
 
 
@@ -1829,11 +1847,12 @@ func rail_cards() -> Array:
 	match page:
 		"shop":
 			if tab == 0:
-				two.call(Tuning.UPGRADABLE, 96.0, "rc_")
-				y = ceil(Tuning.UPGRADABLE.size() / 2.0) * 106.0
+				for k in Tuning.UPGRADABLE:
+					out.append({"key": k, "id": "rc_" + k, "rect": Rect2(0, y, w, 78)})
+					y += 84.0
 			else:
 				var list: Array = Tuning.PACKS if tab == 1 else Tuning.CRYSTAL_PACKS
-				var h := 128.0
+				var h := 136.0
 				for i in list.size():
 					out.append({"key": String(list[i]["id"]), "id": "pack_" + String(list[i]["id"]), "rect": Rect2(0, y, w, h)})
 					y += h + 10.0
@@ -1843,14 +1862,14 @@ func rail_cards() -> Array:
 			var keys := []
 			for d in skin_list():
 				keys.append(d["id"])
-			two.call(keys, 92.0, "rc_")
-			y = ceil(keys.size() / 2.0) * 102.0
+			two.call(keys, 84.0, "rc_")
+			y = ceil(keys.size() / 2.0) * 94.0
 		"trophies":
 			var keys2 := []
 			for b in trophy_cards():
 				keys2.append(b["id"])
-			two.call(keys2, 104.0, "rc_")
-			y = ceil(keys2.size() / 2.0) * 114.0
+			two.call(keys2, 96.0, "rc_")
+			y = ceil(keys2.size() / 2.0) * 106.0
 		"settings":
 			for r in settings_tab_rows(tab):
 				var id: String = r[0]
@@ -1871,6 +1890,46 @@ func rail_max_scroll() -> float:
 	return maxf(rail_content_h - rail_content_rect().size.y, 0.0)
 
 
+func rail_row_tops() -> Array:
+	var tops := [0.0]
+	for c in rail_cards():
+		var y: float = (c["rect"] as Rect2).position.y
+		if not tops.has(y):
+			tops.append(y)
+	tops.sort()
+	return tops
+
+
+func rail_stops() -> Array:
+	## the scroll positions: the top of each card row, until the last row fits
+	var mx := rail_max_scroll()
+	var out := [0.0]
+	if mx <= 0.0:
+		return out
+	for y in rail_row_tops():
+		if y <= 0.0:
+			continue
+		out.append(y)
+		if y >= mx - 0.5:
+			break
+	return out
+
+
+func rail_shown_scroll() -> float:
+	## D143 owner: the list scrolls a whole row at a time: the first card shown is always whole
+	var best := 0.0
+	for y in rail_stops():
+		if y <= rail_scroll + 0.5:
+			best = y
+	return best
+
+
+func rail_step(dir: int) -> void:
+	var st := rail_stops()
+	var i := clampi(st.find(rail_shown_scroll()) + dir, 0, st.size() - 1)
+	rail_scroll = st[i]
+
+
 func _rail_page_buttons(out: Array) -> void:
 	var lr := rail_list_rect()
 	if rail_sel != "":
@@ -1886,10 +1945,10 @@ func _rail_page_buttons(out: Array) -> void:
 	for i in tr.size():
 		out.append({"id": "rt_%d" % i, "rect": tr[i], "label": ""})
 	var cr := rail_content_rect()
-	rail_scroll = clampf(rail_scroll, 0.0, rail_max_scroll())
+	var sc := rail_shown_scroll()
 	for c in rail_cards():
 		var r: Rect2 = c["rect"]
-		r.position += cr.position - Vector2(0, rail_scroll)
+		r.position += cr.position - Vector2(0, sc)
 		var vis := r.intersection(cr)
 		if vis.size.y > 20.0:
 			out.append({"id": c["id"], "rect": vis, "label": ""})
@@ -2112,7 +2171,8 @@ func music_slider(row: Rect2) -> Rect2:
 func skin_list() -> Array:
 	## D105: the skins shown on the Gappi screen: Gappi's, or the chosen form's own
 	var f := view_form if view_form >= 0 else gappi_form()     # D130: a tapped locked form shows its skins
-	return Tuning.SKINS if f == 0 else Tuning.FORM_SKINS[mini(f, 2)]
+	var all: Array = Tuning.SKINS if f == 0 else Tuning.FORM_SKINS[mini(f, 2)]
+	return all.filter(func(d): return not d.get("hidden", false))   # D143: hidden skins wait for their art
 
 
 func current_skin() -> String:
@@ -2161,8 +2221,9 @@ func ui_press(id: String) -> void:
 		if rail_sel == key:
 			rail_sel = ""
 		else:
+			if rail_sel == "":
+				rail_det_t = 0.0                 # D143: it slides in once; switching cards changes only what is inside
 			rail_sel = key
-			rail_det_t = 0.0
 			if rail_page() == "skins":
 				skin_sel = key
 		return

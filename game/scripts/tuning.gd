@@ -481,9 +481,9 @@ const FORM_SKINS := {
 		{"id": "gapster_snow", "name": "Snow", "crystals": 20, "accent": Color(0.93, 0.95, 1.0)},
 		{"id": "gapster_shadow", "name": "Shadow", "crystals": 25, "accent": Color(0.45, 0.45, 0.55)}],
 	2: [{"id": "gaplord", "name": "Gaplord", "accent": Color(0.8, 0.75, 1.0)},
-		{"id": "gaplord_ruby", "name": "Ruby", "crystals": 10, "accent": Color(0.98, 0.5, 0.6)},
-		{"id": "gaplord_emerald", "name": "Emerald", "crystals": 10, "accent": Color(0.47, 0.9, 0.67)},
-		{"id": "gaplord_sapphire", "name": "Sapphire", "crystals": 15, "accent": Color(0.55, 0.7, 1.0)}],
+		{"hidden": true, "id": "gaplord_ruby", "name": "Ruby", "crystals": 10, "accent": Color(0.98, 0.5, 0.6)},
+		{"hidden": true, "id": "gaplord_emerald", "name": "Emerald", "crystals": 10, "accent": Color(0.47, 0.9, 0.67)},
+		{"hidden": true, "id": "gaplord_sapphire", "name": "Sapphire", "crystals": 15, "accent": Color(0.55, 0.7, 1.0)}],
 }
 # D98 evolution forms: crystals unlock them (FORMS); the king (Gaplord) can also be bought, at a high
 # price (hard to earn). Unlocked forms can be switched freely on the Gappi screen.
@@ -528,15 +528,21 @@ const SHIELD_MORE_PER_CELL := 0.02     # D104 owner: a little more often: +2% pe
 # D125 owner: one-time packs (Google Play products with these exact IDs). "price" is only shown
 # until Google Play sends the real price in the player's own money.
 const PACKS := [
-	{"id": "snapgap_starter", "name": "Starter Pack", "price": "$0.99", "coins": 1500, "crystals": 5, "lines": ["1,500 coins", "5 crystals"], "tag": "ONE TIME"},
-	{"id": "snapgap_noads", "name": "No Ads", "price": "$2.99", "coins": 4000, "no_ads": true, "skins": 1, "lines": ["No ads between games", "a new skin", "4,000 coins"]},
-	{"id": "snapgap_evolve", "name": "Evolution Pack", "price": "$4.99", "coins": 8000, "evolve": true, "lines": ["the next evolution", "its first skin", "8,000 coins"], "tag": "BEST VALUE"},
-	{"id": "snapgap_bigpack", "name": "Galaxy Pack", "price": "$9.99", "coins": 15000, "crystals": 30, "no_ads": true, "skins": 2, "lines": ["No ads between games", "30 crystals + 2 skins", "15,000 coins"]},
+	{"id": "snapgap_starter", "name": "Starter Pack", "price": "$0.99", "coins": 1500, "crystals": 5, "lines": ["1,500 coins", "5 crystals"], "tag": "ONE TIME", "art": "pack_starter",
+		"sub": "The best way to start", "perks": [["crystal", "5 crystals"], ["coin", "1,500 coins"], ["star", "Upgrade a power-up right away"]]},
+	{"id": "snapgap_noads", "name": "No Ads", "price": "$2.99", "coins": 4000, "no_ads": true, "skins": 1, "lines": ["No ads between games", "a new skin", "4,000 coins"], "tag": "FOREVER", "art": "pack_noads",
+		"sub": "Pure play, no breaks", "perks": [["noads", "No ads between games, forever"], ["skin", "A new skin"], ["coin", "4,000 coins"]]},
+	{"id": "snapgap_evolve", "name": "Evolution Pack", "price": "$4.99", "coins": 8000, "evolve": true, "lines": ["the next evolution", "its first skin", "8,000 coins"], "tag": "BEST VALUE", "art": "pack_evolve",
+		"sub": "Evolve now: become Gapster", "perks": [["evolve", "The next evolution, now"], ["gold", "Its power-up bonus: they last longer"], ["skin", "Its first skin"], ["coin", "8,000 coins"]]},
+	{"id": "snapgap_bigpack", "name": "Galaxy Pack", "price": "$9.99", "coins": 15000, "crystals": 30, "no_ads": true, "skins": 2, "lines": ["No ads between games", "30 crystals + 2 skins", "15,000 coins"], "tag": "MEGA PACK", "art": "pack_galaxy",
+		"sub": "Everything at once", "perks": [["noads", "No ads, forever"], ["crystal", "30 crystals"], ["skin", "2 new skins"], ["coin", "15,000 coins"]]},
 ]
 # D130 owner: crystal-only packs (can be bought again and again: "consumable")
 const CRYSTAL_PACKS := [
-	{"id": "snapgap_crystals_20", "name": "20 Crystals", "price": "$1.99", "crystals": 20, "consumable": true},
-	{"id": "snapgap_crystals_50", "name": "50 Crystals", "price": "$3.99", "crystals": 50, "consumable": true},
+	{"id": "snapgap_crystals_20", "name": "20 Crystals", "price": "$1.99", "crystals": 20, "consumable": true, "art": "pack_crystals_20",
+		"sub": "Get the crystal skins sooner", "perks": [["crystal", "20 crystals"], ["skin", "Enough for Peach or Plum"]]},
+	{"id": "snapgap_crystals_50", "name": "50 Crystals", "price": "$3.99", "crystals": 50, "consumable": true, "art": "pack_crystals_50", "tag": "BEST PRICE",
+		"sub": "More crystals for each dollar", "perks": [["crystal", "50 crystals"], ["skin", "Enough for 2 or 3 crystal skins"]]},
 ]
 const PACK_IDS := ["snapgap_starter", "snapgap_noads", "snapgap_evolve", "snapgap_bigpack", "snapgap_crystals_20", "snapgap_crystals_50"]
 # D131: the game's Google Play page (works once the game is published)

@@ -1,10 +1,37 @@
 # To do / remind the owner
 
+## PRIORITY LIST (2026-12-10, one place for everything open)
+**Critical (before Google Play closed testing)**
+- [ ] Sound pass: every sound checked, badge / daily / UI sounds balanced (next step).
+- [ ] Play Console: store listing, app content, the 6 products, internal test, then closed test.
+- [ ] Android export: Godot Google Play Billing plugin + AdMob plugin, test ads, then live ads.
+- [ ] AdMob website: GDPR + US-states messages, rating T, test device, payments.
+- [ ] Better Play screenshots (5-6 clean ones: home, run, hole, power-up, game over, Gappi).
+- [ ] Web build check (last step before any upload).
+**Important (gameplay first)**
+- [ ] Gapster single full-size pictures from the owner (run, stuck, splash, dazed, win) -> redo one by one.
+- [ ] Gaplord: gameplay pictures + his skins (Ruby / Emerald / Sapphire are in tuning.gd with "hidden": true:
+  remove that to show them) + his power advantage (now "coming soon").
+- [ ] Double snap (risk step), camera look-ahead.
+- [ ] Madness world after ~4 km (Blood Moon / Sky Breaks / Eclipse; monster idea at 4,100 m).
+- [ ] Music (owner's file).
+- [ ] Run cycle: new HD 8-frame Gappi run pictures (owner).
+**Polish (closed-testing feedback)**
+- [ ] Drop wall size check in play (2 m fire rock, 0.5 m hitbox).
+- [ ] Glass wall: solid or see-through.
+- [ ] Hole magic effect (noodle / dragon-fire stream).
+- [ ] Announcement bar: write `NEWS` in tuning.gd for each update.
+**Later / optional**
+- [ ] Challenge a friend link (same run); friend / leaderboard game-over lines (only with real data).
+- [ ] Share a picture card; Play Games leaderboard + cloud save.
+- [ ] Other portals (Poki, GameDistribution), iPhone.
+- [ ] "Delete my data" page; Play Age Signals when asked.
+
 ## V2: after the first launch (CrazyGames Basic, submitted 2026-12-03)
 **Now:** wait for the CrazyGames review. Nothing else is needed for v1.
 
 **Open list (2026-12-03):**
-- [ ] Home page redesign: owner picks A Galaxy Dock / B Star Rail / C Cosmic Floors (live preview), then
+- [x] Home page redesign: Star Rail built (D142 / D143). Was: owner picks A Galaxy Dock / B Star Rail / C Cosmic Floors (live preview), then
   build it in the game: page opening motion, mouse / tilt depth, sparkles, NEXT goal, streak chip. Gappi,
   logo and PLAY keep their places. Then the same style for Store, Gappi, Trophies (tree), Settings.
 - [ ] Gapster single full-size pictures from the owner (run, stuck, splash, dazed, win) -> redo one by one.

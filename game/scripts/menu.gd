@@ -26,8 +26,9 @@ func _ready() -> void:
 	m = get_parent()
 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
 			"switch_on", "switch_off", "tile", "tile_strong",
-			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold", "btn_play_glass",
-			"line_ribbon", "line_plate", "line_bubble",
+			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold", "btn_play_glass", "btn_play_orb",
+			"line_ribbon", "line_plate", "line_bubble", "packs/pack_starter", "packs/pack_noads", "packs/pack_evolve", "packs/pack_galaxy",
+			"packs/pack_crystals_20", "packs/pack_crystals_50", "packs/crystal_icon",
 			"dizzy_gold", "dizzy_pink", "dizzy_lilac", "dizzy_cream", "dizzy_peach"]:
 		var t = load("res://art/ui/%s.png" % n)
 		if n == "logo" and ResourceLoader.exists("res://art/ui/logo_sharp.png"):
@@ -243,6 +244,12 @@ func coin(c: Vector2, s: float) -> void:
 
 func crystal(c: Vector2, s: float, dim := false) -> void:
 	var a = 0.45 if dim else 1.0
+	var ct = tex.get("packs/crystal_icon")
+	if ct != null:
+		# D143 owner: the owner's crystal picture everywhere (its glow makes it a little bigger)
+		var k = s * 1.55
+		draw_texture_rect(ct, Rect2(c - Vector2(k, k) * 0.5, Vector2(k, k)), false, Color(1, 1, 1, a))
+		return
 	var top = c + Vector2(0, -s * 0.5)
 	var r = c + Vector2(s * 0.34, -s * 0.12)
 	var bot = c + Vector2(0, s * 0.5)
@@ -505,13 +512,20 @@ func draw_home() -> void:
 	var psz = 176.0 * m.play_scale()
 	var pulse = 0.5 + 0.5 * sin(t * 3.0)
 	if pa > 0.01:
+		var ob = tex.get("btn_play_orb")
+		var orb_d = psz * 1.16
+		draw_arc(pc, orb_d * 0.62, 0, TAU, 96, Color(1.0, 0.84, 0.42, 0.42 * pa), 2.0, true)     # a thin still ring
 		var ph = fmod(t * 0.42, 1.0)
-		draw_arc(pc, psz * 0.66 * (1.0 + 0.32 * ph), 0, TAU, 64, Color(1.0, 0.84, 0.42, 0.5 * (1.0 - ph) * pa), 3.0, true)
-		var gt = tex.get("btn_play_glass")
-		if gt != null:
-			var gs2 = psz * 1.18 * 124.0 / 98.0 * (1.0 + 0.02 * pulse)
-			draw_texture_rect(gt, Rect2(pc - Vector2(gs2, gs2) * 0.5, Vector2(gs2, gs2)), false, Color(1, 1, 1, pa))
-		txt("PLAY", pc + Vector2(0, 2), int(46 * m.play_scale()), 7, Color(1, 1, 1, pa))
+		draw_arc(pc, orb_d * 0.5 * (1.0 + 0.36 * ph), 0, TAU, 96, Color(1.0, 0.84, 0.42, 0.55 * (1.0 - ph) * pa), 2.5, true)
+		if ob != null:
+			var gs2 = orb_d * (1.0 + 0.015 * pulse)
+			draw_texture_rect(card_sharp(ob, gs2), Rect2(pc - Vector2(gs2, gs2) * 0.5, Vector2(gs2, gs2)), false, Color(1, 1, 1, pa))
+		else:
+			var gt = tex.get("btn_play_glass")
+			if gt != null:
+				var gs3 = psz * 1.18 * 124.0 / 98.0
+				draw_texture_rect(gt, Rect2(pc - Vector2(gs3, gs3) * 0.5, Vector2(gs3, gs3)), false, Color(1, 1, 1, pa))
+		txt("PLAY", pc + Vector2(0, 2), int(48 * m.play_scale()), 7, Color(1, 1, 1, pa))
 		draw_next_goal(pc + Vector2(0, psz * 0.5 + 34), pa)
 	draw_top_bar(t)
 	draw_rail()
@@ -1484,46 +1498,51 @@ func flame(c: Vector2, s: float) -> void:
 
 
 func draw_top_bar(t: float) -> void:
+	## D143 owner: compact chips, the number right after its symbol, no empty space
 	var tc: Dictionary = m.top_chip_rects()
 	var rb: Rect2 = tc["best"]
+	var cy = rb.get_center().y
 	chip(rb)
-	txt("BEST", Vector2(rb.position.x + 22, rb.get_center().y), 15, 6, SOFT, "l")
-	txt("%s m" % _num(int(m.best_m)), Vector2(rb.position.x + 74, rb.get_center().y), 22, 6, Color.WHITE, "l")
+	txt("BEST", Vector2(rb.position.x + 18, cy), 15, 6, SOFT, "l")
+	txt("%s m" % _num(int(m.best_m)), Vector2(rb.position.x + 26 + text_w("BEST", 15), cy), 22, 6, Color.WHITE, "l")
 	var bb: Rect2 = tc["badges"]
 	chip(bb)
-	icon("trophy", Vector2(bb.position.x + 26, bb.get_center().y), 34)
+	icon("trophy", Vector2(bb.position.x + 24, cy), 32)
 	var tl: Vector2i = m.prog.total_levels()
-	txt("Badges", Vector2(bb.position.x + 48, bb.get_center().y), 15, 6, SOFT, "l")
-	txt("%d / %d" % [tl.x, tl.y], Vector2(bb.end.x - 14, bb.get_center().y), 20, 6, GOLD, "r")
+	txt("Badges", Vector2(bb.position.x + 44, cy), 15, 6, SOFT, "l")
+	txt("%d / %d" % [tl.x, tl.y], Vector2(bb.position.x + 52 + text_w("Badges", 15), cy), 20, 6, GOLD, "l")
 	if tc.has("streak"):
 		var sr: Rect2 = tc["streak"]
-		draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.6), Color(1.0, 0.55, 0.25, 0.6), 1, 23), sr)
-		flame(Vector2(sr.position.x + 24, sr.get_center().y), 12)
-		txt("%d-day streak" % int(m.prog.stat("streak")), Vector2(sr.position.x + 42, sr.get_center().y), 17, 6, Color(1.0, 0.85, 0.74), "l")
+		draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.6), Color(1.0, 0.55, 0.25, 0.6), 1, 22), sr)
+		flame(Vector2(sr.position.x + 22, cy), 12)
+		txt("%d-day streak" % int(m.prog.stat("streak")), Vector2(sr.position.x + 38, cy), 17, 6, Color(1.0, 0.85, 0.74), "l")
 	var cr: Rect2 = tc["crystals"]
 	chip(cr)
-	crystal(Vector2(cr.position.x + 26, cr.get_center().y), 24)
-	txt(_num(m.items), Vector2(cr.end.x - 40, cr.get_center().y), 22, 6, Color.WHITE, "r")
-	plus_dot(Vector2(cr.end.x - 20, cr.get_center().y), VIOLET)
+	crystal(Vector2(cr.position.x + 22, cy), 22)
+	txt(_num(m.items), Vector2(cr.position.x + 40, cy), 22, 6, Color.WHITE, "l")
+	plus_dot(Vector2(cr.end.x - 20, cy), VIOLET)
 	var kr: Rect2 = tc["coins"]
 	chip(kr)
 	var shown = _roll_coins()
 	var pop = clampf(coin_pop, 0.0, 1.0)
-	coin(Vector2(kr.position.x + 26, kr.get_center().y), 28 * (1.0 + 0.25 * pop))
-	txt(_num(int(shown)), Vector2(kr.end.x - 40, kr.get_center().y), int(22 * (1.0 + 0.18 * pop)), 6, Color.WHITE.lerp(GOLD, pop), "r")
-	plus_dot(Vector2(kr.end.x - 20, kr.get_center().y), Color(0.85, 0.62, 0.15))
+	coin(Vector2(kr.position.x + 24, cy), 28 * (1.0 + 0.25 * pop))
+	txt(_num(int(shown)), Vector2(kr.position.x + 44, cy), int(22 * (1.0 + 0.18 * pop)), 6, Color.WHITE.lerp(GOLD, pop), "l")
+	plus_dot(Vector2(kr.end.x - 20, cy), Color(0.85, 0.62, 0.15))
 	if coin_gain_t > 0.0:
 		var a = clampf(coin_gain_t, 0.0, 1.0)
 		txt("+%s" % _num(coin_gain), Vector2(kr.get_center().x, kr.end.y + 44 - (1.4 - coin_gain_t) * 30.0), 22, 6, Color(GOLD.r, GOLD.g, GOLD.b, a))
 	var ha: Rect2 = tc["ad"]
 	if m.home_ads_left() > 0 and m.ads_ok():
-		# D112 / D142 owner: "+50 coins  Watch ad" right under the coins, the same chip style
+		# D112 / D143 owner: one small chip under the coins: "+50 coins  ▶ Watch ad"
 		var glow = 0.75 + 0.25 * sin(t * 3.0)
-		draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.6), Color(1.0, 0.84, 0.42, 0.35), 1, 17), ha)
-		coin(Vector2(ha.position.x + 20, ha.get_center().y), 20)
-		txt("+%d coins" % Tuning.HOME_AD_COINS, Vector2(ha.position.x + 36, ha.get_center().y), 17, 6, GOLD, "l", false)
-		icon("play", Vector2(ha.end.x - 112, ha.get_center().y), 22, Color(1, 1, 1, glow))
-		txt("Watch ad", Vector2(ha.end.x - 16, ha.get_center().y), 17, 6, Color(1, 1, 1, glow), "r", false)
+		var hy = ha.get_center().y
+		draw_style_box(sbox(Color(0.07, 0.08, 0.22, 0.6), Color(1.0, 0.84, 0.42, 0.35), 1, 16), ha)
+		coin(Vector2(ha.position.x + 16, hy), 18)
+		var t1 = "+%d coins" % Tuning.HOME_AD_COINS
+		txt(t1, Vector2(ha.position.x + 30, hy), 16, 6, GOLD, "l", false)
+		var x2 = ha.position.x + 40 + text_w(t1, 16)
+		icon("play", Vector2(x2 + 8, hy), 18, Color(1, 1, 1, glow))
+		txt("Watch ad", Vector2(x2 + 20, hy), 16, 6, Color(1, 1, 1, glow), "l", false)
 
 
 func draw_rail() -> void:
@@ -1567,8 +1586,8 @@ func draw_next_goal(c: Vector2, a: float) -> void:
 	var need = float(b["levels"][lv])
 	var have = m.best_m
 	var fr = clampf(have / maxf(need, 1.0), 0.0, 1.0)
-	var w = 190.0 * m.play_scale()
-	txt("NEXT BADGE  %s m" % _num(int(need)), c, int(15 * m.play_scale()) + 1, 6, Color(GOLD.r, GOLD.g, GOLD.b, a), "c", true)
+	var w = 200.0 * m.play_scale()
+	txt("NEXT  ·  Starpath  %s / %s m" % [_num(int(have)), _num(int(need))], c, int(15 * m.play_scale()) + 1, 6, Color(GOLD.r, GOLD.g, GOLD.b, a), "c", true)
 	var br = Rect2(c.x - w * 0.5, c.y + 14, w, 6)
 	draw_style_box(sbox(Color(1, 1, 1, 0.15 * a), Color(0, 0, 0, 0), 0, 3), br)
 	if fr > 0.0:
@@ -1627,12 +1646,15 @@ func draw_rail_page() -> void:
 		if locked:
 			icon("lock", Vector2(r.end.x - 16, r.get_center().y), 20)
 	var cr: Rect2 = m.rail_content_rect()
+	if page == "skins":
+		draw_evolution_bar(Rect2(lr.position.x + 18, lr.position.y + 120, lr.size.x - 36, 52))
 	var cards: Array = m.rail_cards()
 	var hidden_more = false
+	var sc: float = m.rail_shown_scroll()
 	for i in cards.size():
 		var c: Dictionary = cards[i]
 		var r: Rect2 = c["rect"]
-		r.position += cr.position - Vector2(0, m.rail_scroll)
+		r.position += cr.position - Vector2(0, sc)
 		if r.position.y < cr.position.y - 2.0 or r.end.y > cr.end.y + 2.0:
 			if r.position.y >= cr.position.y:
 				hidden_more = true
@@ -1663,14 +1685,16 @@ func draw_rail_page() -> void:
 		for ch in m.prog.challenges:
 			if ch["done"]:
 				done += 1
-		var fy = cr.position.y + m.prog.challenges.size() * 84.0 + 14.0 - m.rail_scroll
+		var fy = cr.position.y + m.prog.challenges.size() * 84.0 + 14.0 - sc
 		if fy > cr.position.y and fy < cr.end.y:
 			coin(Vector2(cr.position.x + 14, fy), 20)
 			txt("Finish all %d: +%d coins" % [m.prog.challenges.size(), Progress.ALL_DONE_BONUS] if done < m.prog.challenges.size() else "All done! New challenges tomorrow", Vector2(cr.position.x + 30, fy), 16, 6, GOLD, "l", false)
 	elif page == "challenges":
 		txt_wrap("Play a game to get today's 5 challenges", Vector2(cr.position.x + 10, cr.position.y + 20), cr.size.x - 20, 18, 6, SOFT, 22.0)
-	if hidden_more or m.rail_scroll < m.rail_max_scroll() - 1.0:
+	if hidden_more:
 		txt("▼ more", Vector2(cr.get_center().x, cr.end.y + 2), 13, 5, Color(1, 1, 1, 0.55), "c", false)
+	if sc > 0.0:
+		txt("▲", Vector2(cr.end.x - 10, cr.position.y - 8), 12, 5, Color(1, 1, 1, 0.55), "c", false)
 	draw_set_transform(Vector2.ZERO)
 	# a light sweeps once across the new page
 	var sw = m.rail_open_t / 0.9
@@ -1682,48 +1706,94 @@ func draw_rail_page() -> void:
 			draw_rect(Rect2(x0, l2.position.y + 2, x1 - x0, l2.size.y - 4), Color(1, 1, 1, 0.05 * (1.0 - sw)))
 
 
+func draw_evolution_bar(r: Rect2) -> void:
+	## D143 owner: the EVOLUTION word and bar on the Gappi page: Gappi -> Gapster -> Gaplord by crystals
+	txt("EVOLUTION", Vector2(r.position.x, r.position.y + 8), 14, 7, GOLD, "l", false)
+	txt("%d crystals collected" % m.crystals_ever, Vector2(r.end.x, r.position.y + 8), 13, 5, SOFT, "r", false)
+	var bar = Rect2(r.position.x + 12, r.position.y + 30, r.size.x - 24, 8)
+	draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 4), bar)
+	var forms = Tuning.FORMS
+	var last = float(forms[forms.size() - 1]["items"])
+	var fr = clampf(float(m.crystals_ever) / maxf(last, 1.0), 0.0, 1.0)
+	if fr > 0.0:
+		draw_style_box(sbox(SKY.lerp(VIOLET, 0.35), Color(0, 0, 0, 0), 0, 4), Rect2(bar.position, Vector2(maxf(bar.size.x * fr, 8.0), 8)))
+	for i in forms.size():
+		var x = bar.position.x + bar.size.x * float(forms[i]["items"]) / maxf(last, 1.0)
+		var got = m.form_unlocked(i)
+		var c = Vector2(x, bar.get_center().y)
+		draw_circle(c, 9, GOLD if got else Color(0.25, 0.22, 0.4))
+		draw_arc(c, 9, 0, TAU, 24, Color(1, 1, 1, 0.6), 1.5, true)
+		var nm = String(forms[i]["name"]).capitalize()
+		var al = "l" if i == 0 else ("r" if i == forms.size() - 1 else "c")
+		var lab = nm if got or i == 0 else "%s %d" % [nm, int(forms[i]["items"])]
+		txt(lab, Vector2(x + (-6 if al == "l" else (6 if al == "r" else 0)), c.y + 20), 12, 6, GOLD if got else SOFT, al, false)
+
+
 func card_bg(r: Rect2, on: bool, dim := false) -> void:
 	draw_style_box(sbox(Color(1.0, 0.84, 0.42, 0.13) if on else Color(1, 1, 1, 0.035 if dim else 0.06), GOLD if on else Color(1, 1, 1, 0.14), 2 if on else 1, 18), r)
 
 
 func cells_row(pos: Vector2, lvl: int, total: int, bonus: int, cw: float, ch: float, nxt := true) -> void:
-	## the store's cells: bought (sky), the next one (outlined), the rest (dark), bonus (gold, a gift)
+	## D143 owner: neat cells in one line: bought (sky), the next one glows (what the price buys), the
+	## rest dark, then the evolution bonus (gold, a gift). Groups of 3 have a small gap.
+	var t = float(Time.get_ticks_msec()) / 1000.0
 	var x = pos.x
+	var rad = int(minf(cw, ch) * 0.35)
 	for c in total:
 		var cr = Rect2(x, pos.y, cw, ch)
-		var on = c < lvl
-		draw_style_box(sbox(Color(0.37, 0.83, 1.0) if on else Color(1, 1, 1, 0.12), Color(1, 1, 1, 0.75) if (c == lvl and nxt) else Color(0, 0, 0, 0), 1, 3), cr)
-		x += cw + 2.0 + (3.0 if c % 3 == 2 else 0.0)
+		if c < lvl:
+			draw_style_box(sbox(Color(0.37, 0.83, 1.0), Color(0, 0, 0, 0), 0, rad), cr)
+			draw_line(cr.position + Vector2(2, 2), Vector2(cr.end.x - 2, cr.position.y + 2), Color(1, 1, 1, 0.45), 1.0)
+		elif c == lvl and nxt:
+			var g = 0.5 + 0.5 * sin(t * 4.0)
+			draw_style_box(sbox(Color(0.37, 0.83, 1.0, 0.16 + 0.3 * g), Color(0.6, 0.92, 1.0, 0.7 + 0.3 * g), 1, rad), cr)
+		else:
+			draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, rad), cr)
+		x += cw + 3.0 + (4.0 if c % 3 == 2 else 0.0)
 	if bonus > 0:
 		x += 4.0
 		for c in bonus:
 			gold_cell(Rect2(x, pos.y, cw, ch))
-			x += cw + 2.0
+			x += cw + 3.0
+
+
+func cells_w(total: int, bonus: int, cw: float) -> float:
+	return total * (cw + 3.0) + (total / 3) * 4.0 + (4.0 + bonus * (cw + 3.0) if bonus > 0 else 0.0)
 
 
 func draw_power_card(r: Rect2, k: String) -> void:
+	## one power-up per row: picture, name, what it does, its cells in one line, the price
 	var on = m.rail_sel == k
 	var open = m.store_open(k)
 	card_bg(r, on, not open)
 	var ic = tex.get("power_" + k)
 	var c = Vector2(r.position.x + 40, r.get_center().y)
 	if k == "coins":
-		coin(c, 46)
+		coin(c, 50)
 	elif ic != null:
-		draw_texture_rect(ic, Rect2(c - Vector2(30, 30), Vector2(60, 60)), false, Color.WHITE if open else Color(0.4, 0.4, 0.5))
-	var tx = r.position.x + 80
-	txt_fit(POWER_NAMES[k], Vector2(tx, r.position.y + 24), r.end.x - tx - 10, 18, 7, Color.WHITE if open else SOFT, "l")
+		draw_texture_rect(ic, Rect2(c - Vector2(32, 32), Vector2(64, 64)), false, Color.WHITE if open else Color(0.4, 0.4, 0.5))
+	var tx = r.position.x + 82
 	var lvl = int(m.upgrades.get(k, 0))
+	var right = r.end.x - 108
+	txt_fit(POWER_NAMES[k], Vector2(tx, r.position.y + 20), right - tx, 18, 7, Color.WHITE if open else SOFT, "l")
+	txt_fit(POWER_INFO[k], Vector2(tx, r.position.y + 40), right - tx, 13, 5, SOFT, "l")
 	if not open:
-		icon("lock", Vector2(tx + 10, r.position.y + 54), 22)
-		txt_fit(m.store_lock_text(k), Vector2(tx + 26, r.position.y + 54), r.end.x - tx - 34, 13, 5, SOFT, "l")
+		icon("lock", Vector2(r.end.x - 90, r.get_center().y), 26)
+		txt_fit(m.store_lock_text(k), Vector2(r.end.x - 74, r.get_center().y), 66, 12, 5, SOFT, "l")
+		cells_row(Vector2(tx, r.position.y + 56), 0, Tuning.UPGRADE_CELLS, 0, 9.0, 11.0, false)
 		return
-	cells_row(Vector2(tx, r.position.y + 44), lvl, Tuning.UPGRADE_CELLS, m.form_bonus_cells() if k in ["magnet", "double", "auto"] else 0, 7.0, 9.0)
+	var bonus = m.form_bonus_cells() if k in ["magnet", "double", "auto"] else 0
+	cells_row(Vector2(tx, r.position.y + 56), lvl, Tuning.UPGRADE_CELLS, bonus, 9.0, 11.0)
+	var pr = Rect2(r.end.x - 100, r.get_center().y - 18, 88, 36)
 	if lvl >= Tuning.UPGRADE_CELLS:
-		txt("MAX", Vector2(tx, r.position.y + 74), 15, 7, GOLD, "l")
+		draw_style_box(sbox(Color(1.0, 0.84, 0.42, 0.18), GOLD, 1, 18), pr)
+		txt("MAX", pr.get_center(), 16, 7, GOLD, "c", false)
 	else:
-		coin(Vector2(tx + 8, r.position.y + 74), 16)
-		txt(_num(m.upgrade_price(k, lvl)), Vector2(tx + 20, r.position.y + 74), 15, 6, GOLD if m.coins_total >= m.upgrade_price(k, lvl) else SOFT, "l")
+		var price = m.upgrade_price(k, lvl)
+		var can = m.coins_total >= price
+		draw_style_box(sbox(Color(1, 1, 1, 0.06), GOLD if can else Color(1, 1, 1, 0.16), 1, 18), pr)
+		coin(Vector2(pr.position.x + 16, pr.get_center().y), 18)
+		txt(_num(price), Vector2(pr.position.x + 28, pr.get_center().y), 15, 7, GOLD if can else SOFT, "l", false)
 
 
 func draw_power_detail(dr: Rect2) -> void:
@@ -1740,8 +1810,9 @@ func draw_power_detail(dr: Rect2) -> void:
 	txt_wrap(POWER_INFO.get(k, ""), Vector2(dr.position.x + 30, dr.position.y + 232), dr.size.x - 60, 17, 5, Color(0.9, 0.88, 1.0), 21.0)
 	var lvl = int(m.upgrades.get(k, 0))
 	var bonus = m.form_bonus_cells() if k in ["magnet", "double", "auto"] else 0
-	var total_w = Tuning.UPGRADE_CELLS * 20.0 + 12.0 + (bonus * 20.0 + 4.0 if bonus > 0 else 0.0)
-	cells_row(Vector2(cx - total_w * 0.5, dr.position.y + 290), lvl, Tuning.UPGRADE_CELLS, bonus, 18.0, 14.0, m.store_open(k))
+	var cwd = clampf((dr.size.x - 60.0 - 40.0) / (Tuning.UPGRADE_CELLS + bonus + 1.0) - 3.0, 10.0, 18.0)
+	var total_w = cells_w(Tuning.UPGRADE_CELLS, bonus, cwd)
+	cells_row(Vector2(cx - total_w * 0.5, dr.position.y + 290), lvl, Tuning.UPGRADE_CELLS, bonus, cwd, 16.0, m.store_open(k))
 	txt("Level %d / %d" % [lvl, Tuning.UPGRADE_CELLS], Vector2(cx, dr.position.y + 326), 16, 6, GOLD, "c", false)
 	var y = dr.position.y + 360
 	var lines = []
@@ -1843,58 +1914,69 @@ func pack_def(id: String) -> Dictionary:
 	return {}
 
 
+func perk_icon(kind: String, c: Vector2, s: float) -> void:
+	match kind:
+		"coin":
+			coin(c, s * 0.9)
+		"crystal":
+			crystal(c, s * 0.8)
+		"skin":
+			gift_box(c, s * 0.8, Color(1.0, 0.45, 0.62))
+		"noads":
+			draw_circle(c, s * 0.42, Color(0.12, 0.1, 0.3))
+			draw_arc(c, s * 0.42, 0, TAU, 32, Color(1.0, 0.4, 0.5), 2.0, true)
+			draw_line(c + Vector2(-s * 0.3, s * 0.3), c + Vector2(s * 0.3, -s * 0.3), Color(1.0, 0.4, 0.5), 2.5)
+		"evolve":
+			crystal(c, s * 0.8)
+		"gold":
+			gold_cell(Rect2(c - Vector2(s * 0.42, s * 0.22), Vector2(s * 0.84, s * 0.44)))
+		_:
+			star5(c, s * 0.42, GOLD)
+
+
 func draw_pack_card(r: Rect2, id: String) -> void:
-	## D142 owner: everything a pack gives is on its card (no detail): one big picture of what is inside
-	## (coins, crystals, a skin box in fur colours, no ads, the next evolution) and each item with its
-	## amount; the price on a gold button; owned packs say so
+	## D143 owner: the whole offer on one card: the owner's big picture, a ribbon, a line that sells it,
+	## each thing inside with its symbol, the price (or Owned)
 	var p = pack_def(id)
 	var owned = m.packs_owned.has(id) and not p.get("consumable", false)
-	var best = String(p.get("tag", "")) == "BEST VALUE"
-	draw_style_box(sbox(Color(0.45, 0.3, 1.0, 0.18) if best else Color(1, 1, 1, 0.06), GOLD if best else Color(1, 1, 1, 0.16), 2 if best else 1, 18), r)
-	var items_ = pack_items(p)
-	# the box picture: up to three of its contents, together
-	var box = Rect2(r.position.x + 10, r.position.y + 10, 118, r.size.y - 20)
-	draw_style_box(sbox(Color(0.55, 0.45, 1.0, 0.14), Color(1, 1, 1, 0.1), 1, 16), box)
-	var bc = box.get_center()
-	var shown = items_.slice(0, 3)
-	match shown.size():
-		1:
-			item_icon(String(shown[0][0]), bc, 92)
-		2:
-			item_icon(String(shown[1][0]), bc + Vector2(24, 14), 64)
-			item_icon(String(shown[0][0]), bc + Vector2(-20, -10), 72)
-		3:
-			item_icon(String(shown[2][0]), bc + Vector2(28, 22), 54)
-			item_icon(String(shown[1][0]), bc + Vector2(-28, 20), 54)
-			item_icon(String(shown[0][0]), bc + Vector2(0, -14), 66)
-	var tx = box.end.x + 14
-	var nm = String(p.get("name", ""))
-	txt_fit(nm, Vector2(tx, r.position.y + 30), r.end.x - 140 - tx, 20, 7, Color.WHITE, "l")
+	var best = String(p.get("tag", "")) in ["BEST VALUE", "MEGA PACK"]
+	draw_style_box(sbox(Color(0.45, 0.3, 1.0, 0.2) if best else Color(1, 1, 1, 0.06), GOLD if best else Color(1, 1, 1, 0.18), 2 if best else 1, 20), r)
+	var pic = tex.get("packs/" + String(p.get("art", "")))
+	var box = Rect2(r.position.x + 10, r.position.y + 12, 124, r.size.y - 24)
+	draw_style_box(sbox(Color(0.55, 0.45, 1.0, 0.16), Color(1, 1, 1, 0.1), 1, 16), box)
+	if pic != null:
+		var k = minf(box.size.x / pic.get_size().x, box.size.y / pic.get_size().y) * 1.04
+		var sz = pic.get_size() * k
+		draw_texture_rect(card_sharp(pic, sz.y), Rect2(box.get_center() - sz * 0.5, sz), false)
 	if p.has("tag"):
-		# the tag is a ribbon on the picture's corner
 		var tg = String(p["tag"])
-		var tw = text_w(tg, 11, 7) + 16
-		var tgr = Rect2(box.position.x - 4, box.position.y - 6, tw, 20)
-		draw_style_box(sbox(Color(1.0, 0.31, 0.55) if best else Color(0.45, 0.4, 1.0), Color(1, 1, 1, 0.5), 1, 10), tgr)
+		var tw = text_w(tg, 11, 7) + 18
+		var tgr = Rect2(r.position.x - 4, r.position.y - 7, tw, 20)
+		draw_style_box(sbox(Color(1.0, 0.31, 0.55) if best else Color(0.45, 0.4, 1.0), Color(1, 1, 1, 0.55), 1, 10), tgr)
 		txt(tg, tgr.get_center(), 11, 7, Color.WHITE, "c", false)
-	# every item, two per row: a small picture and its amount
-	var colw = (r.end.x - 14.0 - tx) * 0.5
-	for i in items_.size():
-		var it = items_[i]
-		var ix = tx + (i % 2) * colw
-		var iy = r.position.y + 68 + (i / 2) * 32
-		item_icon(String(it[0]), Vector2(ix + 12, iy), 26)
-		txt_fit(String(it[1]), Vector2(ix + 30, iy), colw - 34, 15, 6, Color(0.95, 0.93, 1.0), "l")
-	var pr = Rect2(r.end.x - 126, r.position.y + 10, 112, 42)
+	var tx = box.end.x + 14
+	var tw2 = r.end.x - 126 - tx
+	txt_fit(String(p.get("name", "")).to_upper(), Vector2(tx, r.position.y + 24), tw2, 20, 7, GOLD, "l", true)
+	txt_fit(String(p.get("sub", "")), Vector2(tx, r.position.y + 44), tw2, 14, 6, Color(0.92, 0.9, 1.0), "l")
+	var perks: Array = p.get("perks", [])
+	var y = r.position.y + 64
+	for pk in perks:
+		if y > r.end.y - 10:
+			break
+		perk_icon(String(pk[0]), Vector2(tx + 10, y), 22)
+		txt_fit(String(pk[1]), Vector2(tx + 26, y), r.end.x - 20 - tx - 26, 13, 6, Color.WHITE, "l")
+		y += 18
+	var pr = Rect2(r.end.x - 118, r.position.y + 14, 104, 44)
 	if owned:
-		draw_style_box(sbox(Color(0.2, 0.6, 0.4, 0.4), GREEN, 1, 24), pr)
-		txt("Owned", pr.get_center(), 18, 7, GREEN, "c", false)
+		draw_style_box(sbox(Color(0.13, 0.55, 0.55), Color(0.6, 1.0, 0.95, 0.8), 2, 22), pr)
+		icon("check", Vector2(pr.position.x + 22, pr.get_center().y), 22)
+		txt("OWNED", Vector2(pr.position.x + 36, pr.get_center().y), 16, 7, Color.WHITE, "l", false)
 	else:
-		draw_style_box(sbox(Color(0.98, 0.76, 0.24), Color(1, 1, 1, 0.7), 1, 24), pr)
+		draw_style_box(sbox(Color(0.98, 0.76, 0.24), Color(1, 1, 1, 0.75), 2, 22), pr)
 		var price = m.billing.price(id, String(p.get("price", ""))) if m.billing != null else String(p.get("price", ""))
 		txt(price, pr.get_center(), 20, 7, Color(0.24, 0.12, 0.02), "c", false)
-		if p.has("crystals") and p.get("consumable", false):
-			txt("buy again anytime", Vector2(r.end.x - 14, r.end.y - 16), 12, 5, SOFT, "r", false)
+		if p.get("consumable", false):
+			txt("buy again anytime", Vector2(pr.get_center().x, pr.end.y + 12), 11, 5, SOFT, "c", false)
 
 
 func skin_status(id: String) -> Array:
@@ -1996,6 +2078,19 @@ func draw_skin_detail(dr: Rect2) -> void:
 			gold_cell(Rect2(pr.position.x + 16 + c * 24, pr.position.y + 9, 20, 12))
 		txt("bonus on power-ups", Vector2(pr.position.x + 24 + fb * 24, pr.get_center().y), 17, 5, Color(1.0, 0.93, 0.75), "l", false)
 		y += 34
+	# D143 owner: why it is worth it, in short lines with a symbol
+	var perks = []
+	if sf == 1:
+		perks = [["gold", "Magnet, Double and Auto Hole last longer"], ["coin", "The magnet pulls from further away"]]
+	elif sf == 2:
+		perks = [["star", "Gaplord's powers are coming soon"]]
+	elif id != "normal":
+		perks = [["skin", "A new look for Gappi, everywhere"]]
+	for pk in perks:
+		perk_icon(String(pk[0]), Vector2(dr.position.x + 40, y), 22)
+		txt_fit(String(pk[1]), Vector2(dr.position.x + 58, y), dr.size.x - 80, 14, 6, Color(0.92, 0.9, 1.0), "l")
+		y += 22
+	y += 6
 	var ar = btn("rd_act")
 	if not m.form_unlocked(sf):
 		var need = int(Tuning.FORMS[sf]["items"])
@@ -2027,6 +2122,17 @@ func draw_skin_detail(dr: Rect2) -> void:
 		txt("%d / %d" % [mini(m.crystals_ever, u), u], ar.get_center() + Vector2(-38, 0), 22, 7, Color.WHITE, "l")
 
 
+const BADGE_UNIT = {"starpath": "m", "regular": "games", "moon": "days", "streak": "days in a row", "crown": "crystals",
+	"snapchain": "Perfects in a row", "whisker": "CLOSE! in a run", "goldsnap": "gold Perfects", "gauntlet": "gauntlets",
+	"madness": "MADNESS x2", "overdrive": "", "cleanhands": "", "gapwalker": "holes", "perfect": "Perfects", "sky": "air holes",
+	"glass": "glass walls", "mushroom": "springs", "crumble": "crumbling bricks", "bubble": "shield saves", "thuds": "bonks",
+	"treasury": "coins", "pocket": "coins in a run", "greed": "greed arcs"}
+
+
+func badge_unit(id: String) -> String:
+	return String(BADGE_UNIT.get(id, ""))
+
+
 func badge_known(b: Dictionary) -> bool:
 	return m.prog.visible(b) and (b["tab"] != "secret" or m.prog.level_of(b["id"]) > 0)
 
@@ -2051,7 +2157,7 @@ func draw_trophy_card(r: Rect2, id: String) -> void:
 		draw_circle(c, 40, Color(1.0, 0.85, 0.45, 0.1))
 	draw_badge(p.art(b, art_i), c, 76, "full" if lv > 0 else "dim")
 	txt_fit(String(b["name"]), Vector2(tx, r.position.y + 22), tw, 17, 7, Color.WHITE, "l")
-	txt_fit(String(b["names"][art_i]) if lv > 0 else "Not yet", Vector2(tx, r.position.y + 44), tw, 13, 6, GOLD if lv > 0 else SOFT, "l")
+	txt_fit((String(b["names"][art_i]) if lv > 0 else "Not yet") + ("  ·  Level %d / %d" % [lv, n] if n > 1 else ""), Vector2(tx, r.position.y + 42), tw, 13, 6, GOLD if lv > 0 else SOFT, "l")
 	if n > 1:
 		var step = minf(12.0, tw / float(n))
 		for k in n:
@@ -2064,7 +2170,7 @@ func draw_trophy_card(r: Rect2, id: String) -> void:
 		draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 3), br)
 		if fr > 0.0:
 			draw_style_box(sbox(GOLD, Color(0, 0, 0, 0), 0, 3), Rect2(br.position, Vector2(maxf(tw * fr, 6.0), 6)))
-		txt_fit("%s / %s" % [_num(int(minf(have, need))), _num(int(need))], Vector2(tx, r.position.y + 92), tw, 12, 5, SOFT, "l")
+		txt_fit("Next level: %s / %s %s" % [short_num(minf(have, need)), short_num(need), badge_unit(id)], Vector2(tx, r.position.y + 90), tw, 12, 5, SOFT, "l")
 	else:
 		txt("Complete!", Vector2(tx, r.position.y + 80), 15, 7, GOLD, "l", false)
 
@@ -2135,11 +2241,11 @@ func draw_badge_detail(dr: Rect2) -> void:
 	draw_line(Vector2(cx, bot), Vector2(cx, node_y.call(n - 1)), Color(1, 1, 1, 0.16), 5.0)
 	draw_line(Vector2(cx, bot), Vector2(cx, fill_y), GOLD, 5.0)
 	draw_circle(Vector2(cx, fill_y), 6, GOLD)
-	var bs = clampf(gap * 0.78, 40.0, 72.0)
+	var bs = clampf(gap * 0.7, 40.0, 66.0)
 	for k in n:
 		var y = node_y.call(k)
 		var side = -1.0 if k % 2 == 0 else 1.0
-		var nx = cx + side * dr.size.x * 0.22
+		var nx = cx + side * (dr.size.x * 0.25 - 4.0)
 		var earned = k < lv
 		var nxt = k == lv
 		draw_line(Vector2(cx, y), Vector2(nx, y), GOLD if earned else Color(1, 1, 1, 0.2), 3.0)
@@ -2149,31 +2255,31 @@ func draw_badge_detail(dr: Rect2) -> void:
 		draw_badge(p.art(b, k), c, bs, "full" if earned else ("dim" if nxt else "dark"))
 		if not earned and not nxt:
 			txt("?", c + Vector2(0, 2), int(bs * 0.4), 7, Color(1, 1, 1, 0.45), "c", false)
-		# text on the outer side of the badge: the level's name and what it needs
-		var tx = nx + side * (bs * 0.5 + 8)
-		var al = "r" if side < 0 else "l"
-		var tw = (nx - bs * 0.5 - 8 - dr.position.x - 12) if side < 0 else (dr.end.x - 12 - tx)
-		var need_s = "%s %s" % [short_num(float(b["levels"][k])), String(b.get("what", "")).split(" ")[0]]
+		# D143: the text under the badge, inside its half of the panel (never outside)
+		var half = Rect2(dr.position.x + 10, 0, cx - dr.position.x - 22, 0) if side < 0 else Rect2(cx + 12, 0, dr.end.x - cx - 22, 0)
+		var lx = nx
+		var ty = y + bs * 0.5 + 9
+		var need_s = "%s %s" % [short_num(float(b["levels"][k])), badge_unit(b["id"])]
 		if earned:
-			txt_fit(String(b["names"][k]), Vector2(tx, y - 8), tw, 14, 7, GOLD, al)
-			txt_fit(need_s, Vector2(tx, y + 10), tw, 12, 5, SOFT, al)
+			txt_fit(String(b["names"][k]), Vector2(lx, ty), half.size.x, 13, 7, GOLD, "c")
+			txt_fit(need_s, Vector2(lx, ty + 15), half.size.x, 11, 5, SOFT, "c")
 		elif nxt:
-			txt_fit("Next: " + need_s, Vector2(tx, y - 8), tw, 13, 7, Color.WHITE, al)
-			txt_fit("%s / %s" % [short_num(have), short_num(float(b["levels"][k]))], Vector2(tx, y + 10), tw, 12, 5, GOLD, al)
+			txt_fit("Next: " + need_s, Vector2(lx, ty), half.size.x, 12, 7, Color.WHITE, "c")
+			txt_fit("%s / %s" % [short_num(have), short_num(float(b["levels"][k]))], Vector2(lx, ty + 15), half.size.x, 11, 5, GOLD, "c")
 		else:
-			txt_fit(need_s, Vector2(tx, y), tw, 12, 5, Color(1, 1, 1, 0.45), al)
+			txt_fit(need_s, Vector2(lx, ty), half.size.x, 11, 5, Color(1, 1, 1, 0.45), "c")
 
 
 func draw_setting_row(r: Rect2, id: String) -> void:
 	var opens = id in m.SET_OPENS
 	card_bg(r, m.rail_sel == id)
-	icon(settings_icon(id), Vector2(r.position.x + 30, r.get_center().y), 38)
+	icon(settings_icon(id), Vector2(r.position.x + 30, r.get_center().y), 48)
 	var label = ""
 	for tab in 3:
 		for row in m.settings_tab_rows(tab):
 			if row[0] == id:
 				label = row[1]
-	txt(label, Vector2(r.position.x + 60, r.get_center().y), 18, 6, Color.WHITE, "l", false)
+	txt(label, Vector2(r.position.x + 64, r.get_center().y), 18, 6, Color.WHITE, "l", false)
 	var vx = r.end.x - 14
 	match id:
 		"set_sound":
