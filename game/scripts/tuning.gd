@@ -631,3 +631,10 @@ static func jump_len(v: float) -> float:
 	return v * full_jump_air()
 
 const SITE_URL := "https://my-projects-spacelab.github.io"   # D141: privacy policy and terms pages
+
+# D142 owner: the daily reward calendar (7 days, then it starts again). A missed day is never lost:
+# the next open claims the next day of the calendar.
+const DAILY_REWARDS := [{"coins": 100}, {"coins": 150}, {"coins": 200}, {"coins": 250}, {"coins": 300}, {"coins": 400}, {"crystals": 5}]
+# D142 owner: an announcement bar on home (empty = hidden). Change the text with an update; the player
+# taps it once to close it.
+const NEWS := ""

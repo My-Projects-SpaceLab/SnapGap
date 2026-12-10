@@ -234,6 +234,23 @@ var reward_t := 0.0              # D99: seconds the current reward popup has bee
 var reward_heard := false        # D132: the popup's sound was played
 var unlock_pending := ""         # D96: a skin unlocked this run: shown as a popup at game over
 var last_ui_pos := Vector2.ZERO
+# D142 owner: "Star Rail" home: a rail on the right; its pages open as a glass list next to it, and a
+# tapped card opens its detail to the left, joined to the list. PLAY + logo glide toward Gappi.
+const RAIL_PAGES := ["shop", "packs", "skins", "trophies", "challenges", "settings"]
+var rail_mode := false           # the page was opened from the home rail (settings from pause: old card)
+var rail_sel := ""               # the card whose detail is open ("" = none)
+var rail_tab := {"shop": 0, "settings": 0}
+var rail_scroll := 0.0           # the list's scroll (when the cards do not fit)
+var rail_content_h := 0.0
+var rail_k := 0.0                # 0 = home, 1 = a page is open (PLAY + logo glide)
+var rail_det_k := 0.0            # 1 = a detail is open (PLAY + logo hide under it)
+var rail_open_t := 9.0           # seconds since the page opened (slide + cards in)
+var rail_det_t := 9.0            # seconds since the detail opened
+var daily_idx := 0               # D142 daily reward: the next calendar day to claim (0..6); a missed day is not lost
+var daily_day := ""              # the date it was last claimed
+var daily_show := false          # the calendar opened by hand (from Today)
+var daily_claim_t := -1.0        # the claim moment (the calendar closes itself after it)
+var news_seen := ""              # D142: the announcement text the player closed
 var new_best_run := false        # D94: this run beat the best distance (game over panel)
 var ui_t := 0.0                  # D94: seconds since the current screen opened
 var ui_state_was := ""
@@ -311,6 +328,9 @@ func _ready() -> void:
 			Engine.time_scale = 4.0
 			start_run()
 			return
+	if OS.get_cmdline_user_args().has("--uitest"):
+		ui_test.call_deferred()
+		return
 	if OS.get_cmdline_user_args().has("--audiocheck"):
 		# checking tool: which sounds are loaded and whether the sound is muted
 		var files := 0
@@ -327,11 +347,116 @@ func _ready() -> void:
 		start_batch()
 		return
 	if test_tpl.is_empty():
-		var bonus: int = prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges
-		if bonus > 0:
-			coins_total += bonus
-			say("DAY %d IN A ROW  +%d COINS" % [int(prog.stat("streak")), bonus], Color(1.0, 0.85, 0.45))
+		prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges (D142: the coins come from the daily calendar)
 		write_save()
+
+
+func ui_test() -> void:
+	## D142 checking tool: godot -- --uitest  presses every rail / page / detail button in order, one per
+	## frame (so every screen is drawn too), and prints PASS / FAIL for what each must do
+	var fails := 0
+	var step := func(id: String) -> void:
+		ui_press(id)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	var check := func(name: String, ok: bool) -> void:
+		print(("PASS  " if ok else "FAIL  ") + name)
+	tutorial_done = true
+	state = "ready"
+	daily_day = ""
+	daily_idx = 0
+	coins_total = 6000
+	items = 20
+	await get_tree().process_frame
+	check.call("daily shows", daily_visible())
+	var c0 := coins_total
+	await step.call("daily_claim")
+	check.call("daily paid 100", coins_total == c0 + 100 and not daily_pending())
+	daily_claim_t = -1.0
+	daily_show = false
+	await step.call("rail_shop")
+	check.call("store opens", state == "shop" and rail_mode)
+	await step.call("rt_1")
+	check.call("packs tab", rail_tab_i() == 1)
+	await step.call("rt_2")
+	await step.call("rt_0")
+	await step.call("rc_magnet")
+	check.call("magnet detail", rail_sel == "magnet")
+	var lv := int(upgrades.get("magnet", 0))
+	await step.call("rd_act")
+	check.call("magnet upgraded", int(upgrades.get("magnet", 0)) == lv + 1)
+	await step.call("rd_close")
+	check.call("detail closes", rail_sel == "")
+	await step.call("rail_skins")
+	check.call("gappi opens", state == "skins")
+	await step.call("rt_0")
+	await step.call("rc_pink")
+	var c1 := coins_total
+	await step.call("rd_act")
+	check.call("pink bought + worn", skins_owned.has("pink") and coins_total == c1 - 1000)
+	await step.call("rt_1")
+	await step.call("rc_gapster")
+	await step.call("rt_2")
+	await step.call("rc_gaplord")
+	await step.call("rd_act")
+	check.call("gaplord stays locked", not form_unlocked(2))
+	await step.call("rail_trophies")
+	for i in Progress.TABS.size():
+		await step.call("rt_%d" % i)
+		for b in trophy_cards():
+			await step.call("rc_" + String(b["id"]))
+	check.call("trophies all tabs + details", state == "trophies")
+	await step.call("rail_settings")
+	var snd := sound_on
+	await step.call("set_sound")
+	check.call("sound toggles", sound_on != snd)
+	await step.call("set_sound")
+	await step.call("rt_1")
+	await step.call("rc_set_controls")
+	await step.call("rd_buttons")
+	check.call("two buttons", control_mode == "buttons")
+	await step.call("rd_split")
+	check.call("split screen", control_mode == "split")
+	await step.call("rc_set_layout")
+	await step.call("rd_act")
+	check.call("edit buttons opens", state == "edit")
+	await step.call("edit_done")
+	check.call("back to settings", state == "settings" and rail_mode)
+	await step.call("rt_2")
+	for r in settings_tab_rows(2):
+		await step.call("rc_" + String(r[0]))
+	await step.call("rt_0")
+	await step.call("rc_set_lang")
+	await step.call("rail_challenges")
+	check.call("today opens", state == "challenges")
+	await step.call("daily_open")
+	check.call("calendar from today", daily_visible())
+	await step.call("daily_close")
+	check.call("calendar closes", not daily_visible())
+	await step.call("chip_coins")
+	check.call("coins + opens packs", state == "shop" and rail_tab_i() == 1)
+	await step.call("chip_crystals")
+	check.call("crystals + opens crystals", state == "shop" and rail_tab_i() == 2)
+	await step.call("rail_shop")
+	check.call("tap store again closes", state == "ready")
+	await step.call("chip_badges")
+	check.call("badges chip opens trophies", state == "trophies")
+	await step.call("rail_close")
+	check.call("close", state == "ready")
+	for k in 40:
+		await get_tree().process_frame
+	await step.call("rail_skins")
+	await step.call("play")
+	check.call("play from a page starts a run", state == "play")
+	state = "pause"
+	await step.call("pause_settings")
+	check.call("settings from pause = old card", state == "settings" and not rail_mode)
+	await step.call("settings_close")
+	check.call("back to pause", state == "pause")
+	for line in ["", "x"]:
+		fails += 0
+	print("UITEST DONE")
+	get_tree().quit()
 
 
 func dev_ok() -> bool:
@@ -523,6 +648,9 @@ func load_save(text := "") -> void:
 	home_ad_day = cf.get_value("p", "home_ad_day", "")
 	home_ad_count = cf.get_value("p", "home_ad_count", 0)
 	packs_owned = cf.get_value("p", "packs_owned", [])
+	daily_idx = int(cf.get_value("p", "daily_idx", 0))
+	daily_day = String(cf.get_value("p", "daily_day", ""))
+	news_seen = String(cf.get_value("p", "news_seen", ""))
 	crystal_tokens = cf.get_value("p", "crystal_tokens", [])
 	no_ads = cf.get_value("p", "no_ads", false)
 	section_deaths = cf.get_value("p", "section_deaths", {})
@@ -568,6 +696,9 @@ func write_save() -> void:
 	cf.set_value("p", "home_ad_day", home_ad_day)
 	cf.set_value("p", "home_ad_count", home_ad_count)
 	cf.set_value("p", "packs_owned", packs_owned)
+	cf.set_value("p", "daily_idx", daily_idx)
+	cf.set_value("p", "daily_day", daily_day)
+	cf.set_value("p", "news_seen", news_seen)
 	cf.set_value("p", "crystal_tokens", crystal_tokens)
 	cf.set_value("p", "no_ads", no_ads)
 	cf.set_value("p", "section_deaths", section_deaths)
@@ -750,10 +881,7 @@ func start_run() -> void:
 	if test_tpl.is_empty():
 		check_unlocks()                # D89: players who already have 5+ crystals get gold Gappi now
 	if counting():
-		var bonus: int = prog.new_day_check(best_m)
-		if bonus > 0:
-			coins_total += bonus
-			say("DAY %d IN A ROW  +%d COINS" % [int(prog.stat("streak")), bonus], Color(1.0, 0.85, 0.45))
+		prog.new_day_check(best_m)
 		write_save()
 
 
@@ -1202,10 +1330,14 @@ func _input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and state == "play":
 			pending.append("throw")
+		elif mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and rail_mode and state in RAIL_PAGES:
+			rail_scroll = clampf(rail_scroll + (-48.0 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 48.0), 0.0, rail_max_scroll())
 	elif event is InputEventScreenDrag:
 		var sd := event as InputEventScreenDrag
 		if state == "edit":
 			edit_move(sd.index, sd.position)
+		elif rail_mode and state in RAIL_PAGES and rail_list_rect().has_point(sd.position):
+			rail_scroll = clampf(rail_scroll - sd.relative.y, 0.0, rail_max_scroll())   # D142: drag the list
 	elif event is InputEventKey:
 		var k := event as InputEventKey
 		if k.echo:
@@ -1223,7 +1355,13 @@ func _input(event: InputEvent) -> void:
 			else:
 				press_jump_or_ui()
 		elif code == KEY_ESCAPE and k.pressed:
-			toggle_pause()
+			if rail_mode and state in RAIL_PAGES:
+				if rail_sel != "":
+					rail_sel = ""
+				else:
+					close_rail()
+			else:
+				toggle_pause()
 		elif code == KEY_R and k.pressed and state in ["dead", "play", "pause"]:
 			if state == "dead":
 				if can_retry():
@@ -1295,6 +1433,12 @@ func press_jump_or_ui() -> void:
 	if state == "play":
 		pending.append("jump")
 	elif state == "ready":
+		if daily_visible():
+			if daily_pending():
+				daily_claim()
+			elif daily_claim_t < 0.0:
+				daily_show = false
+			return
 		begin()
 	elif state == "dead" and can_retry():
 		retry()
@@ -1416,24 +1560,21 @@ func ui_buttons() -> Array:
 	match state:
 		"play":
 			out.append({"id": "pause", "rect": Rect2(size.x - 78, 18, 58, 58), "label": ""})
-		"ready":
-			if unlock_pending != "":
+		"ready", "shop", "packs", "skins", "trophies", "challenges", "settings":
+			if state == "settings" and not rail_mode:
+				_settings_buttons(out)                 # opened from pause: the old card
+				return out
+			if state == "ready" and daily_visible():
+				_daily_buttons(out)
+				return out
+			if state == "ready" and unlock_pending != "":
 				# D129 owner: a new skin unlocked outside a game over: the surprise shows on home
 				out.append({"id": "unlock_use", "rect": Rect2(cx - 200, cy + 150, 190, 64), "label": "Use"})
 				out.append({"id": "unlock_ok", "rect": Rect2(cx + 10, cy + 150, 190, 64), "label": "Continue"})
 				return out
-			var hx := home_x()
-			# D112 owner: under the coins a "+50 Coins  Watch Ad" line (gone after today's 5), then the
-			# challenges scroll, the same size as the bottom buttons
-			var ad_on := home_ads_left() > 0 and ads_ok()
-			if ad_on:
-				out.append({"id": "home_ad", "rect": Rect2(size.x - 282, 72, 258, 38), "label": "+%d" % Tuning.HOME_AD_COINS})
-			out.append({"id": "challenges", "rect": Rect2(size.x - 144, 124 if ad_on else 84, 70, 70), "label": "Challenges"})
-			out.append({"id": "play", "rect": Rect2(hx - 88, size.y * 0.548 - 88, 176, 176), "label": "PLAY"})
-			var names := [["shop", "Shop"], ["skins", "Skins"], ["settings", "Settings"], ["trophies", "Trophies"]]
-			for k in names.size():
-				var ix := hx + (k - 1.5) * 117.0
-				out.append({"id": names[k][0], "rect": Rect2(ix - 35, size.y - 135, 70, 70), "label": names[k][1]})
+			if state != "ready":
+				_rail_page_buttons(out)            # detail + list first (they sit over the home)
+			_rail_home_buttons(out)
 		"pause":
 			var pr := pause_panel()
 			var labels := [["resume", "Resume"], ["restart", "Restart"], ["home", "Home"]]
@@ -1459,14 +1600,14 @@ func ui_buttons() -> Array:
 					out.append({"id": "double_coins", "rect": Rect2(cx + 6, gy + 94, 254, 60), "label": "Coins x2"})
 				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 124, dp.position.y + 30, 64, 64), "label": ""})   # inside the frame
 				out.append({"id": "share", "rect": Rect2(dp.end.x - 200, dp.position.y + 30, 64, 64), "label": ""})   # D131
-		"settings":
+		"settings_old_unused":
 			var sp := settings_panel()
 			out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
 			var rows := settings_rows()
 			for k in rows.size():
 				var rh := settings_row_h()
 				out.append({"id": rows[k][0], "rect": Rect2(sp.position.x + 30, sp.position.y + 92 + k * rh, sp.size.x - 60, rh), "label": rows[k][1]})
-		"skins":
+		"skins_old_unused":
 			# D96: one page: Gappi big on the left (action button under it), evolution path and the
 			# skin tiles on the right
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
@@ -1481,13 +1622,13 @@ func ui_buttons() -> Array:
 				var col := k % 3
 				var row := k / 3
 				out.append({"id": "skin_" + sl[k]["id"], "rect": Rect2(gp.position.x + 40 + col * 214.0, gp.position.y + 254 + row * rh2, 200, rh2 - 12.0), "label": sl[k]["name"]})   # D112: inside the frame
-		"shop":
+		"shop_old_unused":
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			out.append({"id": "packs", "rect": Rect2(cx - 140, 26, 280, 52), "label": "Special Packs"})   # D125
 			var sp := shop_panel()
 			for k in Tuning.UPGRADABLE.size():
 				out.append({"id": "up_" + Tuning.UPGRADABLE[k], "rect": Rect2(sp.end.x - 250, sp.position.y + 70 + k * 104.0 + 20, 200, 56), "label": ""})
-		"trophies":
+		"trophies_old_unused":
 			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			if trophy_sel != "":
 				var dp := trophy_detail_panel()
@@ -1498,9 +1639,7 @@ func ui_buttons() -> Array:
 				var cards := trophy_cards()
 				for k in cards.size():
 					out.append({"id": "badge_" + cards[k]["id"], "rect": Rect2(cx - 600 + (k % 4) * 302.0, 166 + (k / 4) * 182.0, 290, 170), "label": ""})
-		"challenges":
-			out.append({"id": "back", "rect": Rect2(24, 22, 56, 56), "label": ""})
-		"packs":
+		"packs_old_unused":
 			# D125: 4 pack cards (Buy) and Restore Purchases
 			out.append({"id": "packs_back", "rect": Rect2(24, 22, 56, 56), "label": ""})
 			for k in Tuning.PACKS.size():
@@ -1513,6 +1652,378 @@ func ui_buttons() -> Array:
 			out.append({"id": "edit_done", "rect": Rect2(cx - 110, 20, 220, 56), "label": "DONE"})
 			out.append({"id": "edit_reset", "rect": Rect2(cx - 110, 86, 220, 46), "label": "RESET"})
 	return out
+
+
+# ================= D142: Star Rail (home rail + glass pages) =================
+func _settings_buttons(out: Array) -> void:
+	var sp := settings_panel()
+	out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
+	var rows := settings_rows()
+	for k in rows.size():
+		var rh := settings_row_h()
+		out.append({"id": rows[k][0], "rect": Rect2(sp.position.x + 30, sp.position.y + 92 + k * rh, sp.size.x - 60, rh), "label": rows[k][1]})
+
+
+func home_foot() -> Vector3:
+	## Gappi's feet on the home picture (x, y) and the picture's scale (z): the owner's exact place
+	var s := get_viewport_rect().size
+	var ts := Vector2(1376, 768)
+	var k := maxf(s.x / ts.x, s.y / ts.y)
+	var off := (s - ts * k) * 0.5
+	return Vector3(off.x + 235.0 * k, off.y + 493.0 * k, k)
+
+
+func rail_ease() -> float:
+	return ease(rail_k, -2.2)
+
+
+func play_center() -> Vector2:
+	## PLAY glides toward Gappi (a little smaller) while a rail page is open
+	var s := get_viewport_rect().size
+	var f := home_foot()
+	var tx := (f.x + 94.0 * f.z + rail_list_rect().position.x) * 0.5
+	return Vector2(home_x(), s.y * 0.548).lerp(Vector2(tx, s.y * 0.6), rail_ease())
+
+
+func play_scale() -> float:
+	return lerpf(1.0, 0.78, rail_ease())
+
+
+func rail_rect() -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x - 112, 116, 94, s.y - 134)
+
+
+func rail_list_rect() -> Rect2:
+	var rr := rail_rect()
+	var w := clampf(get_viewport_rect().size.x * 0.40, 440.0, 560.0)
+	return Rect2(rr.position.x - 14 - w, rr.position.y, w, rr.size.y)
+
+
+func rail_detail_rect() -> Rect2:
+	var lr := rail_list_rect()
+	var w := clampf(lr.position.x - 40.0, 300.0, 430.0)
+	return Rect2(lr.position.x - w, lr.position.y, w, lr.size.y)
+
+
+func rail_content_rect() -> Rect2:
+	var lr := rail_list_rect()
+	var top := 80.0 if rail_tabs().is_empty() else 124.0
+	return Rect2(lr.position.x + 18, lr.position.y + top, lr.size.x - 36, lr.size.y - top - 14)
+
+
+func rail_item_rect(k: int) -> Rect2:
+	var rr := rail_rect()
+	var h := rr.size.y / rail_items().size()
+	return Rect2(rr.position.x + 4, rr.position.y + k * h + (h - 88.0) * 0.5, rr.size.x - 8, 88)
+
+
+func rail_items() -> Array:
+	return [["shop", "Store", "shop"], ["skins", "Gappi", "skins"], ["trophies", "Trophies", "trophy"], ["challenges", "Today", "challenges"], ["settings", "Settings", "gear"]]
+
+
+func rail_page() -> String:
+	return "shop" if state == "packs" else state
+
+
+func top_chip_rects() -> Dictionary:
+	var s := get_viewport_rect().size
+	var d := {"best": Rect2(24, 20, 206, 46), "badges": Rect2(238, 20, 176, 46),
+		"crystals": Rect2(s.x - 372, 20, 160, 46), "coins": Rect2(s.x - 204, 20, 180, 46), "ad": Rect2(s.x - 372, 72, 348, 34)}
+	if prog.stat("streak") >= 2.0:
+		d["streak"] = Rect2(422, 20, 156, 46)
+	return d
+
+
+func news_rect() -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(24, s.y - 74, minf(560.0, s.x * 0.42), 50)
+
+
+func news_on() -> bool:
+	return Tuning.NEWS != "" and news_seen != Tuning.NEWS and state == "ready" and rail_k < 0.5
+
+
+func rail_tabs() -> Array:
+	match rail_page():
+		"shop":
+			return ["Power-ups", "Special Packs", "Crystals"]
+		"skins":
+			var t := []
+			for f in Tuning.FORMS:
+				t.append(String(f["name"]).capitalize())
+			return t
+		"trophies":
+			var t2 := []
+			for tb in Progress.TABS:
+				t2.append(tb[1])
+			return t2
+		"settings":
+			return ["Game", "Controls", "About"]
+	return []
+
+
+func rail_tab_i() -> int:
+	match rail_page():
+		"skins":
+			return view_form if view_form >= 0 else gappi_form()
+		"trophies":
+			for i in Progress.TABS.size():
+				if Progress.TABS[i][0] == trophy_tab:
+					return i
+			return 0
+	return int(rail_tab.get(rail_page(), 0))
+
+
+func rail_tab_rects() -> Array:
+	var lr := rail_list_rect()
+	var out := []
+	var x := lr.position.x + 18
+	for t in rail_tabs():
+		var w := font.get_string_size(String(t), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 30.0
+		if rail_page() == "skins" and not form_unlocked(out.size()):
+			w += 18.0                                # room for the lock
+		out.append(Rect2(x, lr.position.y + 72, w, 38))
+		x += w + 6
+	return out
+
+
+func settings_tab_rows(tab: int) -> Array:
+	## D142: the same rows as before, in three groups
+	match tab:
+		0:
+			var r := [["set_sound", "Sound"], ["set_music", "Music"], ["set_vib", "Vibration"], ["set_tough", "Tough talk"], ["set_lang", "Language"]]
+			if dev_ok():
+				r.append(["set_debug", "Dev numbers"])
+			return r
+		1:
+			var r2 := [["set_controls", "Controls"]]
+			if control_mode == "split":
+				r2.append(["set_zone", "Middle gap"])
+			r2.append(["set_layout", "Buttons"])
+			r2.append(["set_tutorial", "Tutorial"])
+			return r2
+	var r3 := []
+	if ads != null and ads.privacy_options_needed():
+		r3.append(["set_privacy", "Privacy options"])
+	r3.append(["set_policy", "Privacy policy"])
+	r3.append(["set_terms", "Terms of use"])
+	return r3
+
+
+const SET_OPENS := ["set_controls", "set_layout", "set_tutorial", "set_lang", "set_privacy", "set_policy", "set_terms"]
+
+
+func rail_cards() -> Array:
+	## the cards of the open page / tab: {key, id, rect (content space, y from 0)}; sets rail_content_h
+	var cr := rail_content_rect()
+	var w := cr.size.x
+	var out := []
+	var y := 0.0
+	var page := rail_page()
+	var tab := rail_tab_i()
+	var two := func(keys: Array, h: float, prefix: String) -> void:
+		var cw := (w - 10.0) * 0.5
+		for i in keys.size():
+			out.append({"key": keys[i], "id": prefix + String(keys[i]), "rect": Rect2((i % 2) * (cw + 10.0), (i / 2) * (h + 10.0), cw, h)})
+	match page:
+		"shop":
+			if tab == 0:
+				two.call(Tuning.UPGRADABLE, 96.0, "rc_")
+				y = ceil(Tuning.UPGRADABLE.size() / 2.0) * 106.0
+			else:
+				var list: Array = Tuning.PACKS if tab == 1 else Tuning.CRYSTAL_PACKS
+				var h := 128.0
+				for i in list.size():
+					out.append({"key": String(list[i]["id"]), "id": "pack_" + String(list[i]["id"]), "rect": Rect2(0, y, w, h)})
+					y += h + 10.0
+				out.append({"key": "restore", "id": "restore", "rect": Rect2(w * 0.5 - 120, y + 4, 240, 40)})
+				y += 54.0
+		"skins":
+			var keys := []
+			for d in skin_list():
+				keys.append(d["id"])
+			two.call(keys, 92.0, "rc_")
+			y = ceil(keys.size() / 2.0) * 102.0
+		"trophies":
+			var keys2 := []
+			for b in trophy_cards():
+				keys2.append(b["id"])
+			two.call(keys2, 104.0, "rc_")
+			y = ceil(keys2.size() / 2.0) * 114.0
+		"settings":
+			for r in settings_tab_rows(tab):
+				var id: String = r[0]
+				out.append({"key": id, "id": ("rc_" + id) if id in SET_OPENS else id, "rect": Rect2(0, y, w, 54)})
+				y += 60.0
+		"challenges":
+			for i in prog.challenges.size():
+				out.append({"key": str(i), "id": "rc_ch%d" % i, "rect": Rect2(0, y, w, 76)})
+				y += 84.0
+			out.append({"key": "daily", "id": "daily_open", "rect": Rect2(0, y + 34, w, 54)})
+			y += 96.0
+	rail_content_h = y
+	return out
+
+
+func rail_max_scroll() -> float:
+	rail_cards()
+	return maxf(rail_content_h - rail_content_rect().size.y, 0.0)
+
+
+func _rail_page_buttons(out: Array) -> void:
+	var lr := rail_list_rect()
+	if rail_sel != "":
+		var dr := rail_detail_rect()
+		out.append({"id": "rd_close", "rect": Rect2(dr.position.x + 14, dr.position.y + 14, 44, 44), "label": ""})
+		if rail_page() == "settings" and rail_sel == "set_controls":
+			out.append({"id": "rd_split", "rect": Rect2(dr.position.x + 24, dr.position.y + 150, dr.size.x - 48, 120), "label": ""})
+			out.append({"id": "rd_buttons", "rect": Rect2(dr.position.x + 24, dr.position.y + 284, dr.size.x - 48, 120), "label": ""})
+		elif rail_page() != "trophies":
+			out.append({"id": "rd_act", "rect": Rect2(dr.position.x + 34, dr.end.y - 86, dr.size.x - 68, 60), "label": ""})
+	out.append({"id": "rail_close", "rect": Rect2(lr.position.x + 14, lr.position.y + 14, 44, 44), "label": ""})
+	var tr := rail_tab_rects()
+	for i in tr.size():
+		out.append({"id": "rt_%d" % i, "rect": tr[i], "label": ""})
+	var cr := rail_content_rect()
+	rail_scroll = clampf(rail_scroll, 0.0, rail_max_scroll())
+	for c in rail_cards():
+		var r: Rect2 = c["rect"]
+		r.position += cr.position - Vector2(0, rail_scroll)
+		var vis := r.intersection(cr)
+		if vis.size.y > 20.0:
+			out.append({"id": c["id"], "rect": vis, "label": ""})
+	# a tap anywhere else on the list / detail does nothing (it never reaches the home behind)
+	out.append({"id": "rail_block", "rect": lr, "label": ""})
+	if rail_sel != "":
+		out.append({"id": "rail_block", "rect": rail_detail_rect(), "label": ""})
+
+
+func _rail_home_buttons(out: Array) -> void:
+	var tc := top_chip_rects()
+	out.append({"id": "chip_badges", "rect": tc["badges"], "label": ""})
+	out.append({"id": "chip_crystals", "rect": tc["crystals"], "label": ""})
+	out.append({"id": "chip_coins", "rect": tc["coins"], "label": ""})
+	if home_ads_left() > 0 and ads_ok():
+		out.append({"id": "home_ad", "rect": tc["ad"], "label": "+%d" % Tuning.HOME_AD_COINS})
+	var items := rail_items()
+	for k in items.size():
+		out.append({"id": "rail_" + String(items[k][0]), "rect": rail_item_rect(k), "label": items[k][1]})
+	if rail_det_k < 0.5 and rail_sel == "":
+		var pc := play_center()
+		var ps := 88.0 * play_scale()
+		out.append({"id": "play", "rect": Rect2(pc - Vector2(ps, ps), Vector2(ps, ps) * 2.0), "label": "PLAY"})
+	if news_on():
+		out.append({"id": "news", "rect": news_rect(), "label": ""})
+
+
+func open_rail(page: String) -> void:
+	if rail_mode and rail_page() == page and state != "ready":
+		close_rail()
+		return
+	rail_mode = true
+	rail_sel = ""
+	rail_scroll = 0.0
+	rail_open_t = 0.0
+	settings_back = "ready"
+	match page:
+		"skins":
+			view_form = gappi_form()
+			skin_sel = current_skin()
+		"trophies":
+			trophy_sel = ""
+	state = page
+
+
+func close_rail() -> void:
+	rail_sel = ""
+	state = "ready"
+	write_save()
+
+
+func rail_pick_tab(i: int) -> void:
+	rail_sel = ""
+	rail_scroll = 0.0
+	rail_open_t = 0.25
+	match rail_page():
+		"skins":
+			view_form = i
+		"trophies":
+			trophy_tab = Progress.TABS[i][0]
+		_:
+			if state == "packs":
+				state = "shop"
+			rail_tab[rail_page()] = i
+
+
+func rail_act() -> void:
+	## the detail's big button: what it says is what it does
+	match rail_page():
+		"shop":
+			press_upgrade(rail_sel)
+		"skins":
+			skin_sel = rail_sel
+			press_skin(rail_sel)
+		"challenges":
+			pass
+		"settings":
+			match rail_sel:
+				"set_layout":
+					state = "edit"
+				"set_tutorial":
+					rail_sel = ""
+					rail_mode = false
+					start_tutorial()
+				"set_lang":
+					say("More languages soon", Color(0.8, 0.9, 1.0))
+				"set_privacy":
+					ads.show_privacy_options()
+				"set_policy":
+					OS.shell_open(Tuning.SITE_URL + "/privacy.html")
+				"set_terms":
+					OS.shell_open(Tuning.SITE_URL + "/terms.html")
+
+
+# ---- D142 daily reward calendar
+func daily_pending() -> bool:
+	return tutorial_done and daily_day != Time.get_date_string_from_system()
+
+
+func daily_visible() -> bool:
+	return state == "ready" and unlock_pending == "" and (daily_pending() or daily_show or daily_claim_t >= 0.0)
+
+
+func daily_rect() -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x * 0.5 - 450, s.y * 0.5 - 220, 900, 440)
+
+
+func _daily_buttons(out: Array) -> void:
+	var dr := daily_rect()
+	if daily_claim_t >= 0.0:
+		return
+	if daily_pending():
+		out.append({"id": "daily_claim", "rect": Rect2(dr.get_center().x - 150, dr.end.y - 88, 300, 62), "label": "Claim"})
+	else:
+		out.append({"id": "daily_close", "rect": Rect2(dr.get_center().x - 120, dr.end.y - 88, 240, 62), "label": "Close"})
+
+
+func daily_claim() -> void:
+	if not daily_pending():
+		return
+	var r: Dictionary = Tuning.DAILY_REWARDS[daily_idx % Tuning.DAILY_REWARDS.size()]
+	if r.has("coins"):
+		coins_total += int(r["coins"])
+		say("DAY %d  +%d COINS" % [daily_idx + 1, int(r["coins"])], Color(1.0, 0.85, 0.45))
+	if r.has("crystals"):
+		items += int(r["crystals"])
+		say("DAY %d  +%d CRYSTALS" % [daily_idx + 1, int(r["crystals"])], Color(0.8, 0.72, 1.0))
+	daily_day = Time.get_date_string_from_system()
+	daily_idx = (daily_idx + 1) % Tuning.DAILY_REWARDS.size()
+	daily_claim_t = 0.0
+	play("unlock" if sfx.has("unlock") else "bullseye")
+	haptic(Tuning.HAPTIC_BEST)
+	write_save()
 
 
 func shop_panel() -> Rect2:
@@ -1612,7 +2123,7 @@ func current_skin() -> String:
 
 
 func skin_owned(id: String) -> bool:
-	return skins_owned.has(id) or (id == "gapster" and form_unlocked(1)) or (id == "gaplord" and form_unlocked(2))
+	return id == "normal" or skins_owned.has(id) or (id == "gapster" and form_unlocked(1)) or (id == "gaplord" and form_unlocked(2))
 
 
 func wear_skin(id: String) -> void:
@@ -1634,7 +2145,27 @@ func skin_def(id: String) -> Dictionary:
 
 
 func ui_press(id: String) -> void:
+	if id == "rail_block":
+		return
 	play("ui_tap")
+	if id.begins_with("rail_") and id != "rail_close":
+		open_rail(id.substr(5))
+		return
+	if id.begins_with("rt_"):
+		rail_pick_tab(int(id.substr(3)))
+		return
+	if id.begins_with("rc_"):
+		var key := id.substr(3)
+		if rail_page() == "challenges":
+			return
+		if rail_sel == key:
+			rail_sel = ""
+		else:
+			rail_sel = key
+			rail_det_t = 0.0
+			if rail_page() == "skins":
+				skin_sel = key
+		return
 	if id == "skin_action":
 		press_skin(skin_sel)
 		return
@@ -1667,6 +2198,9 @@ func ui_press(id: String) -> void:
 		"resume":
 			state = "play"
 		"play":
+			rail_sel = ""
+			if state != "ready":
+				state = "ready"
 			if ads != null and session_runs > 0 and ads.interstitial_due(runs_done):   # D129: never on the first Play   # D110: the 4th-game rule counts from home too
 				ads.show_interstitial(_after_break_ad)
 			else:
@@ -1676,7 +2210,9 @@ func ui_press(id: String) -> void:
 		"play_again":
 			retry()
 		"packs":
-			state = "packs"
+			if not (rail_mode and rail_page() == "shop" and state != "ready"):
+				open_rail("shop")
+			rail_pick_tab(1)
 		"packs_back":
 			state = "shop"
 		"restore":
@@ -1688,16 +2224,45 @@ func ui_press(id: String) -> void:
 				ads.show_rewarded("home_coins", _after_home_ad)
 		"home", "dead_home":
 			reset_world()
+			rail_sel = ""
 			state = "ready"
 		"shop":
-			state = "shop"
+			open_rail("shop")
 		"trophies":
-			trophy_sel = ""
-			state = "trophies"
+			open_rail("trophies")
 		"trophy_close":
 			trophy_sel = ""
 		"challenges":
-			state = "challenges"
+			open_rail("challenges")
+		"rail_close":
+			close_rail()
+		"rd_close":
+			rail_sel = ""
+		"rd_act":
+			rail_act()
+		"rd_split":
+			control_mode = "split"
+			write_save()
+		"rd_buttons":
+			control_mode = "buttons"
+			write_save()
+		"chip_badges":
+			open_rail("trophies")
+		"chip_coins", "chip_crystals":
+			if not (rail_mode and rail_page() == "shop" and state != "ready"):
+				open_rail("shop")
+			rail_pick_tab(1 if id == "chip_coins" else 2)
+		"daily_claim":
+			daily_claim()
+		"daily_open":
+			state = "ready"
+			rail_sel = ""
+			daily_show = true
+		"daily_close":
+			daily_show = false
+		"news":
+			news_seen = Tuning.NEWS
+			write_save()
 		"reward_ok":
 			if not prog.queue.is_empty():
 				prog.queue.pop_front()
@@ -1712,9 +2277,7 @@ func ui_press(id: String) -> void:
 			if not coins_doubled and lives_used == 0 and coins_run > 0:
 				ads.show_rewarded("double_coins", _after_coins_ad)
 		"skins":
-			view_form = -1
-			skin_sel = current_skin()
-			state = "skins"
+			open_rail("skins")
 		"unlock_use":
 			skin = unlock_pending
 			unlock_pending = ""
@@ -1726,8 +2289,11 @@ func ui_press(id: String) -> void:
 			unlock_pending = ""
 			begin()
 		"back":
-			state = "ready"
-		"settings", "pause_settings":
+			close_rail()
+		"settings":
+			open_rail("settings")
+		"pause_settings":
+			rail_mode = false
 			settings_back = state
 			state = "settings"
 		"settings_close":
@@ -1781,6 +2347,7 @@ func ui_press(id: String) -> void:
 		"edit_done":
 			write_save()
 			state = "settings"
+			rail_sel = "set_layout" if rail_mode else ""
 		"edit_reset":
 			btn_jump = BTN_JUMP_DEFAULT
 			btn_throw = BTN_THROW_DEFAULT
@@ -3709,6 +4276,16 @@ func _process(delta: float) -> void:
 		if form_chip_t >= 0.0:
 			form_chip_t = form_chip_t + delta if form_chip_t < 2.5 else -1.0
 	reward_t += delta
+	var on_page := rail_mode and state in RAIL_PAGES
+	rail_k = move_toward(rail_k, 1.0 if on_page else 0.0, delta * 3.2)
+	rail_det_k = move_toward(rail_det_k, 1.0 if (on_page and rail_sel != "") else 0.0, delta * 4.0)
+	rail_open_t += delta
+	rail_det_t += delta
+	if daily_claim_t >= 0.0:
+		daily_claim_t += delta
+		if daily_claim_t > 1.6:
+			daily_claim_t = -1.0
+			daily_show = false
 	if state == "dead" and dead_t > 0.6 and not tutorial and unlock_pending == "" and not prog.queue.is_empty():
 		if not reward_heard:
 			reward_heard = true
@@ -3921,6 +4498,8 @@ func shots(delta: float) -> void:
 	## --shots=DIR: start, play with the autopilot, save a picture every 1.2 s and around each crash
 	shot_t += delta
 	if shot_state != "":
+		if not OS.get_cmdline_user_args().has("--daily") and daily_day == "":
+			daily_day = Time.get_date_string_from_system()      # checking tool: no calendar unless --daily
 		if shot_t > 0.4 and state != shot_state:
 			if shot_state == "dead":
 				begin()
@@ -3938,6 +4517,21 @@ func shots(delta: float) -> void:
 						go_line = {"text": String(g["lines"][0]).replace("{gap}", "12").replace("{goal}", "1,000"), "box": g["box"], "col": g["col"], "id": g["id"], "fx": 0}
 			else:
 				state = shot_state
+				if not OS.get_cmdline_user_args().has("--daily"):
+					daily_day = Time.get_date_string_from_system()
+				else:
+					daily_day = ""
+				prog.new_day_check(best_m)               # checking tool: today's challenges exist
+				if shot_state in RAIL_PAGES and not rail_mode:
+					# checking tool: --shot-state=shop --rail-tab=1 --rail-sel=magnet
+					open_rail(shot_state)
+					for a2 in OS.get_cmdline_user_args():
+						if a2.begins_with("--rail-tab="):
+							rail_pick_tab(int(a2.substr(11)))
+					for a2 in OS.get_cmdline_user_args():
+						if a2.begins_with("--rail-sel="):
+							rail_sel = a2.substr(11)
+							rail_det_t = 0.0
 		if OS.get_cmdline_user_args().has("--seq") and shot_t > 1.0 and shot_t < 2.6:
 			get_viewport().get_texture().get_image().save_png("%s/seq_%03d.png" % [shot_dir, shot_n])
 			shot_n += 1
