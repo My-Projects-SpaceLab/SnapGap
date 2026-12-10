@@ -170,6 +170,19 @@ def main():
                 shutil.copy(os.path.join(FLY, "flying_%s.png" % (sk2 or "normal")), os.path.join(OUT + ("_" + sk2 if sk2 else ""), n + ".png"))
         with open(os.path.join(OUT, "sprites.json"), "w") as f:
             json.dump(meta, f, indent=1)
+    # D140 owner: the high-quality frames made one by one (tools/hq_frame.py) always win over the sheet versions
+    HQD = os.path.join(HERE, "..", "art_source", "gapster_hq")
+    if os.path.isdir(os.path.join(HQD, "gapster")):
+        from make_sprites import belly as _b2
+        for fn in os.listdir(os.path.join(HQD, "gapster")):
+            n = fn[:-4]
+            im0 = Image.open(os.path.join(HQD, "gapster", fn)).convert("RGBA"); b0 = _b2(im0)
+            an = {"x": round(b0[0], 1), "y": round(b0[1], 1), "on": "belly"} if b0 else {"x": im0.width / 2, "y": float(im0.height), "on": "feet"}
+            meta["sprites"][n] = {"w": im0.width, "h": im0.height, "anchor": an}
+            for sk3 in [""] + ["_" + x[0] for x in SKINS]:
+                shutil.copy(os.path.join(HQD, "gapster" + sk3, fn), os.path.join(OUT + sk3, fn))
+        with open(os.path.join(OUT, "sprites.json"), "w") as f:
+            json.dump(meta, f, indent=1)
 
 
 if __name__ == "__main__":

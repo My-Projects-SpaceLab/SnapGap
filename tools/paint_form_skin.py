@@ -56,11 +56,12 @@ def paint(src, dst, hue, sk, vk, sadd=0.0, ref=None, ears=False, match=None):
             comp = lab == (i + 1)
             if sz[i] == sz.max() or sz[i] > 0.25 * sz.max():
                 keep |= comp                 # the belly (and a big blown stream)
-            elif sz[i] > 0.05 * sz.max() and mv[i] < 0.72:
-                # an extra dark shape counts as galaxy (the blown stream) only if it is NOT surrounded by fur
+            elif sz[i] > 0.05 * sz.max():
+                # an extra shape is galaxy if it is a dark stream into the open air, or strongly coloured
+                # (a belly galaxy, s > 0.5); a greyish ear shadow (s ~0.4, surrounded by fur) is not
                 ring = ndimage.binary_dilation(comp, iterations=3) & ~comp
                 open_bg = (~vis)[ring].mean() if ring.any() else 0.0
-                if open_bg > 0.25:
+                if (mv[i] < 0.72 and open_bg > 0.25) or float(s[comp].mean()) > 0.5:
                     keep |= comp
         gm = keep
     gm = ndimage.binary_fill_holes(ndimage.binary_closing(gm, structure=np.ones((15, 15))))
