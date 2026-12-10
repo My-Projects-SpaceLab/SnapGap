@@ -570,7 +570,7 @@ func load_world_art() -> void:
 			"brick_float", "brick_stone", "brick_sea", "brick_bridge", "crumble_cracked", "crumble_breaking",
 			"ground_mid_frost", "ground_end_right_frost", "ground_end_left_frost",
 			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
-			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea",
+			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea", "sea_clean",
 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
 			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate"]:
 		var tex = load("res://art/world/%s.png" % n)
@@ -4632,13 +4632,13 @@ func draw_death_marks(v: Dictionary) -> void:
 		var pulse := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 260.0 + i)
 		for gs in [1.16, 1.1, 1.05]:
 			draw_set_transform(shake_off + at, 0.0, Vector2(k, k) * gs)
-			draw_texture_rect(spr[fr], rect, false, Color(1.0, 0.25, 0.3, 0.22 * al * pulse))
+			draw_texture_rect(spr[fr], rect, false, Color(1.0, 0.25, 0.3, 0.4 * al * pulse))   # D148: stronger (was 0.22)
 		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
 		draw_texture_rect(spr[fr], rect, false, Color(0.1, 0.05, 0.14, 0.82 * al))
 		draw_set_transform(shake_off)
 		var lp := w2s(v, wx, 1.65)
 		var label := ("YOU DIED HERE  %d m" if newest else "%d m") % int(dm["m"])
-		var lsz := 20 if newest else 16
+		var lsz := 24 if newest else 19              # D148 owner: easier to read (was 20 / 16)
 		for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
 			text(label, lp + o2, lsz, Color(0.05, 0.02, 0.08, 0.85 * al))
 		text(label, lp, lsz, Color(1.0, 0.5, 0.5, al))
@@ -4707,12 +4707,19 @@ func draw_best_marker(v: Dictionary) -> void:
 		var mp := w2s(v, mx, sy)
 		if mp.x < -30.0 or mp.x > size.x + 30.0:
 			continue
-		var col := Color(1.0, 0.45, 0.45) if k <= 2 else Color(1.0, 0.8, 0.4)
-		draw_line(mp + Vector2(0, 2), mp + Vector2(0, -0.17 * ppm), col, 3.0)
+		var col := Color(1.0, 0.35, 0.4) if k <= 2 else Color(1.0, 0.8, 0.35)
+		# D148 owner: easy to see at speed: a glowing line painted across the ground top (back to front
+		# edge), the number big at the front edge
+		var front := sy - (0.42 if sy == 0.0 else 0.0)
+		var fp := w2s(v, mx, front)
+		var bp2 := w2s(v, mx + 0.12, sy + 0.04)
+		draw_line(bp2, fp, Color(col.r, col.g, col.b, 0.3), 18.0)
+		draw_line(bp2, fp, col, 7.0)
 		var ls := str(k * 5)
-		for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
-			text(ls, mp + Vector2(0, -0.36 * ppm) + o2, 17, Color(0.05, 0.02, 0.1, 0.85))
-		text(ls, mp + Vector2(0, -0.36 * ppm), 17, col)
+		var tp := fp + Vector2(0, 0.32 * ppm)
+		for o2 in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2), Vector2(-2, -2), Vector2(2, 2)]:
+			text(ls, tp + o2, 26, Color(0.05, 0.02, 0.1, 0.9))
+		text(ls, tp, 26, col)
 	var fy := surface_at(bx)
 	if is_nan(fy):
 		bx = float(pit_at(bx)["x"]) - 0.35      # nothing under it: the flag stands on the edge before the gap
@@ -5014,7 +5021,7 @@ func _draw() -> void:
 				continue
 			var cp := w2s(v, o["x"], o["y"])
 			var big: bool = o.get("big", false)
-			var bk := 1.45 if big else 1.0
+			var bk := 1.12 if big else 1.0     # D148 owner: coins nearly one size (greed coins were 1.45x)
 			# (owner: no glow on coins: it was tiring to look at; greed coins are simply bigger)
 			if wtex.has("coin_0"):
 				# D81: the coin turns all the way round (8 pictures)
@@ -5263,6 +5270,10 @@ func draw_background(v: Dictionary) -> void:
 	var hh := size.y * 0.42
 	# owner (option D): the mushroom mountains step back 15% so the track, walls and coins stand out
 	draw_tiled_layer(v, wtex["bg_hills"], 0.12, gy - hh + size.y * 0.06, hh, Color(0.85, 0.85, 0.85))   # owner: slower (was 0.2)
+	# D148 owner: the hills' dark foot goes on down to the bottom (at the sea there is no far water band
+	# any more: only the hills, then the waves)
+	var hb := gy + size.y * 0.06
+	draw_rect(Rect2(0, hb - 1.0, size.x, size.y - hb + 1.0), Color(21.0 / 255.0, 24.6 / 255.0, 49.8 / 255.0) * Color(0.85, 0.85, 0.85))
 
 
 func draw_fx(size: Vector2, sparkles: bool) -> void:
@@ -5373,13 +5384,17 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 			# D87: the owner's sea: waves with floating stars at the surface, tiled with the world
 			var sea: Texture2D = wtex["sea"]
 			var sh := 1.9
-			var sw := sh * sea.get_size().x / sea.get_size().y
+			var dh := sh                   # the drawn height (from the bottom of the full picture)
+			if wtex.has("sea_clean"):
+				sea = wtex["sea_clean"]    # D148 owner: no far water band on top, no seam (tools/make_sea_clean.py)
+				dh = sh * 154.0 / 184.0
+			var sw := dh * sea.get_size().x / sea.get_size().y
 			var sx := floorf(float(p["x"]) / sw) * sw
 			while sx < float(p["x"]) + float(p["w"]):
 				var c0 := maxf(sx, float(p["x"]))
 				var c1 := minf(sx + sw, float(p["x"]) + float(p["w"]))
 				if c1 > c0:
-					draw_texture_rect_region(sea, wrect(v, c0, Tuning.WATER_Y + 0.55 - sh, c1 - c0, sh),
+					draw_texture_rect_region(sea, wrect(v, c0, Tuning.WATER_Y + 0.55 - sh, c1 - c0, dh),
 						Rect2(sea.get_size().x * (c0 - sx) / sw, 0, sea.get_size().x * (c1 - c0) / sw, sea.get_size().y))
 				sx += sw
 			var deep := w2s(v, 0.0, Tuning.WATER_Y + 0.55 - sh)
@@ -5530,6 +5545,13 @@ func draw_block_art(v: Dictionary, o: Dictionary) -> void:
 		draw_texture_rect(wtex["crumble_cracked"], r, false)
 		return
 	var style: String = o.get("style", "float")
+	var pw: Dictionary = pit_at(x0 + w * 0.5)
+	if pw.get("water", false):
+		# D148 owner: over the sea, a dark soft reflection under the platform so it never looks like water
+		var c := w2s(v, x0 + w * 0.5, Tuning.WATER_Y + 0.12)
+		var rx := (w * 0.5 + 0.3) * float(v["ppm"])
+		for q in 3:
+			ell(c, rx * (1.0 - 0.12 * q), (7.0 - 2.0 * q) * float(v["ppm"]) / 40.0 + 4.0, Color(0.0, 0.02, 0.08, 0.28))
 	if w <= 4.0:
 		draw_texture_rect(wtex["brick_stone"], wrect(v, x0 - 0.1, top + 0.08 - 0.55, w + 0.2, 0.55), false)
 	elif style == "sea":

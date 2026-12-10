@@ -12,8 +12,10 @@ const SPEED_START := 9.0
 # 2026-12-09 (studio plan, step 1 "rush"): start fast and never stop rising: 9 m/s at once, 10.5 by 60 m,
 # 14 by 1,000 m, then +0.5 m/s about every 800 m up to 16 m/s at 4,500 m (the sections were checked
 # at 15 and 16 m/s with tools/human_test.py; only s147 fails at 16, so it is kept out above 15.6).
-const SPEED_KNOTS := [[0.0, 9.0], [60.0, 10.5], [250.0, 11.5], [450.0, 12.5], [700.0, 13.5], [1000.0, 14.0], [1600.0, 14.5], [2400.0, 15.0], [3400.0, 15.5], [4500.0, 16.0]]
-const RUN_START_SPEED := 6.0          # a run starts already moving (was 0: standing), then eases up to the curve
+# D148 owner: start at 7, quickly 8, then up smoothly to the old curve (was [0, 9], [60, 10.5])
+const SPEED_KNOTS_OLD := [[0.0, 9.0], [60.0, 10.5], [250.0, 11.5], [450.0, 12.5], [700.0, 13.5], [1000.0, 14.0], [1600.0, 14.5], [2400.0, 15.0], [3400.0, 15.5], [4500.0, 16.0]]
+const SPEED_KNOTS := [[0.0, 7.0], [15.0, 8.0], [90.0, 10.5], [250.0, 11.5], [450.0, 12.5], [700.0, 13.5], [1000.0, 14.0], [1600.0, 14.5], [2400.0, 15.0], [3400.0, 15.5], [4500.0, 16.0]]
+const RUN_START_SPEED := 5.5          # a run starts already moving (was 0: standing), then eases up to the curve
 const SPEED_GAIN := 7.0               # top speed = start + gain (16 with start 9); the curve itself is SPEED_KNOTS
 const SPEED_SCALE := 2200.0
 const TUTORIAL_SPEED := 1.0           # tutorial runs at start speed
@@ -268,7 +270,7 @@ const WALL_KINDS := ["wall", "glass", "wood", "red", "dropwall"]   # section pie
 const SECTION_SHARE := 0.6            # chance the next block of track is a hand-made section (else a pattern)
 
 # ============================ TUTORIAL ============================
-const TUT_RUNUP_S := 3.0
+const TUT_RUNUP_S := 2.5             # D148 owner: each tutorial piece comes a bit sooner (was 3.0)
 const TUT_REWIND_S := 7.0             # a fail puts you this far before the failed piece; cleared pieces are gone
 const TUT_WALL_OPEN_M := 12.0
 const REWIND_TIME := 0.5
