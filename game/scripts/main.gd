@@ -302,6 +302,11 @@ func _ready() -> void:
 						var p2: PackedStringArray = kv.split("=")
 						if p2.size() == 2:
 							set(p2[0], float(p2[1]))
+			for b3 in OS.get_cmdline_user_args():
+				if b3.begins_with("--section="):     # checking tool: picture one section on a loop
+					var ps3 = load("res://sections/%s.tscn" % b3.substr(10))
+					if ps3 is PackedScene:
+						test_tpl = section_template(ps3)
 			tutorial_done = true
 			bot_on = true
 			bot_skill = 1
@@ -567,7 +572,7 @@ func load_world_art() -> void:
 			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
 			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea",
 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
-			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic"]:
+			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate"]:
 		var tex = load("res://art/world/%s.png" % n)
 		if tex is Texture2D:
 			wtex[n] = smooth_tex(tex)
@@ -590,8 +595,29 @@ func smooth_tex(tex: Texture2D) -> Texture2D:
 	var img := tex.get_image()
 	if img == null or img.is_compressed():
 		return tex
-	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	# D147 owner: "crystal clear" small pictures: each smaller copy is made from the full picture with
+	# Lanczos (sharp) instead of the soft 2x2 average, so icons drawn small stay crisp, not grainy/blurry
+	img = img.duplicate()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	var w := img.get_width()
+	var h := img.get_height()
+	var data := PackedByteArray()
+	data.append_array(img.get_data())
+	var lw := w
+	var lh := h
+	var lv := img
+	while lw > 1 or lh > 1:
+		lw = maxi(lw >> 1, 1)
+		lh = maxi(lh >> 1, 1)
+		lv = lv.duplicate()
+		lv.resize(lw, lh, Image.INTERPOLATE_LANCZOS)   # each from the one before: fast on phones
+		data.append_array(lv.get_data())
+	var full := Image.create_from_data(w, h, true, Image.FORMAT_RGBA8, data)
+	if full == null or full.is_empty():
+		img.generate_mipmaps()
+		return ImageTexture.create_from_image(img)
+	return ImageTexture.create_from_image(full)
 
 
 func load_sprites() -> void:
@@ -3024,7 +3050,7 @@ func step(dt: float) -> void:
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
 		passed_best = true
 		victory_t = 0.0
-		sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2, 0.3)      # owner: small (was a big dusty cloud)
+		celebrate()                        # D147 owner: the gold orbit sparkles around Gappi
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6), 46, true)
 		haptic(Tuning.HAPTIC_BEST)
 		play("new_best" if sfx.has("new_best") else "bullseye", 1.0 if sfx.has("new_best") else 1.2)
@@ -5013,8 +5039,10 @@ func _draw() -> void:
 	# (owner: no death ghost: the track is random, so "you died here" does not mean the same obstacle)
 	draw_combo_trail(v)            # A5: combo x3+ leaves a light trail; x5 = overdrive (purple)
 	draw_shield(v)                 # behind: Gappi runs inside the portal
+	draw_celebrate(v, false)       # D147: back half of the celebration ring
 	draw_runner(v)
 	draw_stuck_over(v)
+	draw_celebrate(v, true)        # D147: front half: Gappi is inside it
 	draw_fx(v["size"], true)       # sparkle bursts in front
 	for q in particles:
 		var c: Color = q["col"]
@@ -5260,6 +5288,10 @@ func draw_fx(size: Vector2, sparkles: bool) -> void:
 
 
 func update_sky_fx(delta: float) -> void:
+	if celeb_t >= 0.0:
+		celeb_t += delta
+		if celeb_t >= CELEB_N / CELEB_FPS or state != "play":
+			celeb_t = -1.0
 	## shooting stars come and go in the upper sky only; a comet now and then; a rare meteor far away
 	var size := get_viewport_rect().size
 	sky_fx_t -= delta
@@ -5278,6 +5310,42 @@ func update_sky_fx(delta: float) -> void:
 		if f["t"] < f["life"] and (f["k"] == "fx_sparkles" or f["p"].y < size.y * 0.45):
 			keep.append(f)
 	sky_fx = keep
+
+
+var celeb_t := -1.0                # D147: the celebration ring around Gappi (-1 = off)
+const CELEB_FPS := 24.0
+const CELEB_N := 60                # frames in art/world/fx_celebrate.png (tools/make_celebrate.py)
+const CELEB_COLS := 10
+
+
+func celebrate() -> void:
+	## D147 owner: the gold orbit sparkles (owner's video) wrap around Gappi: wide on both sides
+	if wtex.has("fx_celebrate"):
+		celeb_t = 0.0
+
+
+func draw_celebrate(v: Dictionary, front: bool) -> void:
+	## the ring is drawn twice: its back half behind Gappi, its front half in front, so Gappi is INSIDE it
+	if celeb_t < 0.0 or not wtex.has("fx_celebrate"):
+		return
+	var tex: Texture2D = wtex["fx_celebrate"]
+	var fi := mini(int(celeb_t * CELEB_FPS), CELEB_N - 1)
+	var rows := int(ceil(float(CELEB_N) / CELEB_COLS))
+	var fw := tex.get_width() / float(CELEB_COLS)
+	var fh := tex.get_height() / float(rows)
+	var src := Rect2((fi % CELEB_COLS) * fw, (fi / CELEB_COLS) * fh, fw, fh)
+	var life := CELEB_N / CELEB_FPS
+	var a := clampf(minf(celeb_t / 0.12, (life - celeb_t) / 0.5), 0.0, 1.0)
+	var c := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + 0.85)
+	var ppm: float = v["ppm"]
+	var sz := Vector2(5.4, 3.1) * ppm               # wide: free on both sides of Gappi
+	var r := Rect2(c - sz * 0.5, sz)
+	var cut := 0.5                                   # top half = behind, bottom half = in front
+	if front:
+		draw_texture_rect_region(tex, Rect2(r.position + Vector2(0, sz.y * cut), Vector2(sz.x, sz.y * (1.0 - cut))),
+			Rect2(src.position + Vector2(0, fh * cut), Vector2(fw, fh * (1.0 - cut))), Color(1, 1, 1, a))
+	else:
+		draw_texture_rect_region(tex, Rect2(r.position, Vector2(sz.x, sz.y * cut)), Rect2(src.position, Vector2(fw, fh * cut)), Color(1, 1, 1, a))
 
 
 func sparkle(x: float, y: float, sc := 0.6) -> void:
@@ -5447,8 +5515,7 @@ func draw_block_art(v: Dictionary, o: Dictionary) -> void:
 	var top: float = o["y1"]
 	if o["solid"]:
 		if wtex.has("wall_stone"):
-			tile_tex(v, wtex["wall_stone"], x0, float(o["y0"]), w, top - float(o["y0"]), minf(0.5, w), 3.03, Color(0.9, 0.9, 0.9))
-			draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + 0.15, top + 0.15), w2s(v, x0 + 0.15, top + 0.15)]), Color(0.38, 0.55, 0.56))
+			draw_step(v, o)                # D147 owner: a real stone step, set into the land like the walls
 		return
 	if o.get("crumble", false):
 		if o.get("gone", false):
@@ -5471,6 +5538,22 @@ func draw_block_art(v: Dictionary, o: Dictionary) -> void:
 		draw_3slice(v, wtex["brick_bridge"], x0 - 0.05, top + 0.1, w + 0.1, 0.5)
 	else:
 		draw_3slice(v, wtex["brick_float"], x0 - 0.1, top + 0.1, w + 0.2, 0.5)
+
+
+func draw_step(v: Dictionary, o: Dictionary) -> void:
+	## D147 owner: the step exactly as before (same bricks, same teal top, same length); only its foot
+	## now goes into the ground top like the walls, with the grass in front of it
+	var x0: float = o["x"]
+	var w: float = o["w"]
+	var top: float = o["y1"]
+	var y0: float = o["y0"]
+	var on_land := y0 == 0.0 and land_x(x0) != ""
+	if on_land:
+		y0 -= WALL_PLANT_M
+	tile_tex(v, wtex["wall_stone"], x0, y0, w, top - y0, minf(0.5, w), 3.03, Color(0.9, 0.9, 0.9))
+	draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + 0.15, top + 0.15), w2s(v, x0 + 0.15, top + 0.15)]), Color(0.38, 0.55, 0.56))
+	if on_land:
+		grass_front(v, x0 - 0.1, x0 + w + 0.1, y0 + 0.1)
 
 
 const WALL_DEPTH_M := 0.22         # D80: walls are drawn 2.5D: a top and a side face this deep
@@ -5534,7 +5617,9 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		var tex: Texture2D = wtex.get(spec[0])
 		if tex != null:
 			if mat == "glass":
-				draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false, Color(1, 1, 1, 0.85))
+				# D147 owner: glass 90% solid (was about 47%): a cool glass body under the picture
+				draw_rect(wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), Color(0.5, 0.68, 0.82, 0.78))
+				draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false)
 			else:
 				tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
 	if dy > 0.0:
@@ -5763,7 +5848,7 @@ func gain_items(n: int, why: String) -> void:
 	items_run += n
 	popup(px + 1.5, ry + 2.4, "+%d CRYSTAL%s  %s" % [n, "S" if n > 1 else "", why], Color(0.75, 0.65, 1.0))
 	check_unlocks()
-	sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
+	celebrate()                        # D147 owner
 	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.66, Color(0.7, 0.6,)
 	play("crystal" if sfx.has("crystal") else "bullseye", 1.0 if sfx.has("crystal") else 1.5)
 
@@ -5777,7 +5862,7 @@ func check_unlocks() -> void:
 		unlock_pending = "gold"            # D96 owner: a popup at game over (Use / Play again)
 		write_save()
 		if state == "play":
-			sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
+			celebrate()                    # D147 owner
 
 
 func ell(c: Vector2, rx: float, ry2: float, col: Color, n := 22) -> void:

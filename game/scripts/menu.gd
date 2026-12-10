@@ -1573,7 +1573,7 @@ func draw_rail() -> void:
 		if it[0] == "challenges":
 			var ct = badge_tex("challenges")
 			if ct != null:
-				draw_texture_rect(ct, Rect2(c - Vector2(27, 27), Vector2(54, 54)), false)
+				draw_texture_rect(ct, Rect2(c - Vector2(30, 30), Vector2(60, 60)), false)   # D147: a little bigger
 			var done = 0
 			for ch in m.prog.challenges:
 				if ch["done"]:
@@ -1584,7 +1584,7 @@ func draw_rail() -> void:
 				draw_style_box(sbox(GREEN.darkened(0.25) if done >= n else Color(1.0, 0.33, 0.55), Color(0, 0, 0, 0), 0, 10), tag)
 				txt("%d/%d" % [done, n], tag.get_center(), 12, 7, Color.WHITE, "c", false)
 		else:
-			icon(String(it[2]), c, 58)
+			icon(String(it[2]), c, 64)                     # D147 owner: a little bigger (was 58)
 		txt(String(it[1]), Vector2(c.x, r.end.y - 14), 14, 6, Color(0.17, 0.09, 0.33) if on else Color(0.9, 0.88, 1.0), "c", false)
 
 
@@ -2191,7 +2191,7 @@ func draw_trophy_card(r: Rect2, id: String) -> void:
 	var tx = r.position.x + 92
 	var tw = r.end.x - tx - 10
 	if not badge_known(b):
-		draw_badge("frame_soon", c, 76, "dark")
+		draw_badge("frame_soon", c, 80, "dark")
 		txt("?", c + Vector2(0, 2), 34, 7, Color(1, 1, 1, 0.7), "c", false)
 		txt_fit("Secret" if b["tab"] == "secret" else "Not found yet", Vector2(tx, r.position.y + 28), tw, 17, 7, Color.WHITE, "l")
 		txt_wrap(String(b.get("hint", "Keep playing to find it")) if b["tab"] == "secret" else "Keep playing to find it", Vector2(tx, r.position.y + 54), tw, 13, 5, SOFT, 16.0)
@@ -2199,7 +2199,7 @@ func draw_trophy_card(r: Rect2, id: String) -> void:
 	var art_i = clampi(lv - 1 if lv > 0 else 0, 0, n - 1)
 	if lv > 0:
 		draw_circle(c, 40, Color(1.0, 0.85, 0.45, 0.1))
-	draw_badge(p.art(b, art_i), c, 76, "full" if lv > 0 else "dim")
+	draw_badge(p.art(b, art_i), c, 80, "full" if lv > 0 else "dim")   # D147: was 76
 	txt_fit(String(b["name"]), Vector2(tx, r.position.y + 20), tw, 17, 7, Color.WHITE, "l")
 	txt_fit((String(b["names"][art_i]) if lv > 0 else "Not yet") + ("  ·  Level %d / %d" % [lv, n] if n > 1 else ""), Vector2(tx, r.position.y + 39), tw, 13, 6, GOLD if lv > 0 else SOFT, "l")
 	if n > 1:
@@ -2317,7 +2317,7 @@ func draw_badge_detail(dr: Rect2) -> void:
 func draw_setting_row(r: Rect2, id: String) -> void:
 	var opens = id in m.SET_OPENS
 	card_bg(r, m.rail_sel == id)
-	icon(settings_icon(id), Vector2(r.position.x + 30, r.get_center().y), 48)
+	icon(settings_icon(id), Vector2(r.position.x + 30, r.get_center().y), 53)   # D147: was 48
 	var label = ""
 	for tab in 3:
 		for row in m.settings_tab_rows(tab):
@@ -2392,7 +2392,7 @@ func draw_challenge_row(r: Rect2, i: int) -> void:
 		draw_style_box(sbox(Color(0, 0, 0, 0), Color(GREEN.r, GREEN.g, GREEN.b, 0.55), 1, 18), r)
 	var bd: Dictionary = p.badge(c["badge"])
 	if not bd.is_empty():
-		draw_badge(p.art(bd, clampi(p.level_of(bd["id"]), 0, bd["levels"].size() - 1)), Vector2(r.position.x + 38, r.get_center().y), 58)
+		draw_badge(p.art(bd, clampi(p.level_of(bd["id"]), 0, bd["levels"].size() - 1)), Vector2(r.position.x + 38, r.get_center().y), 64)   # D147: was 58
 	var tx = r.position.x + 76
 	var tw = r.end.x - tx - 90
 	txt_fit(String(c["text"]), Vector2(tx, r.position.y + 24), tw, 17, 6, Color.WHITE, "l")
