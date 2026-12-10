@@ -272,7 +272,7 @@ const SECTION_SHARE := 0.6            # chance the next block of track is a hand
 # ============================ TUTORIAL ============================
 const REVIVE_SHIELD_S := 4.0         # D148 owner: after an extra life, a shield this long (3-5 s)
 const TUT_RUNUP_S := 2.5             # D148 owner: each tutorial piece comes a bit sooner (was 3.0)
-const TUT_REWIND_S := 7.0             # a fail puts you this far before the failed piece; cleared pieces are gone
+const TUT_REWIND_S := 3.0             # D148 owner: a fail puts you this far before the failed piece (was 7 s = ~45 m)
 const TUT_WALL_OPEN_M := 12.0
 const REWIND_TIME := 0.5
 
@@ -503,7 +503,7 @@ const AUTO_MAX_S := 14.0               # D136: Auto Hole full = 14 s (its 12 cel
 const FORM_BONUS_CELLS := {1: 2, 2: 0}
 const FORM_MAGNET_R := {1: 0.6, 2: 0.0}   # extra magnet reach (metres)
 # D136 owner: a short gold tip in the middle of the screen when a run starts (fades after ~3.5 s)
-const TIP_S := 2.5                     # owner: 1 s shorter (was 3.5)
+const TIP_S := 2.0                     # D148 owner: 2 s (was 2.5)
 const TIPS := [
 	"Tap SNAP just before the wall for a PERFECT",
 	"Short tap = small jump. Hold = big jump",

@@ -3507,11 +3507,32 @@ func draw_run_tip(size: Vector2) -> void:
 	## D136 owner: a small gold tip in the middle of the screen (fades in and out, ~3.5 s), and the
 	## "GAPSTER BONUS" chip at the top for 2.5 s when a run starts
 	if tip_t >= 0.0 and not tutorial and state == "play":
-		var a := clampf(minf(tip_t / 0.35, (Tuning.TIP_S - tip_t) / 0.8), 0.0, 1.0)
-		var p := Vector2(size.x * 0.5, size.y * 0.42)
-		for o in [Vector2(-2, 0), Vector2(2, 0), Vector2(0, -2), Vector2(0, 2)]:
-			text(tip_text, p + o, 22, Color(0.06, 0.03, 0.12, 0.85 * a))
-		text(tip_text, p, 22, Color(1.0, 0.85, 0.45, a))
+		# D148 owner: premium: a dark glass pill with a thin gold edge and a small star, sliding in near the
+		# top (not over the action), 2 s
+		var a := clampf(minf(tip_t / 0.25, (Tuning.TIP_S - tip_t) / 0.5), 0.0, 1.0)
+		var e := 1.0 - pow(1.0 - clampf(tip_t / 0.3, 0.0, 1.0), 3.0)
+		var fs := 18
+		var tw := font.get_string_size(tip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var pw := tw + 64.0
+		var ph := 40.0
+		var pc := Vector2(size.x * 0.5, size.y * 0.27 - 10.0 * (1.0 - e))
+		var pr := Rect2(pc - Vector2(pw, ph) * 0.5, Vector2(pw, ph))
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.05, 0.03, 0.12, 0.72 * a)
+		sb.border_color = Color(1.0, 0.84, 0.42, 0.75 * a)
+		sb.set_border_width_all(1)
+		sb.set_corner_radius_all(20)
+		sb.shadow_color = Color(0, 0, 0, 0.35 * a)
+		sb.shadow_size = 8
+		draw_style_box(sb, pr)
+		var sc2 := Vector2(pr.position.x + 22.0, pc.y)
+		var star := PackedVector2Array()
+		for i in 10:
+			var rr := 7.0 if i % 2 == 0 else 3.0
+			var an := -PI / 2.0 + i * PI / 5.0
+			star.append(sc2 + Vector2(cos(an), sin(an)) * rr)
+		draw_colored_polygon(star, Color(1.0, 0.84, 0.42, a))
+		draw_string(font, Vector2(pr.position.x + 38.0, pc.y + fs * 0.35), tip_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.96, 0.88, a))
 	if form_chip_t >= 0.0 and state == "play":
 		var a2 := clampf(minf(form_chip_t / 0.25, (2.5 - form_chip_t) / 0.5), 0.0, 1.0)
 		var r := Rect2(size.x * 0.5 - 150, 104, 300, 46)
@@ -4718,10 +4739,10 @@ func draw_best_marker(v: Dictionary) -> void:
 		var xe := minf(xm + dash, bx)
 		var sy := surface_at(xm)
 		if not is_nan(sy) and sy == 0.0 and not is_nan(surface_at(xe)):
-			var a1 := w2s(v, xm, -0.24)
-			var a2 := w2s(v, xe, -0.24)
+			var a1 := w2s(v, xm + 0.2, 0.13)     # D148 owner: on the FAR edge of the ground top, all red
+			var a2 := w2s(v, xe + 0.2, 0.13)
 			if a2.x > -10.0 and a1.x < size.x + 10.0:
-				var col := Color(1.0, 0.3, 0.38) if bx - xm <= 10.0 else Color(1.0, 0.8, 0.35)
+				var col := Color(1.0, 0.25, 0.33)
 				draw_line(a1, a2, Color(col.r, col.g, col.b, 0.3), 9.0)
 				draw_line(a1, a2, col, 4.0)
 		xm += dash + gapm
