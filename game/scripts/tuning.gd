@@ -644,3 +644,19 @@ const DAILY_REWARDS := [{"coins": 100}, {"coins": 150}, {"coins": 200}, {"coins"
 # D142 owner: an announcement bar on home (empty = hidden). Change the text with an update; the player
 # taps it once to close it.
 const NEWS := ""
+
+# D144 owner: the music. Cleaned and balanced from the owner's tracks (art_source: the originals): each file
+# plays its intro once, then loops from loop_start (the loop point was matched by sound and beat).
+# Home and the frost land: Midnight (the main theme); purple land: Glass Bell; tile land: Meridian;
+# the sea: Sunny Bounce; MADNESS x2 and the GAUNTLET: Madness (Midnight, faster and brighter).
+const MUSIC := {
+	"midnight": {"file": "res://sound/music/midnight.ogg", "loop_start": 44.6},
+	"glass_bell": {"file": "res://sound/music/glass_bell.ogg", "loop_start": 68.1},
+	"meridian": {"file": "res://sound/music/meridian.ogg", "loop_start": 33.8},
+	"sunny": {"file": "res://sound/music/sunny.ogg", "loop_start": 62.9},
+	"madness": {"file": "res://sound/music/madness.ogg", "loop_start": 41.3},
+}
+const MUSIC_BY_LAND := {"frost": "midnight", "purple": "glass_bell", "tile": "meridian"}
+const MUSIC_DB := -4.0          # the music sits under the sound effects (files at -18 LUFS)
+const MUSIC_FADE_S := 1.4       # crossfade between two pieces
+

@@ -329,6 +329,9 @@ func _ready() -> void:
 			Engine.time_scale = 4.0
 			start_run()
 			return
+	if OS.get_cmdline_user_args().has("--musictest"):
+		music_test.call_deferred()
+		return
 	if OS.get_cmdline_user_args().has("--uitest"):
 		ui_test.call_deferred()
 		return
@@ -350,6 +353,48 @@ func _ready() -> void:
 	if test_tpl.is_empty():
 		prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges (D142: the coins come from the daily calendar)
 		write_save()
+
+
+func music_test() -> void:
+	## D144 checking tool: godot -- --musictest  each place in the game, which music plays, how loud
+	tutorial_done = true
+	daily_day = Time.get_date_string_from_system()
+	var show := func(label: String) -> void:
+		for k in 150:
+			await get_tree().process_frame
+		var p: AudioStreamPlayer = mus_players[mus_front]
+		print("%-22s want=%-10s playing=%-10s pos=%6.1f  vol=%5.1f dB  bus=%5.1f dB  lowpass=%5.0f Hz" % [label, music_want(), mus_ids[mus_front],
+			p.get_playback_position(), p.volume_db, AudioServer.get_bus_volume_db(mus_bus), mus_lp.cutoff_hz])
+		print("    playing=%s stream=%s len=%.1f state=%s" % [p.playing, p.stream.resource_path if p.stream else "none", p.stream.get_length() if p.stream else 0.0, state])
+	state = "ready"
+	await show.call("home")
+	start_at_m(100.0)
+	await show.call("run frost 100 m")
+	start_at_m(2000.0)
+	await show.call("run purple 2000 m")
+	start_at_m(3800.0)
+	await show.call("run tile 3800 m")
+	start_at_m(5200.0)
+	await show.call("run sea 5200 m")
+	madness_t = 10.0
+	await show.call("MADNESS x2")
+	madness_t = 0.0
+	await show.call("madness over")
+	state = "pause"
+	await show.call("pause")
+	state = "dead"
+	await show.call("crash")
+	state = "ready"
+	await show.call("home again")
+	var p: AudioStreamPlayer = mus_players[mus_front]
+	var ln: float = p.stream.get_length()
+	p.seek(ln - 1.0)
+	for k in 180:
+		await get_tree().process_frame
+	print("LOOP: length %.1f s, jumped near the end, now at %.1f s (loop start %.1f)" % [ln, p.get_playback_position(), float(Tuning.MUSIC["midnight"]["loop_start"])])
+	music_vol = 0.0
+	await show.call("music off")
+	get_tree().quit()
 
 
 func ui_test() -> void:
@@ -3914,6 +3959,7 @@ func near_miss_check(o: Dictionary) -> void:
 			close_chain = 0
 			fever_t = Tuning.FEVER_TIME
 			show_banner("MADNESS!  x2")
+			madness_t = 10.0                                      # D144: the Madness music for 10 s
 			if counting():
 				prog.add("madness")                                    # D132 badge
 			play("streak_bonus" if sfx.has("streak_bonus") else "bullseye", 1.0 if sfx.has("streak_bonus") else 0.7)
@@ -4276,6 +4322,7 @@ func build_sounds() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		players.append(p)
+	setup_music()
 
 
 func tone(f0: float, f1: float, dur: float, kind: String, vol: float) -> AudioStreamWAV:
@@ -4310,6 +4357,111 @@ const SFX_DB := {"coin": -6.0, "land": -8.0, "jump": -4.0, "ui_tap": -6.0, "ui_b
 	"game_over": -5.0, "pass": -3.0, "snap": 1.0}   # step 3: loud signature sounds, soft frequent ones
 
 
+# ================= D144: music =================
+var madness_t := 0.0             # D144: seconds of Madness music left (MADNESS x2)
+var mus_players: Array = []      # two players: the new piece fades in while the old one fades out
+var mus_ids := ["", ""]
+var mus_k := [0.0, 0.0]          # each player's fade (0..1)
+var mus_front := 0
+var mus_pos := {}                # where each piece was, so it goes on from there when it comes back
+var mus_streams := {}
+var mus_lp: AudioEffectLowPassFilter
+var mus_bus := -1
+
+
+func setup_music() -> void:
+	## a "Music" bus under the master (so ads / a hidden tab mute it too) with a low-pass for the
+	## muffled sound after a crash or in pause (depth: the music steps back)
+	if mus_bus >= 0:
+		return
+	AudioServer.add_bus()
+	mus_bus = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(mus_bus, "Music")
+	AudioServer.set_bus_send(mus_bus, "Master")
+	mus_lp = AudioEffectLowPassFilter.new()
+	mus_lp.cutoff_hz = 20000.0
+	AudioServer.add_bus_effect(mus_bus, mus_lp)
+	for i in 2:
+		var p := AudioStreamPlayer.new()
+		p.bus = "Music"
+		p.volume_db = -80.0
+		add_child(p)
+		mus_players.append(p)
+
+
+func music_stream(id: String) -> AudioStream:
+	if not mus_streams.has(id):
+		var d: Dictionary = Tuning.MUSIC.get(id, {})
+		var st = load(String(d.get("file", ""))) if not d.is_empty() and ResourceLoader.exists(String(d.get("file", ""))) else null
+		if st is AudioStreamOggVorbis:
+			st.loop = true
+			st.loop_offset = float(d.get("loop_start", 0.0))
+		mus_streams[id] = st
+	return mus_streams[id]
+
+
+func music_want() -> String:
+	if mus_players.is_empty() or music_vol <= 0.001:
+		return ""
+	if state in ["play", "dead", "pause"] and not tutorial and test_tpl.is_empty():
+		if state == "play" and (madness_t > 0.0 or gauntlet_t > 0.0):
+			return "madness"
+		var m := run_m()
+		if m >= Tuning.WATER_FROM_M and m < Tuning.WATER_TO_M:
+			return "sunny"
+		return String(Tuning.MUSIC_BY_LAND.get(Tuning.land_at(m), "midnight"))
+	return "midnight"
+
+
+func update_music(delta: float) -> void:
+	if state == "play":
+		madness_t = maxf(madness_t - delta, 0.0)
+	elif state != "pause":
+		madness_t = 0.0
+	if mus_players.is_empty():
+		return
+	var want := music_want()
+	if want != mus_ids[mus_front]:
+		if want == mus_ids[1 - mus_front] and want != "" and (mus_players[1 - mus_front] as AudioStreamPlayer).playing:
+			mus_front = 1 - mus_front                 # it was still fading out: bring it back
+		else:
+			var back := 1 - mus_front
+			var old: AudioStreamPlayer = mus_players[back]
+			if old.playing and mus_ids[back] != "":
+				mus_pos[mus_ids[back]] = old.get_playback_position()
+				old.stop()
+			mus_front = back
+			mus_ids[mus_front] = want
+			mus_k[mus_front] = 0.0
+			var st := music_stream(want) if want != "" else null
+			if st != null:
+				old.stream = st
+				old.play(float(mus_pos.get(want, 0.0)))
+	var rate := delta / Tuning.MUSIC_FADE_S
+	for i in 2:
+		var p: AudioStreamPlayer = mus_players[i]
+		mus_k[i] = move_toward(mus_k[i], 1.0 if i == mus_front and mus_ids[i] != "" else 0.0, rate)
+		if mus_k[i] <= 0.0:
+			if p.playing:
+				if mus_ids[i] != "":
+					mus_pos[mus_ids[i]] = p.get_playback_position()
+				p.stop()
+			continue
+		p.volume_db = Tuning.MUSIC_DB + linear_to_db(maxf(music_vol * mus_k[i], 0.0001))
+	# after a crash / in pause: the music steps back (quieter, muffled); in play: full and clear
+	var duck := 0.0
+	var cut := 20000.0
+	if state == "dead":
+		duck = -5.0
+		cut = 1600.0
+	elif state == "pause":
+		duck = -7.0
+		cut = 900.0
+	var cur := AudioServer.get_bus_volume_db(mus_bus)
+	AudioServer.set_bus_volume_db(mus_bus, move_toward(cur, duck, delta * 12.0))
+	mus_lp.cutoff_hz = lerpf(mus_lp.cutoff_hz, cut, clampf(delta * 5.0, 0.0, 1.0))
+
+
 func play(id: String, pitch := 1.0, db := 0.0) -> void:
 	if not sound_on or not sfx.has(id) or players.is_empty():
 		return
@@ -4331,6 +4483,7 @@ func _process(delta: float) -> void:
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
 	update_sky_fx(delta)
+	update_music(delta)
 	if state == "play":
 		if tip_t >= 0.0:
 			tip_t = tip_t + delta if tip_t < Tuning.TIP_S else -1.0
