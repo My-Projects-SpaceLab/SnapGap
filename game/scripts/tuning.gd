@@ -650,13 +650,16 @@ const NEWS := ""
 # Home and the frost land: Midnight (the main theme); purple land: Glass Bell; tile land: Meridian;
 # the sea: Sunny Bounce; MADNESS x2 and the GAUNTLET: Madness (Midnight, faster and brighter).
 const MUSIC := {
-	"midnight": {"file": "res://sound/music/midnight.ogg", "loop_start": 44.6},
-	"glass_bell": {"file": "res://sound/music/glass_bell.ogg", "loop_start": 68.1},
-	"meridian": {"file": "res://sound/music/meridian.ogg", "loop_start": 33.8},
-	"sunny": {"file": "res://sound/music/sunny.ogg", "loop_start": 62.9},
-	"madness": {"file": "res://sound/music/madness.ogg", "loop_start": 41.3},
+	"midnight": {"file": "res://sound/music/midnight.ogg", "loop_start": 44.6, "run_start": 13.5},
+	"glass_bell": {"file": "res://sound/music/glass_bell.ogg", "loop_start": 68.1, "run_start": 13.5},
+	"meridian": {"file": "res://sound/music/meridian.ogg", "loop_start": 33.8, "run_start": 0.2},
+	"sunny": {"file": "res://sound/music/sunny.ogg", "loop_start": 62.9, "run_start": 5.35},
+	"madness": {"file": "res://sound/music/madness.ogg", "loop_start": 41.3, "run_start": 0.0},
 }
 const MUSIC_BY_LAND := {"frost": "midnight", "purple": "glass_bell", "tile": "meridian"}
 const MUSIC_DB := -4.0          # the music sits under the sound effects (files at -18 LUFS)
 const MUSIC_FADE_S := 1.4       # crossfade between two pieces
+# D146 owner: every run starts its music fresh from "run_start" (where the full beat comes in),
+# like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
+const MUSIC_FRESH_RUN := true
 

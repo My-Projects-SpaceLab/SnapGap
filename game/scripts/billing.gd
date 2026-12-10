@@ -49,6 +49,9 @@ func buy(product_id: String) -> void:
 	if OS.has_feature("editor"):
 		granted.emit(product_id, "")       # PC test: no money, the pack is given at once
 		return
+	if OS.get_name() != "Android":
+		message.emit("Packs are sold in the Android app on Google Play")   # D146: web/PC builds never give packs free
+		return
 	if client == null or not ready_ok or not _queried:
 		message.emit("Store not ready, try again in a moment")
 		if client != null and not ready_ok:

@@ -904,6 +904,7 @@ func start_run() -> void:
 	tutorial = false
 	rng.seed = randi()             # D13: every normal run starts on a random seed
 	state = "play"
+	music_new_run()                    # D146
 	run_used_power = false
 	speed = Tuning.RUN_START_SPEED     # step 1: already moving (the curve takes over within a second)
 	view_h = Tuning.ZOOM_NEAR_H        # owner: the view starts where it belongs (no slow slide of the background)
@@ -1417,7 +1418,7 @@ func _input(event: InputEvent) -> void:
 					retry()
 			else:
 				begin()
-		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T]:
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
@@ -1428,6 +1429,9 @@ func _input(event: InputEvent) -> void:
 			zone_pick = (zone_pick + 1) % TEST_ZONES.size()
 			start_at_m(TEST_ZONES[zone_pick])
 			say("TEST ZONE: %d m  (%s)" % [int(TEST_ZONES[zone_pick]), Tuning.land_at(TEST_ZONES[zone_pick]).to_upper()], Color(0.6, 1.0, 0.8))
+		elif code == KEY_I and k.pressed:
+			music_fresh = not music_fresh    # D146 dev: compare music modes
+			say("MUSIC: " + ("FRESH EACH RUN" if music_fresh else "GOES ON"), Color(0.6, 1.0, 0.8))
 		elif code == KEY_B and k.pressed:
 			bot_on = not bot_on
 			bot_hold = false
@@ -1759,7 +1763,7 @@ func rail_content_rect() -> Rect2:
 	var lr := rail_list_rect()
 	var top := 80.0 if rail_tabs().is_empty() else 124.0
 	if rail_page() == "skins":
-		top += 58.0                                  # D143 owner: the EVOLUTION bar
+		top += 82.0                                  # D146: the EVOLUTION bar (names + counts under it)
 	return Rect2(lr.position.x + 18, lr.position.y + top, lr.size.x - 36, lr.size.y - top - 14)
 
 
@@ -3015,7 +3019,7 @@ func step(dt: float) -> void:
 	if form_seen >= 0 and fm > form_seen:
 		show_banner("EVOLVED: " + str(Tuning.FORMS[fm]["name"]))
 		play("unlock" if sfx.has("unlock") else "bullseye", 1.0 if sfx.has("unlock") else 0.7)
-		burst(px + Tuning.HITBOX_W * 0.5, ry + 0.8, Color(0.7, 0.6, 1.0), 30, 5.0)
+		pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.8, Color(0.7, 0.6, )
 	form_seen = fm
 	if not tutorial and best_m > 50.0 and not passed_best and run_m() > best_m:
 		passed_best = true
@@ -3294,7 +3298,7 @@ func runner_physics(dt: float) -> void:
 				sp["push"] = 0.25
 				play("spring" if sfx.has("spring") else "jump", 1.0 if sfx.has("spring") else 0.7)
 				haptic(Tuning.HAPTIC_POWER)
-				burst(px + Tuning.HITBOX_W * 0.5, ry, Color(0.5, 1.0, 0.7), 10, 3.0)
+				pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry, Color(0.5, 1.0, 0.7), )
 				break
 	if jbuffer > 0.0:
 		jbuffer -= dt
@@ -3517,7 +3521,7 @@ func activate_power(k: String) -> void:
 		shield_held = false
 	else:
 		power_t[k] = power_time(k)
-	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, col, 18, 4.0)
+	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, col, 18, 4.0))
 	play("shield_on" if k == "shield" and sfx.has("shield_on") else ("power_up" if sfx.has("power_up") else "bullseye"), 1.0 if sfx.has("power_up") else 1.3)
 
 
@@ -3637,7 +3641,7 @@ func do_throw() -> void:
 	var o: Dictionary = find_target()
 	if o.is_empty():
 		play("fizz")
-		burst(px + Tuning.HITBOX_W + 0.4, ry + Tuning.HITBOX_H * 0.5, Color(0.7, 0.5, 1.0, 0.6), 5, 1.2)   # a little puff: nothing in range
+		pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W + 0.4, ry + Tuning.HITBOX_H * 0.5)
 		return
 	var st: Dictionary = Tuning.stage_at(run_m())
 	var front := px + Tuning.HITBOX_W
@@ -3932,7 +3936,7 @@ func collide() -> void:
 							prog.add("greed_arcs")                     # D132: the whole arc
 				coins_run += cv
 				play("coin", (1.25 if o.get("big", false) else 1.0) + randf() * 0.08)
-				burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5)
+				pass   # D145 owner: no square particles around Gappi (was: burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5))
 
 
 func near_miss_check(o: Dictionary) -> void:
@@ -3999,7 +4003,7 @@ func shield_bounce() -> void:
 	on_ground = false
 	spring_air = true
 	ry = maxf(ry, Tuning.WATER_Y + 0.05) if over_water() else ry
-	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.3, Tuning.POWERS["shield"]["color"], 10, 3.0)
+	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.3, Tuning.POWERS["s)
 
 
 func die(cause: String, o) -> void:
@@ -4030,7 +4034,7 @@ func die(cause: String, o) -> void:
 			rescue_t = Tuning.SHIELD_RESCUE_S
 			invuln_t = Tuning.SHIELD_RESCUE_S
 			shield_bounce()
-		burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Tuning.POWERS["shield"]["color"], 24, 5.0)
+		pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Tuning.POWERS["s)
 		play("shatter")
 		haptic(Tuning.HAPTIC_SHIELD)
 		kick = Vector2(-6.0, 2.0)
@@ -4038,7 +4042,7 @@ func die(cause: String, o) -> void:
 		return
 	shake = Tuning.DEATH_SHAKE
 	kick = Vector2(-12.0, 4.0)          # step 2: the camera jolts back, away from the hit
-	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, 0.4), 22, 6.0)
+	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, )
 	play(death_sound(cause))
 	if tutorial and o != null:
 		# rewind to the start of the failed piece's own segment
@@ -4310,7 +4314,7 @@ func build_sounds() -> void:
 			"fall", "splash", "perfect_1", "perfect_2", "perfect_3", "perfect_4", "perfect_5", "good", "coin",
 			"crystal", "power_up", "shield_on", "shield_break", "spring", "crumble", "drop_wall", "glass_break",
 			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back",
-			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny"]:
+			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny", "line_clank", "line_ping"]:
 		var path := "res://sound/sfx/%s.wav" % n
 		if ResourceLoader.exists(path):
 			sfx[n] = load(path)
@@ -4366,6 +4370,7 @@ var mus_front := 0
 var mus_pos := {}                # where each piece was, so it goes on from there when it comes back
 var mus_streams := {}
 var mus_lp: AudioEffectLowPassFilter
+var music_fresh := Tuning.MUSIC_FRESH_RUN   # D146: dev key I switches fresh / go on
 var mus_bus := -1
 
 
@@ -4411,6 +4416,17 @@ func music_want() -> String:
 			return "sunny"
 		return String(Tuning.MUSIC_BY_LAND.get(Tuning.land_at(m), "midnight"))
 	return "midnight"
+
+
+func music_new_run() -> void:
+	## D146 owner: fresh mode: the run's music starts at the strong part of each piece (crossfade)
+	if not music_fresh or mus_players.is_empty():
+		return
+	mus_pos.clear()
+	for id in Tuning.MUSIC:
+		mus_pos[id] = float(Tuning.MUSIC[id].get("run_start", 0.0))
+	if mus_ids[mus_front] != "":
+		mus_ids[mus_front] = "_restart"     # update_music crossfades into the same piece from run_start
 
 
 func update_music(delta: float) -> void:
@@ -5004,7 +5020,9 @@ func _draw() -> void:
 		var c: Color = q["col"]
 		c.a *= 1.0 - q["t"] / q["life"]
 		var qp := w2s(v, q["x"], q["y"])
-		draw_rect(Rect2(qp - Vector2(3, 3), Vector2(6, 6)), c)
+		# D145 owner: soft round sparks, never square pixels
+		draw_circle(qp, 4.5, Color(c.r, c.g, c.b, c.a * 0.25))
+		draw_circle(qp, 2.2, c)
 	draw_fx_list(v)
 	for q in popups:
 		var pc: Color = q["col"]
@@ -5030,7 +5048,8 @@ func _draw() -> void:
 const GROUND_H_M := 4.0           # D87: the land picture is drawn this tall (deep soil at its bottom)
 const GROUND_TOP_M := 0.53        # ...its top this far above the running line: the grass top is 0.15 m above
                                   # the line, so feet and wall bottoms stand IN the grass (2.5D)
-const WALL_SINK_M := 0.15         # a wall's front goes this far down into the grass
+const WALL_SINK_M := 0.15         # a wall's front goes this far down into the grass (old, kept)
+const WALL_PLANT_M := 0.2         # D146 owner: walls stand this far in front of the running line (in the ground top)
 const CAP_FADE_M := 0.45          # D90: land end pieces fade in over this (tools/make_world.py: fpx)
 const SHADOW := Color(0, 0, 0, 0.22)   # D90: the soft shadow behind walls and hurdles ("pop" look)
 const SOIL := Color(0.047, 0.047, 0.118)      # D87: deep soil colour (the bottom of the land picture)
@@ -5114,7 +5133,17 @@ func draw_ground(v: Dictionary, x0: float, x1: float, cap_left := false, cap_rig
 			Rect2(0, 0, ts3.x * cap_l_w / full_w2, ts3.y))
 
 
-func grass_front(v: Dictionary, xa: float, xb: float) -> void:
+func wall_contact(v: Dictionary, x0: float, y0: float, w: float) -> void:
+	## D146: a wall's footprint shadow on the ground top (soft, darkest at the wall), so it sits on the land
+	var d := WALL_DEPTH_M
+	for k in 3:
+		var g := 0.02 + 0.04 * float(k)
+		var a := 0.12 - 0.035 * float(k)
+		draw_colored_polygon(PackedVector2Array([w2s(v, x0 - g, y0 - g * 0.3), w2s(v, x0 + w + d + g * 1.4, y0 - g * 0.3),
+			w2s(v, x0 + w + d + g * 1.4, y0 + d * 0.6), w2s(v, x0 + d * 0.6 - g, y0 + d * 0.6)]), Color(0, 0, 0, a))
+
+
+func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1) -> void:
 	## D87: the front of the grass drawn again over a wall's bottom, so the wall stands in the grass.
 	## Same picture rows and the same world position as the land below (it matches exactly); the top
 	## fades in over 4 thin slices so there is no hard line.
@@ -5125,9 +5154,9 @@ func grass_front(v: Dictionary, xa: float, xb: float) -> void:
 	var ts := tex.get_size()
 	var tw := GROUND_H_M * ts.x / ts.y
 	var mpp := GROUND_H_M / ts.y                      # metres per picture row
-	var y_top := 0.1                                  # overlay from here down to the front of the top
-	var y_bot := -0.35
-	var slices := [[y_top, 0.07, 0.3], [0.07, 0.04, 0.55], [0.04, 0.01, 0.8], [0.01, y_bot, 1.0]]
+	var y_top := top_m                                # overlay from here down to the front of the top
+	var y_bot := minf(-0.35, y_top - 0.2)
+	var slices := [[y_top, y_top - 0.03, 0.3], [y_top - 0.03, y_top - 0.06, 0.55], [y_top - 0.06, y_top - 0.09, 0.8], [y_top - 0.09, y_bot, 1.0]]
 	var xx := floorf(xa / tw) * tw
 	while xx < xb:
 		var a0 := maxf(xx, xa)
@@ -5211,6 +5240,15 @@ func draw_background(v: Dictionary) -> void:
 func draw_fx(size: Vector2, sparkles: bool) -> void:
 	for f in sky_fx:
 		if (f["k"] == "fx_sparkles") != sparkles:
+			continue
+		if sparkles:
+			# D146 owner: no grainy cloud of dots: a clean gold glow ring that opens and fades
+			var k2: float = clampf(f["t"] / f["life"], 0.0, 1.0)
+			var r0: float = (34.0 + 120.0 * float(f["s"]) * (1.0 - (1.0 - k2) * (1.0 - k2))) * size.y / 720.0
+			var a2 := (1.0 - k2) * (1.0 - k2)
+			draw_circle(f["p"], r0 * 0.55, Color(1.0, 0.9, 0.6, 0.10 * a2))
+			draw_arc(f["p"], r0, 0, TAU, 48, Color(1.0, 0.86, 0.5, 0.75 * a2), 3.0 * (1.0 - k2) + 1.0, true)
+			draw_arc(f["p"], r0 * 0.78, 0, TAU, 48, Color(1, 1, 1, 0.35 * a2), 1.5, true)
 			continue
 		var tex: Texture2D = wtex.get(f["k"])
 		if tex == null:
@@ -5460,7 +5498,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var y0 := base + dy
 	var on_grass := base == 0.0 and dy == 0.0 and land_x(x0) != ""
 	if on_grass:
-		y0 -= WALL_SINK_M                  # D87: stands in the grass
+		y0 -= WALL_PLANT_M                 # D146 owner: planted in the ground top, not on its back line (was WALL_SINK_M)
 	var top := Tuning.WALL_H + dy
 	var dropping: bool = o.has("drop_y")
 	var tint := Color(0.85, 0.7, 0.95) if dropping else Color.WHITE
@@ -5471,7 +5509,10 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	if dy == 0.0 and mat != "glass" and not rock:
 		for k in [1.0, 1.6, 2.2]:                 # D90: soft shadow behind the wall ("pop" look)
 			var so: float = 0.04 * float(k)
-			draw_rect(wrect(v, x0 + so, y0 - so, w + WALL_DEPTH_M, top - y0), SHADOW)
+			var sb := 0.0 if on_grass else so      # D146: on land the shadow stops at the ground (no grey box below)
+			draw_rect(wrect(v, x0 + so, y0 - sb, w + WALL_DEPTH_M, top - y0 + sb - so), SHADOW)
+	if on_grass and not rock:
+		wall_contact(v, x0, y0, w)         # D146: soft shadow where the wall meets the ground
 	var rock_w := 0.0
 	if rock:
 		# D122 owner: falling AND landed: the owner's flaming rock, its true shape (not squashed), the rock
@@ -5508,7 +5549,7 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	else:
 		draw_hole(v, o, w, base)
 	if on_grass:
-		grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1)
+		grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1, y0 + 0.1)   # D146: only a thin fringe over the foot
 	if is_target:
 		var tp := w2s(v, x0 + w * 0.5, Tuning.HOLE_H + 0.3)
 		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
@@ -5723,7 +5764,7 @@ func gain_items(n: int, why: String) -> void:
 	popup(px + 1.5, ry + 2.4, "+%d CRYSTAL%s  %s" % [n, "S" if n > 1 else "", why], Color(0.75, 0.65, 1.0))
 	check_unlocks()
 	sparkle(px + Tuning.HITBOX_W * 0.5, ry + 1.2)
-	burst(px + Tuning.HITBOX_W * 0.5, ry + 0.66, Color(0.7, 0.6, 1.0), 14, 3.0)
+	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.66, Color(0.7, 0.6,)
 	play("crystal" if sfx.has("crystal") else "bullseye", 1.0 if sfx.has("crystal") else 1.5)
 
 

@@ -22,6 +22,9 @@ const VIOLET = Color(0.49, 0.36, 1.0)
 const SKY = Color(0.24, 0.77, 1.0)
 
 
+var evo_tab := -1                 # D146: evolution bar grows when the Gappi tab changes
+var evo_t0 := 0
+
 func _ready() -> void:
 	m = get_parent()
 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
@@ -147,8 +150,12 @@ func txt(s: String, pos: Vector2, size: int, w := 6, col := Color.WHITE, align :
 func txt_fit(s: String, pos: Vector2, max_w: float, size: int, w := 6, col := Color.WHITE, align := "l", shadow := false) -> void:
 	## D100: text that always fits its box: the size shrinks until it fits (on any screen)
 	var fs = size
-	while fs > 10 and text_w(s, fs, w) > max_w:
+	while fs > 9 and text_w(s, fs, w) > max_w:
 		fs -= 1
+	if text_w(s, fs, w) > max_w:          # D146: still too long at the smallest size -> cut with "…", never outside
+		while s.length() > 1 and text_w(s + "…", fs, w) > max_w:
+			s = s.substr(0, s.length() - 1)
+		s = s.strip_edges() + "…"
 	txt(s, pos, fs, w, col, align, shadow)
 
 
@@ -713,17 +720,23 @@ func draw_go_line(c: Vector2, bw: float, bh: float) -> void:
 	while fs > 12 and text_w(full, fs, 7) > tw * 0.92:
 		fs -= 1
 	var words: PackedStringArray = full.split(" ")
-	var step := 0.11
-	var t0 := 0.14
+	var step := 0.075                  # D146 owner: rapid typing (was 0.11)
+	var t0 := 0.08
 	var shown := 0
 	for i in words.size():
 		if t >= t0 + i * step:
 			shown = i + 1
 	var red: bool = gl["col"] == "red"
 	var gold: bool = gl["col"] == "gold"
+	if not gl.get("stung", false):
+		gl["stung"] = true                 # D146 owner: a sharp sting the moment the line lands
+		m.play("line_clank" if red and m.sfx.has("line_clank") else ("line_ping" if m.sfx.has("line_ping") else "snap"), 1.0 + randf() * 0.04, 0.0)
+		m.haptic(18 if red else 10, 0.5 if red else 0.3)
 	if shown > int(gl.get("said", 0)):
 		gl["said"] = shown
 		m.play("ui_tap", (0.62 if red else (1.4 if gold else 1.0)) + randf() * 0.08, 2.0)
+		if shown < words.size():
+			m.haptic(4, 0.12)                  # D146 owner: a tiny tick per word (hardly felt)
 		if shown == words.size():
 			gl["end_t"] = t
 			if red:
@@ -1707,26 +1720,57 @@ func draw_rail_page() -> void:
 
 
 func draw_evolution_bar(r: Rect2) -> void:
-	## D143 owner: the EVOLUTION word and bar on the Gappi page: Gappi -> Gapster -> Gaplord by crystals
-	txt("EVOLUTION", Vector2(r.position.x, r.position.y + 8), 14, 7, GOLD, "l", false)
-	txt("%d crystals collected" % m.crystals_ever, Vector2(r.end.x, r.position.y + 8), 13, 5, SOFT, "r", false)
-	var bar = Rect2(r.position.x + 12, r.position.y + 30, r.size.x - 24, 8)
-	draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 4), bar)
+	## D146 owner: centered bar, the 3 forms at equal steps. Real progress is filled (sky); the tab you
+	## picked lights the path up to that form (gold), growing in when you switch tab.
 	var forms = Tuning.FORMS
-	var last = float(forms[forms.size() - 1]["items"])
-	var fr = clampf(float(m.crystals_ever) / maxf(last, 1.0), 0.0, 1.0)
-	if fr > 0.0:
-		draw_style_box(sbox(SKY.lerp(VIOLET, 0.35), Color(0, 0, 0, 0), 0, 4), Rect2(bar.position, Vector2(maxf(bar.size.x * fr, 8.0), 8)))
-	for i in forms.size():
-		var x = bar.position.x + bar.size.x * float(forms[i]["items"]) / maxf(last, 1.0)
+	var n = forms.size()
+	var sel: int = clampi(m.rail_tab_i(), 0, n - 1)
+	if sel != evo_tab:
+		evo_tab = sel
+		evo_t0 = Time.get_ticks_msec()
+	var grow = ease_in(clampf(float(Time.get_ticks_msec() - evo_t0) / 450.0, 0.0, 1.0), 0.5)
+	txt("EVOLUTION", Vector2(r.position.x, r.position.y + 6), 14, 7, GOLD, "l", false)
+	crystal(Vector2(r.end.x - text_w("%d" % m.crystals_ever, 14, 6) - 16, r.position.y + 6), 12)
+	txt("%d" % m.crystals_ever, Vector2(r.end.x, r.position.y + 6), 14, 6, Color.WHITE, "r", false)
+	var pad = 46.0                                    # equal room on both sides for the names
+	var x0 = r.position.x + pad
+	var x1 = r.end.x - pad
+	var y = r.position.y + 32
+	var node_x = func(i: int) -> float:
+		return lerpf(x0, x1, float(i) / float(n - 1))
+	# real progress along equal segments
+	var pos = 0.0
+	for i in range(1, n):
+		var a0 = float(forms[i - 1]["items"])
+		var a1 = float(forms[i]["items"])
+		pos += clampf((float(m.crystals_ever) - a0) / maxf(a1 - a0, 1.0), 0.0, 1.0)
+	var fill_x = lerpf(x0, x1, pos / float(n - 1))
+	var lane = Rect2(x0, y - 5, x1 - x0, 10)
+	draw_style_box(sbox(Color(1, 1, 1, 0.1), Color(1, 1, 1, 0.08), 1, 5), lane)
+	# the picked form's path (gold glow under the fill)
+	var tx = lerpf(x0, node_x.call(sel), grow)
+	if sel > 0 and tx > x0 + 1.0:
+		draw_style_box(sbox(Color(1.0, 0.84, 0.42, 0.28), GOLD, 1, 5), Rect2(x0, y - 5, tx - x0, 10))
+	if fill_x > x0 + 1.0:
+		draw_style_box(sbox(SKY.lerp(VIOLET, 0.3), Color(0, 0, 0, 0), 0, 4), Rect2(x0, y - 3, fill_x - x0, 6))
+	for i in n:
+		var c = Vector2(node_x.call(i), y)
 		var got = m.form_unlocked(i)
-		var c = Vector2(x, bar.get_center().y)
-		draw_circle(c, 9, GOLD if got else Color(0.25, 0.22, 0.4))
-		draw_arc(c, 9, 0, TAU, 24, Color(1, 1, 1, 0.6), 1.5, true)
+		var on = i == sel
+		var rad = 11.0 if on else 8.0
+		if on:
+			draw_circle(c, rad + 6.0, Color(1.0, 0.84, 0.42, 0.18 + 0.1 * grow))
+		draw_circle(c, rad, (SKY.lerp(VIOLET, 0.3) if got else Color(0.22, 0.19, 0.36)))
+		draw_arc(c, rad, 0, TAU, 28, GOLD if on else Color(1, 1, 1, 0.55), 2.0 if on else 1.5, true)
+		if got and i > 0:
+			draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 3), c + Vector2(4, -3)]), Color.WHITE, 2.0, true)
+		elif not got:
+			icon("lock", c, 12)
 		var nm = String(forms[i]["name"]).capitalize()
-		var al = "l" if i == 0 else ("r" if i == forms.size() - 1 else "c")
-		var lab = nm if got or i == 0 else "%s %d" % [nm, int(forms[i]["items"])]
-		txt(lab, Vector2(x + (-6 if al == "l" else (6 if al == "r" else 0)), c.y + 20), 12, 6, GOLD if got else SOFT, al, false)
+		txt(nm, Vector2(c.x, y + 22), 13, 7 if on else 6, GOLD if on else (Color.WHITE if got else SOFT), "c", false)
+		if i > 0:
+			var need = int(forms[i]["items"])
+			txt("Unlocked" if got else "%d / %d" % [mini(m.crystals_ever, need), need], Vector2(c.x, y + 37), 11, 5, SOFT if not on else Color(1.0, 0.9, 0.7), "c", false)
 
 
 func card_bg(r: Rect2, on: bool, dim := false) -> void:
@@ -2156,23 +2200,23 @@ func draw_trophy_card(r: Rect2, id: String) -> void:
 	if lv > 0:
 		draw_circle(c, 40, Color(1.0, 0.85, 0.45, 0.1))
 	draw_badge(p.art(b, art_i), c, 76, "full" if lv > 0 else "dim")
-	txt_fit(String(b["name"]), Vector2(tx, r.position.y + 22), tw, 17, 7, Color.WHITE, "l")
-	txt_fit((String(b["names"][art_i]) if lv > 0 else "Not yet") + ("  ·  Level %d / %d" % [lv, n] if n > 1 else ""), Vector2(tx, r.position.y + 42), tw, 13, 6, GOLD if lv > 0 else SOFT, "l")
+	txt_fit(String(b["name"]), Vector2(tx, r.position.y + 20), tw, 17, 7, Color.WHITE, "l")
+	txt_fit((String(b["names"][art_i]) if lv > 0 else "Not yet") + ("  ·  Level %d / %d" % [lv, n] if n > 1 else ""), Vector2(tx, r.position.y + 39), tw, 13, 6, GOLD if lv > 0 else SOFT, "l")
 	if n > 1:
 		var step = minf(12.0, tw / float(n))
 		for k in n:
-			star5(Vector2(tx + 5 + k * step, r.position.y + 62), minf(5.0, step * 0.42), GOLD if k < lv else Color(1, 1, 1, 0.2))
+			star5(Vector2(tx + 5 + k * step, r.position.y + 56), minf(5.0, step * 0.42), GOLD if k < lv else Color(1, 1, 1, 0.2))
 	if lv < n:
 		var need = float(b["levels"][lv])
 		var have = p.stat(b["stat"])
 		var fr = clampf(have / maxf(need, 1.0), 0.0, 1.0)
-		var br = Rect2(tx, r.position.y + 76, tw, 6)
+		var br = Rect2(tx, r.position.y + 66, tw, 6)
 		draw_style_box(sbox(Color(1, 1, 1, 0.12), Color(0, 0, 0, 0), 0, 3), br)
 		if fr > 0.0:
 			draw_style_box(sbox(GOLD, Color(0, 0, 0, 0), 0, 3), Rect2(br.position, Vector2(maxf(tw * fr, 6.0), 6)))
-		txt_fit("Next level: %s / %s %s" % [short_num(minf(have, need)), short_num(need), badge_unit(id)], Vector2(tx, r.position.y + 90), tw, 12, 5, SOFT, "l")
+		txt_fit("Next: %s / %s %s" % [short_num(minf(have, need)), short_num(need), badge_unit(id)], Vector2(tx, r.position.y + 82), tw, 12, 5, SOFT, "l")
 	else:
-		txt("Complete!", Vector2(tx, r.position.y + 80), 15, 7, GOLD, "l", false)
+		txt("Complete!", Vector2(tx, r.position.y + 74), 15, 7, GOLD, "l", false)
 
 
 func cap1(t: String) -> String:

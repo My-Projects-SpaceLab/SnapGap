@@ -1,5 +1,5 @@
 extends RefCounted
-## The game-over line (owner-approved list, 2026-12-09): 12 per situation, matched to what really happened.
+## The game-over line (owner-approved list, 2026-12-09; D146 adds safe picks from Gemini's list): 12 per situation, matched to what really happened.
 ## Situations are checked from the top in main.gd pick_line(); inside a group: a line not shown in the last
 ## 10 games; mocking / funny lines at most once every 3 games. Numbers are always the real numbers:
 ## {gap} {n} {m} {best} {gain} {goal}.
@@ -34,7 +34,9 @@ const GROUPS := [
 		"DIE HERE AGAIN? I DARE YOU.", "That obstacle needs to pay.", "Go back. Settle the score.",
 		"Don't give it another victory.", "NOT THIS OBSTACLE AGAIN.", "It knows your weak spot now.",
 		"{n} times. It's starting to enjoy this.", "Same place. Same ending. Change it.", "Go back. Look it in the eye.",
-		"This obstacle is keeping score.", "It beat you {n} times. Make it the last.", "That one owns you. For now."]},
+		"This obstacle is keeping score.", "It beat you {n} times. Make it the last.", "That one owns you. For now.",
+		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
+		"That exact spot again.", "It's still sitting there. Waiting.", "Don't let it have the last word.", "You're letting it keep score.", "Score's not settled yet.", "You know where it is. Go take it."]},
 	{"id": "long_lost", "box": "plate", "col": "white", "lines": [
 		"ALL THAT DISTANCE. ALL FOR NOTHING.", "You will think about this run.", "You were doing so well. What happened?",
 		"You were flying. Then you looked down.", "That was your run. You dropped it.", "{m} m of work. One second to lose it.",
@@ -44,17 +46,23 @@ const GROUPS := [
 		"THAT WAS YOUR WARM-UP, RIGHT?", "You call that a run?", "We don't talk about this run.",
 		"Should we pretend that didn't happen?", "Did you even want this one?", "That run ended before it started.",
 		"{m} m. Even Gappi wasn't ready.", "Blink and the run was over.", "Okay. Now a REAL run.",
-		"That one doesn't count. Right?", "Shake it off. Again.", "Fast exit. Faster comeback?"]},
+		"That one doesn't count. Right?", "Shake it off. Again.", "Fast exit. Faster comeback?",
+		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
+		"That ended faster than it started.", "That was... a choice.", "A brief appearance.", "That's one to skip past. Fast."]},
 	{"id": "funny", "box": "bubble", "col": "white", "mock": true, "lines": [
 		"The obstacle wasn't even trying.", "Gravity sends its regards.", "Even gravity is surprised.",
 		"That one was personal.", "Tripped? YOU?", "Gappi is pretending he didn't see that.",
 		"The obstacle is celebrating right now.", "That's going in the blooper reel.", "Gappi is still seeing stars.",
-		"One small hop. One big fall.", "Your feet had other plans.", "Gappi needs a minute."]},
+		"One small hop. One big fall.", "Your feet had other plans.", "Gappi needs a minute.",
+		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
+		"Bold strategy. Bad ending.", "You really committed to that mistake.", "A creative way to end it.", "Speedrunning the game over screen.", "One way to test the restart button.", "Smooth. Until the sudden stop.", "Tactical retreat.", "Class dismissed."]},
 	{"id": "anger", "box": "plate", "col": "red", "lines": [
 		"You blinked. It didn't.", "You really let THAT stop you?", "One mistake. That's all it took.",
 		"You know exactly where it went wrong.", "You saw it coming. And still.", "You had it. Then you gave it away.",
 		"Say it. That one was on you.", "It didn't move. You did.", "The way was open. Was.",
-		"IT WINS THIS ROUND.", "Half a second. That's the whole story.", "You're better than that ending."]},
+		"IT WINS THIS ROUND.", "Half a second. That's the whole story.", "You're better than that ending.",
+		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
+		"That wasn't bad luck.", "Same rhythm. Different crash.", "You had the line. Then you lost it.", "Right back to square one."]},
 	{"id": "short_streak", "box": "plate", "col": "red", "lines": [
 		"Prove this run was a fluke.", "One more run. I dare you.", "Take the challenge. No excuses.",
 		"Think you can beat this without dying?", "Three tries. You're better than this. Show it.", "Stop warming up. Run like you mean it.",
@@ -64,7 +72,9 @@ const GROUPS := [
 		"Your best run is getting embarrassed.", "You peaked too early.", "That's your definition of a good run?",
 		"Big confidence. Small score.", "That's not the player who ran {best} m.", "Where did the record-breaker go?",
 		"You've done twice this. Remember?", "Big record. Small run. Fix it.", "Your record is waiting for the real you.",
-		"You set the bar. Now reach it.", "That run didn't look like you."]},
+		"You set the bar. Now reach it.", "That run didn't look like you.",
+		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
+		"You looked sure. Right up until you weren't.", "Confidence alone doesn't finish runs.", "A veteran move with a rookie finish.", "All style. No finish.", "You didn't miss by much. You just missed.", "Pride doesn't soften the impact.", "Big energy for a short run."]},
 	{"id": "ego_prev", "box": "plate", "col": "red", "lines": [
 		"Even your previous run did better.", "Your last run is laughing at this one.", "Backwards? Really?"]},
 	{"id": "chain", "box": "ribbon", "col": "gold", "lines": [
@@ -78,7 +88,9 @@ const GROUPS := [
 		"Is this really where you stop?", "You're really going to end on that?", "You owe yourself a better score.",
 		"Come back with a better number.", "Don't let that be your final score.", "I bet you can't reach {goal}.",
 		"Go on. Prove me wrong.", "That run deserved more.", "You know there's more in you.",
-		"The next run won't forgive mistakes.", "Not bad. Not enough.", "Again. Faster. Further."]},
+		"The next run won't forgive mistakes.", "Not bad. Not enough.", "Again. Faster. Further.",
+		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
+		"The next one is right there.", "Don't walk away on that.", "Ten seconds to erase that.", "Again. While the rhythm's fresh.", "One clean run changes the whole mood.", "Don't stop on a slip.", "That's not where the run ends."]},
 ]
 
 
