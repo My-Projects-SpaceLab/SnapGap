@@ -603,7 +603,8 @@ func load_world_art() -> void:
 			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
 			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea", "sea_clean",
 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
-			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate"]:
+			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate",
+			"pillar_vine", "pillar_lava_dark", "pillar_wood_gold", "pillar_brick_lava", "pillar_slime", "pillar_sand_blue", "pillar_fire_chain"]:
 		var tex = load("res://art/world/%s.png" % n)
 		if tex is Texture2D:
 			wtex[n] = smooth_tex(tex)
@@ -1507,7 +1508,7 @@ func _input(event: InputEvent) -> void:
 					retry()
 			else:
 				begin()
-		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U]:
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
@@ -1526,6 +1527,9 @@ func _input(event: InputEvent) -> void:
 				begin()
 			orb_clear()
 			take_orb(all[orb_test_i])
+		elif code == KEY_P and k.pressed:
+			new_walls = not new_walls           # D150 dev: compare the new pillar walls with the old ones
+			say("WALLS: " + ("NEW PILLARS" if new_walls else "OLD"), Color(0.6, 1.0, 0.8))
 		elif code == KEY_U and k.pressed and state in ["ready", "dead"]:
 			# D150 dev: U = start at 560 m: the first orb (600 m) comes in a few seconds
 			start_at_m(Tuning.ORB_INTRO_M - 40.0)
@@ -4921,14 +4925,36 @@ func replay_fr(size: Vector2, r: Rect2) -> Rect2:
 
 
 func replay_video_xf(v: Dictionary) -> Transform2D:
-	## the part of the screen around Gappi (a square, a little more ahead than behind) -> the video window
+	## the part of the screen around Gappi (a square, a little more ahead than behind) -> the video window.
+	## D150 owner: in the slow-motion part the camera pushes in on Gappi (the moment, big and clear)
 	var size: Vector2 = v["size"]
 	var hole := replay_fr(size, REPLAY_HOLE)
 	var side := size.y * 0.8
 	var fall := minf(maxf(0.0, -ry) * float(v["ppm"]), side * 0.4)     # a fall into a pit stays in the picture
 	var src := Rect2(Vector2(Tuning.RUNNER_FRAC * size.x - side * 0.2, float(v["gy"]) - side * 0.68 + fall), Vector2(side, side * hole.size.y / hole.size.x))
+	var total := replay_len_s()
+	var slow_at := maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
+	var z := clampf((replay_t - slow_at) / 0.6, 0.0, 1.0)
+	z = z * z * (3.0 - 2.0 * z)
+	if z > 0.0:
+		var a := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + 0.5)          # Gappi
+		var fa := (a - src.position) / src.size
+		fa = Vector2(clampf(fa.x, 0.25, 0.6), clampf(fa.y, 0.35, 0.7))
+		var sz := src.size * lerpf(1.0, 0.62, z)
+		src = Rect2(a - fa * sz, sz)
 	var k := hole.size.x / src.size.x
 	return Transform2D(0.0, Vector2(k, k), 0.0, hole.position - src.position * k)
+
+
+func replay_sparkle(c: Vector2, r: float, col: Color) -> void:
+	## a 4-point star (premium twinkle on the frame's gems)
+	var pts := PackedVector2Array()
+	for i in 8:
+		var an := TAU * float(i) / 8.0 - PI / 2.0
+		var rr := r if i % 2 == 0 else r * 0.22
+		pts.append(c + Vector2(cos(an), sin(an)) * rr)
+	draw_colored_polygon(pts, col)
+	draw_circle(c, r * 0.18, Color(1, 1, 1, col.a))
 
 
 func replay_txt(s2: String, c: Vector2, sz: int, col: Color, outline := 5) -> void:
@@ -4971,7 +4997,11 @@ func draw_replay_card(size: Vector2) -> void:
 		var lh := lw * float(replay_logo_tex.get_height()) / float(replay_logo_tex.get_width())
 		draw_texture_rect(replay_logo_tex, Rect2(hole.end - Vector2(lw + 10.0, lh + 12.0), Vector2(lw, lh)), false, Color(1, 1, 1, 0.85))
 	if slow and not done:
-		replay_txt("SLOW MOTION", Vector2(hole.position.x + 78.0, hole.position.y + 26.0), 13, Color(1.0, 0.84, 0.42, 0.95), 4)
+		replay_txt("SLOW MOTION  x%s" % str(Tuning.REPLAY_SLOW_SCALE), Vector2(hole.position.x + 96.0, hole.position.y + 26.0), 13, Color(1.0, 0.84, 0.42, 0.95), 4)
+		# the slow part: soft cinema vignette inside the window
+		for vi in 4:
+			var e := float(vi) * 6.0
+			draw_rect(Rect2(hole.position + Vector2(e, e), hole.size - Vector2(e, e) * 2.0), Color(0.05, 0.0, 0.12, 0.10), false, 6.0)
 	var frac := clampf(replay_t / maxf(replay_duration(), 0.01), 0.0, 1.0)
 	var bar := Rect2(hole.position.x + 14.0, hole.end.y - 9.0, hole.size.x - 28.0, 3.0)
 	draw_rect(bar, Color(1, 1, 1, 0.2))
@@ -4992,11 +5022,11 @@ func draw_replay_card(size: Vector2) -> void:
 	# ribbon + the tab under it
 	replay_txt("INSTANT REPLAY", cr.position + Vector2(378, 146) * k, replay_fit("INSTANT REPLAY", int(44 * k), 330 * k), gold, 6)
 	var sub := "SO CLOSE!" if close else "THE MOMENT"
-	replay_txt(sub, cr.position + Vector2(378, 203) * k, int(24 * k), soft, 4)
+	replay_txt(sub, cr.position + Vector2(378, 208) * k, replay_fit(sub, int(22 * k), 300 * k), soft, 4)
 	# REC tab (blinks while it plays) and the right tab: SNAPGAP + the distance
 	var on := not done and fmod(float(Time.get_ticks_msec()) / 500.0, 2.0) < 1.0
 	draw_circle(cr.position + Vector2(108, 271) * k, 9.0 * k, Color(0.15, 0.05, 0.1) if not on else Color(1.0, 0.25, 0.3))
-	replay_txt("REC" if not done else "END", cr.position + Vector2(146, 271) * k, int(24 * k), Color(1.0, 0.45, 0.5) if not done else soft, 3)
+	replay_txt("REC" if not done else "CLIP", cr.position + Vector2(146, 271) * k, int(24 * k), Color(1.0, 0.45, 0.5) if not done else soft, 3)
 	var tag := "SNAPGAP  ·  %s m" % str(mm)
 	replay_txt(tag, cr.position + Vector2(548, 271) * k, replay_fit(tag, int(24 * k), 215 * k), soft, 3)
 	# the story panel: Gappi in the circle, a true line about the run
@@ -5016,9 +5046,37 @@ func draw_replay_card(size: Vector2) -> void:
 	var line2 := "Best %s m  ·  Coins %d" % [str(int(best_m)), coins_run]
 	draw_string(font, Vector2(tx, cr.position.y + 1068.0 * k), line2, HORIZONTAL_ALIGNMENT_LEFT, -1, replay_fit(line2, int(24 * k), tw), Color(0.82, 0.78, 0.95))
 	# the three buttons (pictures in the frame; words here)
-	replay_txt("BACK", cr.position + Vector2(160, 1165) * k, int(30 * k), Color.WHITE, 4)
-	replay_txt("PLAY AGAIN", cr.position + Vector2(348, 1165) * k, replay_fit("PLAY AGAIN", int(30 * k), 118 * k), Color.WHITE, 4)
-	replay_txt("SHARE", cr.position + Vector2(590, 1165) * k, int(30 * k), Color.WHITE, 4)
+	replay_txt("BACK", cr.position + Vector2(166, 1163) * k, replay_fit("BACK", int(30 * k), 150 * k), Color.WHITE, 4)
+	replay_txt("PLAY AGAIN", cr.position + Vector2(377, 1163) * k, replay_fit("PLAY AGAIN", int(30 * k), 165 * k), Color.WHITE, 4)
+	replay_txt("SHARE", cr.position + Vector2(592, 1163) * k, replay_fit("SHARE", int(30 * k), 150 * k), Color.WHITE, 4)
+	# D150 owner: premium life, not more words: the gems twinkle in turn, a light runs around the
+	# video window, gold dust drifts up the sides
+	var now := float(Time.get_ticks_msec()) / 1000.0
+	var gems := [Vector2(62, 68), Vector2(378, 45), Vector2(692, 68), Vector2(714, 670), Vector2(692, 1275), Vector2(378, 1297), Vector2(62, 1275), Vector2(40, 670)]
+	for gi in gems.size():
+		var ph := fmod(now * 0.6 + float(gi) / float(gems.size()), 1.0)
+		var tw2 := clampf(1.0 - absf(ph - 0.5) * 6.0, 0.0, 1.0)
+		if tw2 > 0.0:
+			replay_sparkle(cr.position + gems[gi] * k, (16.0 + 14.0 * tw2) * k * 1.6, Color(0.85, 0.95, 1.0, 0.85 * tw2))
+	var per := 2.0 * (hole.size.x + hole.size.y)
+	for j in 3:
+		var dpos := fmod(now * 160.0 + float(j) * 14.0, per)
+		var lp := hole.position
+		if dpos < hole.size.x:
+			lp += Vector2(dpos, 0)
+		elif dpos < hole.size.x + hole.size.y:
+			lp += Vector2(hole.size.x, dpos - hole.size.x)
+		elif dpos < 2.0 * hole.size.x + hole.size.y:
+			lp += Vector2(hole.size.x - (dpos - hole.size.x - hole.size.y), hole.size.y)
+		else:
+			lp += Vector2(0, hole.size.y - (dpos - 2.0 * hole.size.x - hole.size.y))
+		draw_circle(lp, 3.5 - float(j), Color(0.6, 0.95, 1.0, 0.9 - 0.25 * float(j)))
+	for dj in 10:
+		var sd := float(dj) * 37.0
+		var fy := fmod(now * (22.0 + fmod(sd, 13.0)) + sd * 9.0, cr.size.y)
+		var fx := cr.position.x + (-14.0 if dj % 2 == 0 else cr.size.x + 14.0) + sin(now * 1.3 + sd) * 8.0
+		var fa2 := 0.55 * sin(PI * fy / cr.size.y)
+		draw_circle(Vector2(fx, cr.end.y - fy), 1.8, Color(1.0, 0.85, 0.45, fa2))
 	# the fire bar at the bottom
 	var foot := "Tap the video to watch again" if done else "Tap outside the card to skip"
 	replay_txt(foot, cr.position + Vector2(390, 1248) * k, replay_fit(foot, int(22 * k), 420 * k), Color(1, 1, 1, 0.75), 3)
@@ -5732,7 +5790,7 @@ func draw_world_and_hud() -> void:
 	for o in objs:
 		if o["t"] == "wall":
 			draw_wall(v, o, is_same(o, target))
-			if not o["broken"] and not wtex.is_empty():
+			if not o["broken"] and not wtex.is_empty() and not (new_walls and pillar_for(o) != "" and not o.has("drop_y")):
 				# option D: a thin bright edge on the wall's front and top so it reads at any speed
 				var wb := float(o.get("base", 0.0)) + float(o.get("drop_y", 0.0))
 				var p0 := w2s(v, o["x"], wb)
@@ -6428,7 +6486,8 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	if dy > 0.0:
 		var sh_k := clampf(1.0 - dy / Tuning.DROP_FROM_Y, 0.2, 1.0)
 		draw_rect(wrect(v, x0 - 0.1, base - 0.02, w + 0.2, 0.06), Color(0, 0, 0, 0.5 * sh_k))
-	if dy == 0.0 and mat != "glass" and not rock:
+	var pil := new_walls and not rock and pillar_for(o) != ""
+	if dy == 0.0 and mat != "glass" and not rock and not pil:
 		for k in [1.0, 1.6, 2.2]:                 # D90: soft shadow behind the wall ("pop" look)
 			var so: float = 0.04 * float(k)
 			var sb := 0.0 if on_grass else so      # D146: on land the shadow stops at the ground (no grey box below)
@@ -6436,7 +6495,9 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	if on_grass and not rock:
 		wall_contact(v, x0, y0, w)         # D146: soft shadow where the wall meets the ground
 	var rock_w := 0.0
-	if rock:
+	if pil and draw_pillar(v, o, x0, y0, w, top, tint):
+		pass                                # D150 owner: the new pillar walls (old look: dev key P)
+	elif rock:
 		# D122 owner: falling AND landed: the owner's flaming rock, its true shape (not squashed), the rock
 		# part as tall as the wall (the flames are the top 22% of the picture), centred on the wall
 		var rtex: Texture2D = wtex["wall_drop"]
@@ -6477,6 +6538,79 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	if is_target:
 		var tp := w2s(v, x0 + w * 0.5, Tuning.HOLE_H + 0.3)
 		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
+
+
+# D150 owner: the new pillar walls. Each picture: [file, shaft left px, shaft right px, top px, bottom px]
+# (art_source/walls_new; cut by the owner's pictures). The shaft = the wall's front + side face; the base
+# block stands on the running line, centred under the wall, both sides the same.
+const PILLARS := {
+	"vine": ["pillar_vine", 160, 390, 60, 1295], "lava_dark": ["pillar_lava_dark", 160, 349, 60, 1188],
+	"wood_gold": ["pillar_wood_gold", 160, 382, 60, 1091], "brick_lava": ["pillar_brick_lava", 160, 352, 60, 1086],
+	"slime": ["pillar_slime", 160, 348, 60, 1060], "sand_blue": ["pillar_sand_blue", 160, 370, 60, 1060],
+	"fire_chain": ["pillar_fire_chain", 160, 371, 60, 1233],
+}
+const PILLAR_POOL := {             # which pictures each land / material mixes (a different mix per region)
+	"frost": ["sand_blue", "vine", "sand_blue", "slime"], "purple": ["vine", "slime", "lava_dark", "vine"],
+	"tile": ["brick_lava", "lava_dark", "sand_blue", "brick_lava"], "red": ["fire_chain", "lava_dark"], "wood": ["wood_gold"],
+}
+var new_walls := Tuning.NEW_WALLS
+
+
+func pillar_for(o: Dictionary) -> String:
+	var mat: String = o["mat"]
+	if mat == "glass" or o.get("gold", false):
+		return ""                           # glass and gold walls keep their own look (they mean something)
+	var pool: Array = PILLAR_POOL.get(mat, [])
+	if mat == "brick":
+		pool = PILLAR_POOL.get(Tuning.land_at(float(o["x"]) - origin), PILLAR_POOL["frost"])
+	if float(o["w"]) > 1.0 and mat == "brick":
+		pool = pool.filter(func(k): return k in ["sand_blue", "brick_lava", "slime", "lava_dark"])   # wide: masonry rows read as one wall
+		if pool.is_empty():
+			pool = ["brick_lava"]
+	if pool.is_empty():
+		return ""
+	if not o.has("pillar"):
+		o["pillar"] = pool[absi(int(float(o["x"]) * 7.0)) % pool.size()]   # fixed per wall (no flicker)
+	return o["pillar"]
+
+
+func draw_pillar(v: Dictionary, o: Dictionary, x0: float, y0: float, w: float, top: float, tint: Color) -> bool:
+	## the picture in 3 slices: the top cap and the base block keep their shape, the shaft between them
+	## stretches to the wall's height. A wide wall is a row of pillars.
+	if not new_walls:
+		return false
+	var key := pillar_for(o)
+	if key == "" or not wtex.has(String(PILLARS[key][0])):
+		return false
+	var p: Array = PILLARS[key]
+	var tex: Texture2D = wtex[String(p[0])]
+	var ts := tex.get_size()
+	var d := WALL_DEPTH_M
+	var full_w := w + d
+	var n := maxi(1, int(round(full_w / 0.75)))
+	var pw := full_w / float(n)
+	var sl := float(p[1])
+	var sr := float(p[2])
+	var it := float(p[3])
+	var ib := float(p[4])
+	var mpp := pw / (sr - sl)                   # metres per picture pixel (across)
+	var cap_px := (ib - it) * 0.07
+	var base_px := (ib - it) * 0.1
+	var cap_m := cap_px * mpp
+	var base_m := base_px * mpp
+	var top_m := top + d
+	var mid_m := maxf(top_m - y0 - cap_m - base_m, 0.1)
+	for i in n:
+		var px0 := x0 + pw * float(i) - sl * mpp     # where the picture's left edge goes
+		var img_w := ts.x * mpp
+		# base block (and the glow under it)
+		draw_texture_rect_region(tex, wrect(v, px0, y0, img_w, base_m), Rect2(0, ib - base_px, ts.x, base_px), tint)
+		# shaft
+		draw_texture_rect_region(tex, wrect(v, px0, y0 + base_m, img_w, mid_m), Rect2(0, it + cap_px, ts.x, ib - base_px - it - cap_px), tint)
+		# top cap and the glow above it
+		var above := it * mpp
+		draw_texture_rect_region(tex, wrect(v, px0, y0 + base_m + mid_m, img_w, cap_m + above), Rect2(0, 0, ts.x, it + cap_px), tint)
+	return true
 
 
 func tile_tex(v: Dictionary, tex: Texture2D, x0: float, y0: float, w: float, h: float, tw: float, th: float, mod: Color) -> void:

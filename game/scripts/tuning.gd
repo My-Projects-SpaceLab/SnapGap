@@ -98,6 +98,7 @@ const BULLSEYE_POINTS := 10
 
 # ============================ PIECES ============================
 const WALL_H := 5.0
+const NEW_WALLS := true                # D150 owner: the new pillar walls (false = the old tiled walls; dev key P)
 # D62: wide walls. The hole is a tunnel: it stays open longer by exactly the run through the
 # extra width (+ WIDE_OPEN_EXTRA_M), so the margin in metres is the same and in seconds it shrinks
 # as speed grows. Inside when it closes = stuck. In sections, set a wall's width_m (0.5 = normal).
