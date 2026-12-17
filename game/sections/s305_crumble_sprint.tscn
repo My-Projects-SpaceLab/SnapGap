@@ -1,0 +1,163 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/crumble.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/gap.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/takeoff.tscn" id="5"]
+
+[node name="s305_crumble_sprint" type="Node2D"]
+script = ExtResource("1")
+stage_to = 10
+stage_from = 4
+difficulty = "hard"
+weight = 1.0
+design_speed = 8.0
+notes = "Crumble Sprint: crumbling bricks, gap after gap, then a wall. | beats from s120_leap_roof_crumble, s55_crumble_roof_triple"
+
+[node name="takeoff1" parent="." instance=ExtResource("5")]
+position = Vector2(0.0, 0.0)
+tap = true
+
+[node name="gap1" parent="." instance=ExtResource("4")]
+position = Vector2(41.0, 0.0)
+width_m = 14.40
+
+[node name="crumble1" parent="." instance=ExtResource("3")]
+position = Vector2(79.4, -64.0)
+width_m = 2.20
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(111.4, -91.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(156.2, -91.5)
+
+[node name="takeoff2" parent="." instance=ExtResource("5")]
+position = Vector2(204.8, -64.0)
+tap = true
+
+[node name="crumble2" parent="." instance=ExtResource("3")]
+position = Vector2(373.8, -64.0)
+width_m = 2.20
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(405.8, -91.5)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(450.6, -91.5)
+
+[node name="takeoff3" parent="." instance=ExtResource("5")]
+position = Vector2(499.2, -64.0)
+tap = true
+
+[node name="crumble3" parent="." instance=ExtResource("3")]
+position = Vector2(668.2, -64.0)
+width_m = 2.20
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(700.2, -91.5)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(745.0, -91.5)
+
+[node name="takeoff4" parent="." instance=ExtResource("5")]
+position = Vector2(752.7, -64.0)
+
+[node name="takeoff5" parent="." instance=ExtResource("5")]
+position = Vector2(1282.6, 0.0)
+tap = true
+
+[node name="gap2" parent="." instance=ExtResource("4")]
+position = Vector2(1323.6, 0.0)
+width_m = 14.40
+
+[node name="crumble4" parent="." instance=ExtResource("3")]
+position = Vector2(1362.0, -64.0)
+width_m = 2.20
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1394.0, -91.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1438.8, -91.5)
+
+[node name="takeoff6" parent="." instance=ExtResource("5")]
+position = Vector2(1487.4, -64.0)
+tap = true
+
+[node name="crumble5" parent="." instance=ExtResource("3")]
+position = Vector2(1656.4, -64.0)
+width_m = 2.20
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1688.4, -91.5)
+
+[node name="coin10" parent="." instance=ExtResource("2")]
+position = Vector2(1733.2, -91.5)
+
+[node name="takeoff7" parent="." instance=ExtResource("5")]
+position = Vector2(1781.8, -64.0)
+tap = true
+
+[node name="crumble6" parent="." instance=ExtResource("3")]
+position = Vector2(1950.8, -64.0)
+width_m = 2.20
+
+[node name="coin11" parent="." instance=ExtResource("2")]
+position = Vector2(1982.8, -91.5)
+
+[node name="coin12" parent="." instance=ExtResource("2")]
+position = Vector2(2027.6, -91.5)
+
+[node name="takeoff8" parent="." instance=ExtResource("5")]
+position = Vector2(2035.3, -64.0)
+
+[node name="takeoff9" parent="." instance=ExtResource("5")]
+position = Vector2(2565.2, 0.0)
+tap = true
+
+[node name="gap3" parent="." instance=ExtResource("4")]
+position = Vector2(2606.2, 0.0)
+width_m = 14.40
+
+[node name="crumble7" parent="." instance=ExtResource("3")]
+position = Vector2(2644.6, -64.0)
+width_m = 2.20
+
+[node name="coin13" parent="." instance=ExtResource("2")]
+position = Vector2(2676.6, -91.5)
+
+[node name="coin14" parent="." instance=ExtResource("2")]
+position = Vector2(2721.4, -91.5)
+
+[node name="takeoff10" parent="." instance=ExtResource("5")]
+position = Vector2(2772.6, -64.0)
+tap = true
+
+[node name="crumble8" parent="." instance=ExtResource("3")]
+position = Vector2(2939.0, -64.0)
+width_m = 2.20
+
+[node name="coin15" parent="." instance=ExtResource("2")]
+position = Vector2(2971.0, -91.5)
+
+[node name="coin16" parent="." instance=ExtResource("2")]
+position = Vector2(3015.8, -91.5)
+
+[node name="takeoff11" parent="." instance=ExtResource("5")]
+position = Vector2(3067.0, -64.0)
+tap = true
+
+[node name="crumble9" parent="." instance=ExtResource("3")]
+position = Vector2(3233.4, -64.0)
+width_m = 2.20
+
+[node name="coin17" parent="." instance=ExtResource("2")]
+position = Vector2(3265.4, -91.5)
+
+[node name="coin18" parent="." instance=ExtResource("2")]
+position = Vector2(3310.2, -91.5)
+
+[node name="takeoff12" parent="." instance=ExtResource("5")]
+position = Vector2(3320.4, -64.0)

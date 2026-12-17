@@ -31,7 +31,16 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
-### 0. Owner tests (D149)
+### 0. Owner tests (D150)
+- [ ] Mystery Orb count: 3 ("?" spins), 2 (what you got), 1, GO. Calm before and after OK? First orb at 600 m.
+  Dev keys: **O** = each orb effect in turn, **U** = start at 560 m.
+- [ ] Blackout with the violet belly light.
+- [ ] Instant Replay card (die near your record, or the replay button on the game-over card).
+- [ ] New pillar walls (dev key **P** = old / new). If they look good, they stay; old ones are kept.
+- [ ] New chunks s300-s317 (Snap-Snap, Snap Train, Glass Beat, Spring Snap...). Which to keep, which to change?
+- [ ] Home NEXT goal: a different goal after each game.
+
+### 0b. Owner tests (D149)
 - [ ] Mystery Orb: play past 1,000 m (or F3 + Z / stage keys). Is each effect fun? Times OK (bad ones 12-15 s)?
   Change the pool or times in `tuning.gd` (`ORB_POOL`, `ORB_EFFECTS`). Blackout light size: `BLACKOUT_LIGHT_M`.
 - [ ] Your 2 local chunks with walls side by side: tap SNAP twice fast. Does it feel right now?

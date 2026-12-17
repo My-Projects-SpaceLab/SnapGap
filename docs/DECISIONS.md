@@ -656,3 +656,42 @@ Master    from  7000 m  [29, 53, 77, 94]
 - **Walls side by side:** a wall that already has its hole no longer blocks the next wall. Tap SNAP twice quickly for two walls in a row, with the normal short recharge.
 - **SO CLOSE replay:** the last 3 s of every run are kept. A crash just short of the record (within max(10 m, 8%), best ≥ 100 m) plays them before the card: normal speed, then slow motion for the last second, cinema bars, "SO CLOSE! / N m from your record". Tap to skip. A round replay button on the game-over card (top left, opposite Home) plays it any time.
 - Checking tools: `--orb=NAME --orb-now` (start with that effect), `--skill=N` with `--shots`, `--replaytest` (record and replay in pictures).
+
+## D150 — Orb count, calm zones, Instant Replay card, new pillar walls, new chunks (2026-12-17, owner)
+- **Home NEXT line:** sits below the gold rings (not on the glow). A different real goal after every game (a random badge you have not finished, e.g. "Snap Chain 0/10 Perfects in a row"), never the same twice in a row. Hidden while a page (Settings, Store...) is open.
+- **Mystery Orb count, for good and bad:** 3 = the "?" spins through the pictures ("Good or bad...?"), 2 = it shows what you got (good sound or bad sound), 1, then GO! and it starts. The count sits in its own ring on the card.
+  - Times: good 10 s (Gold Rush, Slow-mo, Auto Perfect, Super Speed), bad 15 s (Swapped, Blackout, Upside Down); Mirror (spare) 12 s.
+  - First orb (a taste) from 600 m, then from 1,000 m one every ~300 m (290-310). A power-up and an orb are never closer than 120 m.
+  - Breathing room: the orb sits after the last obstacle of its piece, then ~3 s of calm while the count runs; ~1.5 s of calm where the effect ends.
+  - Blackout: the light is Gappi's galaxy belly (a soft violet glow that breathes), reaching a little ahead.
+  - Dev keys (dev build): **O** = the next orb effect right now (all of them in turn, spare too); **U** = start at 560 m (the first orb comes soon).
+- **Instant Replay card** (owner's frame, `art/ui/replay_card.png`, originals in `art_source/replay_card/`): the last 3 s play inside its video window; in the slow-motion part the camera pushes in on Gappi ("SLOW MOTION x0.3"). SnapGap logo in the corner of the video. REC while it plays, CLIP at the end. Back / Play Again / Share (no fake Save). Tap the video to watch again; tap outside the card = back. The gems twinkle, a light runs round the video, gold dust drifts. The old cinema-bar overlay is kept (`draw_replay_overlay`, unused).
+- **New pillar walls** (owner's 7 pictures, `art/world/pillar_*.png`, originals `art_source/walls_new/`): the base block stands on the running line, centred under the wall (both sides the same); the top and base keep their shape, the shaft stretches. Mixed per land: frost = sand/blue, vine, slime; purple = vine, slime, dark lava; tile = red brick, dark lava, sand. Lava walls = fire chain or dark lava; wood = wood and gold. Wide walls = a row of stone pillars. Glass, gold and drop walls keep their own look (they mean something). Old look: `Tuning.NEW_WALLS = false` or dev key **P**.
+- Land check: every land section, every wall, both edges (with the side face), at 8 / 10 / 12 / 13 m/s: all on land (0 problems). The owner's planting code was not changed.
+- **New chunks s300-s317** (`tools/make_chunks.py`, built from proven beats of the old sections plus new beats): Snap-Snap, Snap Train, Glass Beat, Spring Snap, Greed Ladder, Crumble Sprint, Fake Rest, Drop Duel, Long Gaps, Hurdle Rush, Sky Road, Wood and Lava, Galaxy Mix A-F. Tested with `--secsim`: share of passes without a crash, per autopilot skill (8 / 10.5 / 13 m/s together):
+
+  | Chunk | Beginner | Average | Pro | Machine |
+  |---|---|---|---|---|
+  | s300_snap_snap | 100% | 100% | 100% | 100% |
+  | s301_snap_train | 18% | 64% | 55% | 100% |
+  | s302_glass_beat | 100% | 100% | 100% | 100% |
+  | s303_spring_snap | 33% | 69% | 100% | 100% |
+  | s304_greed_ladder | 62% | 100% | 100% | 100% |
+  | s305_crumble_sprint | 0% | 0% | 92% | 100% |
+  | s306_fake_rest | 73% | 95% | 100% | 100% |
+  | s307_drop_duel | 55% | 73% | 100% | 100% |
+  | s308_long_gaps | 91% | 100% | 100% | 100% |
+  | s309_hurdle_rush | 84% | 92% | 100% | 100% |
+  | s310_sky_road | 30% | 78% | 100% | 100% |
+  | s311_wood_lava | 53% | 86% | 100% | 100% |
+  | s312_galaxy_mix_a | 0% | 45% | 100% | 100% |
+  | s313_galaxy_mix_b | 0% | 33% | 83% | 100% |
+  | s314_galaxy_mix_c | 9% | 78% | 100% | 100% |
+  | s315_galaxy_mix_d | 15% | 44% | 100% | 100% |
+  | s316_galaxy_mix_e | 50% | 67% | 100% | 100% |
+  | s317_galaxy_mix_f | 15% | 50% | 89% | 100% |
+  - Beginner clears ~30% of them well, Average ~50-55%, Pro ~80%, Machine 100% (owner's aim: 30 / 50 / 65).
+  - Difficulty (easy / medium / hard) comes from the Beginner numbers; each chunk starts at the first stage where all its pieces are known (springs 3, crumble / drop / wood 4, lava 6, air holes 3).
+  - Beats from the "edge" sections are not reused: their jumps start past the edge and even the Machine falls there.
+  - Re-running `tools/make_chunks.py` rebuilds them (then set difficulty / stage again from a new test).
+- Checking tool: `godot --headless --path game -- --secsim=all|s3*|name --skill=N` plays each section on a loop at 8 / 10.5 / 13 m/s and prints passes and deaths.

@@ -1,0 +1,62 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/glass.tscn" id="3"]
+
+[node name="s302_glass_beat" type="Node2D"]
+script = ExtResource("1")
+stage_to = 10
+stage_from = 1
+difficulty = "easy"
+weight = 1.0
+design_speed = 8.0
+notes = "Glass Beat: four glass walls on one rhythm."
+
+[node name="glass1" parent="." instance=ExtResource("3")]
+position = Vector2(0.0, 0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(110.1, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(154.9, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(199.7, -27.5)
+
+[node name="glass2" parent="." instance=ExtResource("3")]
+position = Vector2(468.5, 0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(578.6, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(623.4, -27.5)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(668.2, -27.5)
+
+[node name="glass3" parent="." instance=ExtResource("3")]
+position = Vector2(937.0, 0.0)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1047.0, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1091.8, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1136.6, -27.5)
+
+[node name="glass4" parent="." instance=ExtResource("3")]
+position = Vector2(1405.4, 0.0)
+
+[node name="coin10" parent="." instance=ExtResource("2")]
+position = Vector2(1515.5, -27.5)
+
+[node name="coin11" parent="." instance=ExtResource("2")]
+position = Vector2(1560.3, -27.5)
+
+[node name="coin12" parent="." instance=ExtResource("2")]
+position = Vector2(1605.1, -27.5)

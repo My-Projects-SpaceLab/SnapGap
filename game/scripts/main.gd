@@ -334,6 +334,7 @@ func _ready() -> void:
 					var ps3 = load("res://sections/%s.tscn" % b3.substr(10))
 					if ps3 is PackedScene:
 						test_tpl = section_template(ps3)
+						test_speed = maxf(test_speed, 9.0)   # D150: a real speed for the pictures
 			tutorial_done = true
 			bot_on = true
 			bot_skill = 1
@@ -343,6 +344,25 @@ func _ready() -> void:
 			state = "ready"
 			return
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--secsim="):
+			# D150 measuring tool: godot --headless -- --secsim=all|s300_x,s301_y [--skill=2]: every section on a
+			# loop at 8 / 10.5 / 13 m/s with the autopilot; prints passes and deaths per section, then quits
+			var want := a.substr(9)
+			for f in DirAccess.get_files_at("res://sections/"):
+				var nm := f.trim_suffix(".remap").trim_suffix(".tscn")
+				if f.contains(".tscn") and (want == "all" or want.split(",").has(nm) or (want.ends_with("*") and nm.begins_with(want.trim_suffix("*")))):
+					secsim_list.append(nm)
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--skill="):
+					bot_skill = int(b.substr(8))
+			tutorial_done = true
+			bot_on = true
+			Engine.time_scale = 2.0          # faster makes the autopilot miss gaps (big steps)
+			for b in OS.get_cmdline_user_args():
+				if b.begins_with("--ts="):
+					Engine.time_scale = float(b.substr(5))
+			secsim_next()
+			return
 		if a.begins_with("--holelog="):
 			holelog_n = int(a.substr(10))
 			badgesim_n = holelog_n
@@ -3026,6 +3046,8 @@ func _physics_process(delta: float) -> void:
 		banner_t -= real_dt             # D149 owner: one centre text at a time (a banner waits while a short message shows)
 	if flash_t > 0.0:
 		flash_t -= real_dt
+	if secsim_on():
+		secsim_tick(delta)
 	if state == "dead" and badgesim_n > 0:
 		badgesim_games += 1
 		var got := []
@@ -3314,6 +3336,57 @@ func bot_think() -> void:
 		if ttc <= o["bot_dt"] and ttc <= Tuning.THROW_RANGE / sp and recharge <= 0.0:
 			pending.append("throw")
 		break
+
+
+var secsim_list: Array = []
+var secsim_i := 0
+var secsim_si := 0
+var secsim_t := 0.0
+var secsim_deaths := 0
+var secsim_passes := 0
+const SECSIM_SPEEDS := [8.0, 10.5, 13.0]
+const SECSIM_S := 30.0
+
+
+func secsim_on() -> bool:
+	return not secsim_list.is_empty()
+
+
+func secsim_passed() -> int:
+	var n := 0
+	for sp in sec_spans:
+		if float(sp[1]) < px:
+			n += 1
+	return n
+
+
+func secsim_next() -> void:
+	if secsim_i >= secsim_list.size():
+		print("SECSIM done")
+		get_tree().quit()
+		return
+	var ps = load("res://sections/%s.tscn" % secsim_list[secsim_i])
+	test_tpl = section_template(ps)
+	test_speed = SECSIM_SPEEDS[secsim_si]
+	secsim_t = 0.0
+	secsim_deaths = 0
+	secsim_passes = 0
+	start_run()
+
+
+func secsim_tick(dt: float) -> void:
+	if state == "play":
+		secsim_t += dt
+	if secsim_t < SECSIM_S:
+		return
+	if state == "play":
+		secsim_passes += secsim_passed()
+	print("SECSIM %-34s skill %d  %4.1f m/s  passes %3d  deaths %3d" % [secsim_list[secsim_i], bot_skill, test_speed, secsim_passes, secsim_deaths])
+	secsim_si += 1
+	if secsim_si >= SECSIM_SPEEDS.size():
+		secsim_si = 0
+		secsim_i += 1
+	secsim_next()
 
 
 func start_batch() -> void:
@@ -4197,6 +4270,11 @@ func shield_bounce() -> void:
 func die(cause: String, o) -> void:
 	if invuln_t > 0.0 and o != null:
 		return
+	if secsim_on() and state == "play":
+		if OS.get_cmdline_user_args().has("--why"):
+			print("  died: %s at %.1f m (section x %.1f)" % [cause, run_m(), px - float(sec_spans[-1][0]) if not sec_spans.is_empty() else 0.0])
+		secsim_deaths += 1
+		secsim_passes += secsim_passed()
 	if not shield_on or tutorial:
 		orb_clear()                      # D149: a crash ends the orb effect
 	if shield_on and not tutorial:

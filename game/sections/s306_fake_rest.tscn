@@ -1,0 +1,57 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/red.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="4"]
+
+[node name="s306_fake_rest" type="Node2D"]
+script = ExtResource("1")
+stage_to = 10
+stage_from = 6
+difficulty = "easy"
+weight = 0.8
+design_speed = 8.0
+notes = "Fake Rest: quiet and flat... then a lava wall and two walls touching."
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(128.0, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(204.8, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(281.6, -27.5)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(358.4, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(435.2, -27.5)
+
+[node name="red1" parent="." instance=ExtResource("3")]
+position = Vector2(896.0, 0.0)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(1006.1, -27.5)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1050.9, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1095.7, -27.5)
+
+[node name="wall1" parent="." instance=ExtResource("4")]
+position = Vector2(1428.5, 0.0)
+
+[node name="wall2" parent="." instance=ExtResource("4")]
+position = Vector2(1474.6, 0.0)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1584.6, -27.5)
+
+[node name="coin10" parent="." instance=ExtResource("2")]
+position = Vector2(1629.4, -27.5)
+
+[node name="coin11" parent="." instance=ExtResource("2")]
+position = Vector2(1674.2, -27.5)

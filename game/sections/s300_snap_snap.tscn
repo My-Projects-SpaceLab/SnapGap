@@ -1,0 +1,56 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wall.tscn" id="3"]
+
+[node name="s300_snap_snap" type="Node2D"]
+script = ExtResource("1")
+stage_to = 10
+stage_from = 1
+difficulty = "easy"
+weight = 1.2
+design_speed = 8.0
+notes = "Snap-Snap: two walls touching. Snap, snap, no delay."
+
+[node name="wall1" parent="." instance=ExtResource("3")]
+position = Vector2(0.0, 0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(110.1, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(154.9, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(199.7, -27.5)
+
+[node name="wall2" parent="." instance=ExtResource("3")]
+position = Vector2(532.5, 0.0)
+
+[node name="wall3" parent="." instance=ExtResource("3")]
+position = Vector2(578.6, 0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(688.6, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(733.4, -27.5)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(778.2, -27.5)
+
+[node name="wall4" parent="." instance=ExtResource("3")]
+position = Vector2(1111.0, 0.0)
+
+[node name="wall5" parent="." instance=ExtResource("3")]
+position = Vector2(1157.1, 0.0)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1267.2, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1312.0, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1356.8, -27.5)

@@ -1,0 +1,63 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scripts/section.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/coin.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/red.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/pieces/wood.tscn" id="4"]
+
+[node name="s311_wood_lava" type="Node2D"]
+script = ExtResource("1")
+stage_to = 10
+stage_from = 6
+difficulty = "medium"
+weight = 1.0
+design_speed = 8.0
+notes = "Wood and Lava: a wide wall, then a fast one, twice."
+
+[node name="wood1" parent="." instance=ExtResource("4")]
+position = Vector2(0.0, 0.0)
+
+[node name="coin1" parent="." instance=ExtResource("2")]
+position = Vector2(174.1, -27.5)
+
+[node name="coin2" parent="." instance=ExtResource("2")]
+position = Vector2(218.9, -27.5)
+
+[node name="coin3" parent="." instance=ExtResource("2")]
+position = Vector2(263.7, -27.5)
+
+[node name="red1" parent="." instance=ExtResource("3")]
+position = Vector2(596.5, 0.0)
+
+[node name="coin4" parent="." instance=ExtResource("2")]
+position = Vector2(706.6, -27.5)
+
+[node name="coin5" parent="." instance=ExtResource("2")]
+position = Vector2(751.4, -27.5)
+
+[node name="coin6" parent="." instance=ExtResource("2")]
+position = Vector2(796.2, -27.5)
+
+[node name="wood2" parent="." instance=ExtResource("4")]
+position = Vector2(1129.0, 0.0)
+
+[node name="coin7" parent="." instance=ExtResource("2")]
+position = Vector2(1303.0, -27.5)
+
+[node name="coin8" parent="." instance=ExtResource("2")]
+position = Vector2(1347.8, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1392.6, -27.5)
+
+[node name="red2" parent="." instance=ExtResource("3")]
+position = Vector2(1725.4, 0.0)
+
+[node name="coin10" parent="." instance=ExtResource("2")]
+position = Vector2(1835.5, -27.5)
+
+[node name="coin11" parent="." instance=ExtResource("2")]
+position = Vector2(1880.3, -27.5)
+
+[node name="coin12" parent="." instance=ExtResource("2")]
+position = Vector2(1925.1, -27.5)
