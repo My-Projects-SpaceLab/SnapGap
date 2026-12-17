@@ -3621,14 +3621,18 @@ func wall_above_me(o: Dictionary) -> bool:
 
 
 func find_target() -> Dictionary:
-	## The nearest wall ahead (not yet passed), if it is in range and has no hole yet; else {}.
-	## D65: one hole at a time: the next wall can only be holed once you are past this one.
+	## The nearest wall ahead (not yet passed) without a hole, if it is in range; else {}.
+	## D65: one hole at a time. D149 owner: a wall that already has its hole no longer blocks the next one
+	## (walls side by side: snap, snap, no delay).
 	var front := px + Tuning.HITBOX_W
 	for o: Dictionary in objs:
 		if o["t"] != "wall" or o["broken"] or o["passed"]:
 			continue
 		if o["x"] + o["w"] <= px or wall_above_me(o):
 			continue
+		if o["hole"] != null:
+			continue                     # D149 owner: this wall already has its hole: the next wall can be snapped
+			                             # right away (one by one, no waiting: walls side by side work)
 		if o["hole"] != null or not wall_landed(o):
 			return {}
 		if o["x"] - front <= Tuning.THROW_RANGE:
