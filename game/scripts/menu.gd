@@ -662,6 +662,19 @@ func draw_game_over() -> void:
 		draw_line(pa, pc, Color.WHITE, 3.0, true)
 		for q in [pa, pb, pc]:
 			draw_circle(q, 6.0, Color.WHITE)
+	# D149: replay button (round, a play triangle inside a circle arrow = "watch again")
+	var rpb = btn("replay_run")
+	if rpb.size.x > 0.0:
+		var k3 = kit.get("round")
+		var c1 = rpb.get_center()
+		if k3 != null:
+			draw_texture_rect(k3, Rect2(c1 - Vector2(33, 33), Vector2(66, 66)), false)
+		else:
+			draw_circle(c1, 36, Color(0.1, 0.1, 0.3, 0.9))
+		draw_arc(c1, 17.0, deg_to_rad(-60), deg_to_rad(240), 32, Color.WHITE, 3.0, true)
+		var ah = c1 + Vector2(cos(deg_to_rad(-60)), sin(deg_to_rad(-60))) * 17.0
+		draw_colored_polygon(PackedVector2Array([ah + Vector2(-7, -4), ah + Vector2(5, -6), ah + Vector2(1, 6)]), Color.WHITE)
+		draw_colored_polygon(PackedVector2Array([c1 + Vector2(-5, -8), c1 + Vector2(-5, 8), c1 + Vector2(8, 0)]), GOLD)
 
 
 func slice5(t: Texture2D, r: Rect2) -> void:

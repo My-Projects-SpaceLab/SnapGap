@@ -107,6 +107,12 @@ var world_xf := Transform2D.IDENTITY   # D149: upside down / mirror: the whole w
 var cur_xf := Transform2D.IDENTITY
 var world_flip := false
 var blackout_tex: GradientTexture2D
+var replay_buf: Array = []       # D149: the last seconds of the run (one light copy per physics tick)
+var replay_t := 0.0
+var replay_tick := 0
+var replay_auto := false         # play it by itself before the card (SO CLOSE)
+var replay_drawing := false
+var replay_gap := 0.0            # metres short of the record (0 = not a near miss)
 var coins_run := 0
 var run_ad_bonus := 0           # D113: Extra Life coins in this run (no Lucky Coins on them)
 var coins_total := 0
@@ -929,6 +935,8 @@ func reset_world() -> void:
 	next_power_m = Tuning.POWER_FIRST_M
 	next_orb_m = Tuning.ORB_FIRST_M
 	orb_clear()
+	replay_buf.clear()
+	replay_auto = false
 	power_t = {}
 	shield_held = false
 	shield_on = false
@@ -1002,6 +1010,8 @@ func continue_into_run() -> void:
 	next_power_m = Tuning.POWER_FIRST_M
 	next_orb_m = Tuning.ORB_FIRST_M
 	orb_clear()
+	replay_buf.clear()
+	replay_auto = false
 	next_spawn_x = px + 20.0
 	tut_done_t = -1.0
 
@@ -1537,7 +1547,9 @@ func start_at_m(m: float) -> void:
 
 
 func press_jump_or_ui() -> void:
-	if state == "play":
+	if state == "replay":
+		end_replay()
+	elif state == "play":
 		pending.append("jump")
 	elif state == "ready":
 		if daily_visible():
@@ -1605,6 +1617,8 @@ func touch_down(index: int, pos: Vector2) -> void:
 			after_loading()              # tap skips the loading picture
 		"edit":
 			edit_start(index, pos)
+		"replay":
+			end_replay()                     # D149: tap = skip the replay
 		"dead":
 			# step 1: tap anywhere (not on a button, not on the card) = run again
 			if can_retry() and (dead_t < 0.6 or not dead_panel().grow(-10).has_point(pos)):
@@ -1708,6 +1722,10 @@ func ui_buttons() -> Array:
 					out.append({"id": "double_coins", "rect": Rect2(cx + 6, gy + 94, 254, 60), "label": "Coins x2"})
 				out.append({"id": "dead_home", "rect": Rect2(dp.end.x - 124, dp.position.y + 30, 64, 64), "label": ""})   # inside the frame
 				out.append({"id": "share", "rect": Rect2(dp.end.x - 200, dp.position.y + 30, 64, 64), "label": ""})   # D131
+				if replay_buf.size() >= 20:
+					# D149: top left, opposite the home button (after the NEW BEST tag when it shows)
+					var rpx := dp.position.x + (190.0 if new_best_run else 60.0)
+					out.append({"id": "replay_run", "rect": Rect2(rpx, dp.position.y + 30, 64, 64), "label": ""})
 		"settings_old_unused":
 			var sp := settings_panel()
 			out.append({"id": "settings_close", "rect": Rect2(sp.end.x - 72, sp.position.y + 20, 50, 50), "label": ""})
@@ -2384,6 +2402,8 @@ func ui_press(id: String) -> void:
 			billing.restore()
 		"share":
 			share_score()
+		"replay_run":
+			start_replay()                   # D149: watch the last seconds again
 		"home_ad":
 			if home_ads_left() > 0 and ads_ok():
 				ads.show_rewarded("home_coins", _after_home_ad)
@@ -2974,6 +2994,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if state == "dead":
 		dead_t += real_dt
+		if replay_auto and dead_t > 0.55 and not tutorial and unlock_pending == "":
+			start_replay()
+			return
 		if (bot_on and not batch_on and shot_dir == "" and dead_t > 1.0) or (not test_tpl.is_empty() and dead_t > 0.6):
 			start_run()          # autopilot keeps playing
 		return
@@ -3015,6 +3038,8 @@ func _physics_process(delta: float) -> void:
 	var dt := real_dt * tscale
 
 	step(dt)
+	if state == "play" or (state == "dead" and dead_t == 0.0):
+		replay_record()
 
 
 func step(dt: float) -> void:
@@ -4194,6 +4219,11 @@ func die(cause: String, o) -> void:
 	if not tutorial and not batch_on and test_tpl.is_empty():
 		var rm := run_m()
 		go_line = pick_line(rm, cause)                 # step 5: uses the OLD best, so it runs first
+		# D149: SO CLOSE: a crash just short of the record replays its last seconds before the card
+		replay_gap = best_m - rm
+		if replay_gap <= 0.0 or replay_gap > maxf(10.0, best_m * 0.08) or best_m < 100.0:
+			replay_gap = 0.0
+		replay_auto = (replay_gap > 0.0 and Tuning.REPLAY_AUTO) or OS.get_cmdline_user_args().has("--replaytest")
 		var info: Array = []
 		var cu6 := cause.to_upper()
 		if cu6.contains("TOO LATE"):
@@ -4618,6 +4648,140 @@ func draw_orb_reveal(size: Vector2) -> void:
 	draw_string(font, Vector2(tx, pc.y + 24.0), line2, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.96, 0.9, a))
 
 
+# ---------------- D149: SO CLOSE replay (the last seconds of the run, slowing down at the end) ----------------
+const REPLAY_VARS := ["px", "ry", "vy", "on_ground", "leg_t", "squash", "run_time", "origin", "belly_t",
+	"spring_air", "jump_released", "rise_t", "victory_t", "combo", "fever_t", "shield_on", "invuln_t",
+	"orb_fx", "orb_t", "flash_t", "shake", "kick", "speed", "power_t"]
+
+
+func replay_record() -> void:
+	## every physics tick of a real run: a light copy of what the screen shows (only the pieces near Gappi)
+	if tutorial or batch_on or shot_dir != "" and not OS.get_cmdline_user_args().has("--replaytest"):
+		return
+	replay_tick += 1
+	if replay_tick % Tuning.REPLAY_EVERY != 0 and state == "play":
+		return                           # every 2nd tick is enough (light on phones and the web)
+	var snap := {}
+	for k in REPLAY_VARS:
+		var val = get(k)
+		snap[k] = val.duplicate(true) if val is Dictionary else val
+	var near: Array = []
+	for o in objs:
+		var ox: float = o["x"]
+		if ox + float(o.get("w", 0.0)) > px - 8.0 and ox < px + 40.0:
+			near.append(o.duplicate(true))
+	snap["objs"] = near
+	snap["particles"] = particles.duplicate(true)
+	snap["popups"] = popups.duplicate(true)
+	snap["fx"] = fx.duplicate(true)
+	replay_buf.append(snap)
+	var keep := int(Tuning.REPLAY_S * replay_rate())
+	while replay_buf.size() > keep:
+		replay_buf.pop_front()
+
+
+func replay_rate() -> float:
+	return float(Engine.physics_ticks_per_second) / float(Tuning.REPLAY_EVERY)
+
+
+func replay_len_s() -> float:
+	return float(replay_buf.size()) / replay_rate()
+
+
+func replay_clock(t: float) -> float:
+	## replay time -> run time (seconds into the recording): normal speed, then slow motion for the
+	## last REPLAY_SLOW_S before the crash (eases down, no sudden change)
+	var total := replay_len_s()
+	var fast := maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
+	if t <= fast:
+		return t
+	var u := t - fast                                 # seconds into the slow part (replay time)
+	return minf(fast + u * Tuning.REPLAY_SLOW_SCALE, total)
+
+
+func replay_duration() -> float:
+	var total := replay_len_s()
+	var fast := maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
+	return fast + (total - fast) / Tuning.REPLAY_SLOW_SCALE + Tuning.REPLAY_HOLD_S
+
+
+func start_replay() -> void:
+	if replay_buf.size() < 20:
+		return
+	replay_auto = false
+	state = "replay"
+	replay_t = 0.0
+
+
+func end_replay() -> void:
+	if state != "replay":
+		return
+	state = "dead"
+	dead_t = maxf(dead_t, 0.65)                       # straight to the card
+
+
+func draw_replay() -> void:
+	## draws one moment of the recording (in between two ticks for smooth slow motion), then the overlay
+	var rt := replay_clock(replay_t)
+	var fi := rt * replay_rate()
+	var i0 := clampi(int(fi), 0, replay_buf.size() - 1)
+	var i1 := mini(i0 + 1, replay_buf.size() - 1)
+	var f := clampf(fi - float(i0), 0.0, 1.0)
+	var a: Dictionary = replay_buf[i0]
+	var b: Dictionary = replay_buf[i1]
+	var keep := {}
+	for k in REPLAY_VARS:
+		keep[k] = get(k)
+	var keep_objs := objs
+	var keep_particles := particles
+	var keep_popups := popups
+	var keep_fx := fx
+	var keep_state := state
+	for k in REPLAY_VARS:
+		set(k, a[k])
+	if absf(float(b["px"]) - float(a["px"])) < 3.0:
+		px = lerpf(float(a["px"]), float(b["px"]), f)
+		ry = lerpf(float(a["ry"]), float(b["ry"]), f)
+	objs = a["objs"]
+	particles = a["particles"]
+	popups = a["popups"]
+	fx = a["fx"]
+	state = "play"
+	replay_drawing = true
+	draw_world_and_hud()
+	replay_drawing = false
+	state = keep_state
+	objs = keep_objs
+	particles = keep_particles
+	popups = keep_popups
+	fx = keep_fx
+	for k in REPLAY_VARS:
+		set(k, keep[k])
+
+
+func draw_replay_overlay(size: Vector2) -> void:
+	## cinema bars, a REPLAY tag, "SO CLOSE" in the slow part, and how to skip
+	var total := replay_len_s()
+	var slow := replay_t > maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
+	var bar := size.y * 0.085
+	var ba := clampf(replay_t / 0.3, 0.0, 1.0)
+	draw_rect(Rect2(0, 0, size.x, bar * ba), Color(0, 0, 0, 0.92))
+	draw_rect(Rect2(0, size.y - bar * ba, size.x, bar * ba), Color(0, 0, 0, 0.92))
+	var blink := fmod(float(Time.get_ticks_msec()) / 500.0, 2.0) < 1.0
+	if blink:
+		draw_circle(Vector2(36, bar * 0.5), 7, Color(1.0, 0.25, 0.3))
+	text_l("REPLAY", Vector2(52, bar * 0.5 + 7), 20, Color(1, 1, 1, 0.9))
+	text("Tap to skip", Vector2(size.x - 90, size.y - bar * 0.5), 16, Color(1, 1, 1, 0.6))
+	if slow:
+		var k := clampf((replay_t - (total - Tuning.REPLAY_SLOW_S)) / 0.4, 0.0, 1.0)
+		var title := "SO CLOSE!" if replay_gap > 0.0 else "THE MOMENT"
+		var pop := 1.0 + 0.3 * (1.0 - k)
+		text(title, Vector2(size.x * 0.5 + 2, size.y * 0.24 + 3), int(46 * pop), Color(0, 0, 0, 0.5 * k))
+		text(title, Vector2(size.x * 0.5, size.y * 0.24), int(46 * pop), Color(1.0, 0.84, 0.42, k))
+		if replay_gap > 0.0:
+			text("%d m from your record" % int(ceil(replay_gap)), Vector2(size.x * 0.5, size.y * 0.24 + 44), 20, Color(1, 1, 1, 0.85 * k))
+
+
 func obstacle_soon(sec: float) -> bool:
 	## D149: is a wall / hurdle / pit less than sec seconds ahead?
 	var front := px + Tuning.HITBOX_W
@@ -4882,6 +5046,10 @@ func play(id: String, pitch := 1.0, db := 0.0) -> void:
 
 # ================= drawing =================
 func _process(delta: float) -> void:
+	if state == "replay":
+		replay_t += delta
+		if replay_t >= replay_duration():
+			end_replay()
 	if shot_dir != "":
 		shots(delta)
 	# A17: on PC the mouse cursor hides while you play (it is back in every menu)
@@ -5182,6 +5350,8 @@ func shots(delta: float) -> void:
 	var due := false
 	if state == "play" and fmod(shot_t, 1.2) < delta:
 		due = true
+	if state == "replay" and fmod(replay_t, 0.6) < delta:
+		due = true
 	if state == "dead" and OS.get_cmdline_user_args().has("--revive") and dead_t > 0.6 and lives_used == 0:
 		revive()                           # checking tool: the extra life (pictures follow every 1.2 s)
 	if state == "dead":
@@ -5252,6 +5422,9 @@ func _draw() -> void:
 	## motion even (no stutter, so walls and coins stay sharp at speed).
 	if menu_covers():
 		return                          # D94: a full-screen menu picture is on top
+	if state == "replay":
+		draw_replay()
+		return
 	var keep_px := px
 	var keep_ry := ry
 	if state == "play" and absf(px - prev_px) < 3.0 and absf(ry - prev_ry) < 3.0:
@@ -5471,7 +5644,10 @@ func draw_world_and_hud() -> void:
 	world_flip = false
 	cur_xf = Transform2D.IDENTITY
 	draw_set_transform_matrix(Transform2D.IDENTITY)
-	draw_hud(v)
+	if replay_drawing:
+		draw_replay_overlay(size)
+	else:
+		draw_hud(v)
 
 
 const GROUND_H_M := 4.0           # D87: the land picture is drawn this tall (deep soil at its bottom)

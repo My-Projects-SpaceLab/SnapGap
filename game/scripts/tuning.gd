@@ -211,6 +211,15 @@ const ORB_GOLD_COIN_MULT := 3
 const ORB_GOLD_PERFECT_COINS := 5
 const BLACKOUT_LIGHT_M := 5.0         # the light around Gappi (radius, metres), centred a little ahead
 const BLACKOUT_DARK := 0.93
+# D149 owner: SO CLOSE replay: the last REPLAY_S seconds of the run are kept; a crash just short of the
+# record plays them before the card (normal speed, then slow motion for the last REPLAY_SLOW_S).
+# The replay button on the game-over card plays them any time. Tap = skip.
+const REPLAY_S := 3.0
+const REPLAY_SLOW_S := 1.0
+const REPLAY_SLOW_SCALE := 0.3
+const REPLAY_HOLD_S := 0.5            # the crash moment stays still a little at the end
+const REPLAY_AUTO := true
+const REPLAY_EVERY := 2              # keep one copy every 2nd physics tick (60 a second)
 const POWER_ABOVE_COINS := 0.25
 const POWER_R := 0.35
 const POWERS := {
