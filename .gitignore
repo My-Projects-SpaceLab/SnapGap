@@ -2,3 +2,7 @@
 *.import
 export/
 __pycache__/
+
+# D151: these pictures import lossless (sharp walls/obstacles at speed)
+!game/art/world/pillar_*.png.import
+!game/art/world/hurdle_ice.png.import

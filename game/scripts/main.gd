@@ -174,6 +174,7 @@ var batch_report: Array = []     # lines shown on the start screen after a batch
 var batch_quit := false
 var shot_dir := ""              # --shots=DIR: autoplay and save screenshots (a checking tool)
 var shot_t := 0.0
+var px_k := 1.0                  # D151: real screen pixels per canvas pixel (window stretch)
 var shot_state := ""
 var landscape_tried := false
 var badgesim_n := 0
@@ -615,7 +616,7 @@ func use_clean_shield() -> void:
 func load_world_art() -> void:
 	for n in ["wall_stone", "wall_wood", "wall_lava", "wall_glass", "wall_drop", "hole_ring", "hole_swirl", "hole_tunnel",
 			"coin_0", "coin_1", "coin_2", "coin_3", "coin_4", "coin_5", "coin_6", "coin_7",
-			"hurdle_thorn", "hurdle_egg", "hurdle_log", "hurdle_crystal", "hurdle_jelly", "hurdle_black",
+			"hurdle_thorn", "hurdle_egg", "hurdle_log", "hurdle_crystal", "hurdle_jelly", "hurdle_black", "hurdle_ice",
 			"power_magnet", "power_double", "power_shield", "power_auto", "spring_up", "spring_down",
 			"orb_mystery", "orb_goldrush", "orb_slowmo", "orb_swapped", "orb_blackout", "orb_upside", "orb_speed", "orb_mirror",
 			"brick_float", "brick_stone", "brick_sea", "brick_bridge", "crumble_cracked", "crumble_breaking",
@@ -626,6 +627,8 @@ func load_world_art() -> void:
 			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate",
 			"pillar_vine", "pillar_lava_dark", "pillar_wood_gold", "pillar_brick_lava", "pillar_slime", "pillar_sand_blue", "pillar_fire_chain"]:
 		var tex = load("res://art/world/%s.png" % n)
+		if n == "orb_mystery" and ResourceLoader.exists("res://art/world/orb_mystery_red.png"):
+			tex = load("res://art/world/orb_mystery_red.png")   # D151 owner: the Mystery Orb is red (original kept)
 		if tex is Texture2D:
 			wtex[n] = smooth_tex(tex)
 	# D89: each land's own dark colour under it (tools/make_world.py)
@@ -4744,8 +4747,8 @@ func draw_orb_pickup(v: Dictionary, o: Dictionary) -> void:
 	var tt := run_time
 	var pp := w2s(v, o["x"], o["y"] + sin(tt * 3.0) * 0.1)
 	var pul := 0.75 + 0.25 * sin(tt * 5.0)
-	draw_circle(pp, Tuning.ORB_R * ppm * 1.9, Color(0.6, 0.3, 1.0, 0.12 * pul))
-	draw_circle(pp, Tuning.ORB_R * ppm * 1.35, Color(0.7, 0.4, 1.0, 0.18 * pul))
+	draw_circle(pp, Tuning.ORB_R * ppm * 1.9, Color(1.0, 0.25, 0.2, 0.12 * pul))    # D151 owner: red (violet was lost in the theme)
+	draw_circle(pp, Tuning.ORB_R * ppm * 1.35, Color(1.0, 0.35, 0.25, 0.18 * pul))
 	if wtex.has("orb_mystery"):
 		var ps := Tuning.ORB_R * ppm * 2.9
 		var keep := cur_xf
@@ -4754,7 +4757,7 @@ func draw_orb_pickup(v: Dictionary, o: Dictionary) -> void:
 		cur_xf = keep
 		draw_set_transform_matrix(cur_xf)
 	else:
-		draw_circle(pp, Tuning.ORB_R * ppm, Color(0.6, 0.3, 1.0))
+		draw_circle(pp, Tuning.ORB_R * ppm, Color(0.9, 0.2, 0.15))
 		text("?", pp, 24, Color.WHITE)
 
 
@@ -4786,7 +4789,7 @@ func draw_orb_chip(c2: Vector2) -> void:
 		frac = clampf(1.0 - (orb_t - w) / float(e["time"]), 0.0, 1.0)
 		warn = frac < 0.25 and fmod(Time.get_ticks_msec() / 150.0, 2.0) < 1.0
 	if orb_t < Tuning.ORB_REVEAL_S:
-		col = Color(0.7, 0.45, 1.0)
+		col = Color(1.0, 0.38, 0.3)              # D151: the Mystery Orb's red
 	draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
 	draw_arc(c2, 19, 0, TAU, 32, Color(1, 1, 1, 0.12), 3, true)
 	draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * frac, 32, Color.WHITE if warn else col, 3, true)
@@ -4806,7 +4809,7 @@ func draw_orb_reveal(size: Vector2) -> void:
 	var r := Tuning.ORB_REVEAL_S
 	var spin := orb_t < r
 	var e: Dictionary = Tuning.ORB_EFFECTS[orb_fx]
-	var col: Color = Color(0.72, 0.5, 1.0) if spin else e["col"]
+	var col: Color = Color(1.0, 0.38, 0.3) if spin else e["col"]   # D151: red while it spins
 	var shown := w + 0.45
 	var a := clampf(minf(orb_t / 0.15, (shown - orb_t) / 0.3), 0.0, 1.0)
 	var pop := 1.0 + 0.22 * clampf(1.0 - orb_t / 0.18, 0.0, 1.0)
@@ -4820,7 +4823,7 @@ func draw_orb_reveal(size: Vector2) -> void:
 	tw = maxf(tw, 220.0)
 	var ph := 84.0
 	var pw := tw + 84.0 + 92.0
-	var pc := Vector2(size.x * 0.5, size.y * 0.24)
+	var pc := Vector2(size.x * 0.5, size.y * 0.33)     # D151 owner: a little lower during the count (was 0.24)
 	var pr := Rect2(pc - Vector2(pw, ph) * 0.5, Vector2(pw, ph))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.05, 0.03, 0.12, 0.82 * a)
@@ -5731,7 +5734,11 @@ func shots(delta: float) -> void:
 			if a == "--orb-now":
 				take_orb()                       # checking tool: the orb effect from the start (with --orb=NAME)
 	var due := false
-	if state == "play" and fmod(shot_t, 1.2) < delta:
+	var shot_dt := 1.2
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shot-dt="):
+			shot_dt = maxf(float(a.substr(10)), 0.05)      # checking tool: pictures more often
+	if state == "play" and fmod(shot_t, shot_dt) < delta:
 		due = true
 	if state == "replay" and (fmod(replay_t, 0.6) < delta or (replay_hold_t > 1.0 and replay_hold_t - delta <= 1.0)):
 		due = true
@@ -5771,8 +5778,14 @@ func is_portrait() -> bool:
 func view() -> Dictionary:
 	var size := get_viewport_rect().size
 	var ppm := size.y / (view_h * (1.0 - zoom_kick))
-	return {"size": size, "ppm": ppm, "gy": size.y - Tuning.VIEW_BELOW_M * ppm,
-		"cam": px - Tuning.RUNNER_FRAC * size.x / ppm}
+	# D151 owner "full clear at high speed": the camera moves in whole screen pixels (real pixels, after the
+	# window's stretch), so every picture sits on the same pixel grid each frame: no soft/sharp flicker
+	var k := absf(get_viewport().get_final_transform().y.y)
+	px_k = k if k > 0.01 else 1.0
+	var cam: float = px - Tuning.RUNNER_FRAC * size.x / ppm
+	cam = round(cam * ppm * px_k) / (ppm * px_k)
+	var gy: float = round((size.y - Tuning.VIEW_BELOW_M * ppm) * px_k) / px_k
+	return {"size": size, "ppm": ppm, "gy": gy, "cam": cam}
 
 
 func w2s(v: Dictionary, x: float, y: float) -> Vector2:
@@ -5780,8 +5793,10 @@ func w2s(v: Dictionary, x: float, y: float) -> Vector2:
 
 
 func wrect(v: Dictionary, x: float, y: float, w: float, h: float) -> Rect2:
-	var p := w2s(v, x, y + h)
-	return Rect2(p, Vector2(w, h) * v["ppm"])
+	## D151: pictures start and end on whole screen pixels (crisp edges; pieces side by side still meet)
+	var p := (w2s(v, x, y + h) * px_k).round()
+	var e := (w2s(v, x + w, y) * px_k).round()
+	return Rect2(p / px_k, (e - p) / px_k)
 
 
 func text(s: String, center: Vector2, sz: int, col: Color) -> void:
@@ -5868,7 +5883,7 @@ func draw_world_and_hud() -> void:
 	for o in objs:
 		if o["t"] == "wall":
 			draw_wall(v, o, is_same(o, target))
-			if not o["broken"] and not wtex.is_empty() and not (new_walls and pillar_for(o) != "" and not o.has("drop_y")):
+			if not o["broken"] and not wtex.is_empty() and not (new_walls and pillar_for(o) != ""):
 				# option D: a thin bright edge on the wall's front and top so it reads at any speed
 				var wb := float(o.get("base", 0.0)) + float(o.get("drop_y", 0.0))
 				var p0 := w2s(v, o["x"], wb)
@@ -6386,6 +6401,7 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 
 const HURDLE_ART := {              # D81 / D84: look -> drawn height (m) (owner: taller, clearer)
 	"jelly": 0.75, "crystal": 0.95, "thorn": 0.95, "egg": 0.92, "black": 0.8,
+	"ice": 0.85,                    # D151 owner: the ice rock takes the black crystal's place
 }
 
 
@@ -6396,7 +6412,7 @@ func hurdle_look(o: Dictionary) -> String:
 		return o["look"]
 	var base := float(o.get("base", 0.0))
 	# owner: normal hurdles are jelly, crystal or black crystal at random (same each time you see it)
-	var look: String = ["jelly", "crystal", "black"][absi(int(float(o["x"]) * 10.0)) % 3]
+	var look: String = ["jelly", "crystal", "ice"][absi(int(float(o["x"]) * 10.0)) % 3]
 	if o.get("wall_combo", false):
 		look = "egg"
 	elif absf(base) > 0.05:
@@ -6429,6 +6445,8 @@ func draw_hurdle_art(v: Dictionary, o: Dictionary) -> void:
 		soft_shadow(v, wtex["hurdle_log"], wrect(v, x0 - 0.25, base - 0.05, lw, 0.8))
 		draw_texture_rect(wtex["hurdle_log"], wrect(v, x0 - 0.25, base - 0.05, lw, 0.8), false)
 		return
+	if not wtex.has("hurdle_" + look):
+		look = "crystal"                               # a missing picture never breaks the run
 	var tex: Texture2D = wtex["hurdle_" + look]
 	var hh: float = HURDLE_ART[look]
 	var ww := hh * tex.get_size().x / tex.get_size().y
@@ -6560,11 +6578,13 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	var top := Tuning.WALL_H + dy
 	var dropping: bool = o.has("drop_y")
 	var tint := Color(0.85, 0.7, 0.95) if dropping else Color.WHITE
-	var rock: bool = dropping and wtex.has("wall_drop")   # D122 owner: the drop wall is only the fire rock picture
+	var rock: bool = dropping and wtex.has("wall_drop") and not (new_walls and pillar_for(o) != "")   # D122 fire rock; D151 on land: the fire pillar
 	if dy > 0.0:
 		var sh_k := clampf(1.0 - dy / Tuning.DROP_FROM_Y, 0.2, 1.0)
 		draw_rect(wrect(v, x0 - 0.1, base - 0.02, w + 0.2, 0.06), Color(0, 0, 0, 0.5 * sh_k))
 	var pil := new_walls and not rock and pillar_for(o) != ""
+	if pil:
+		tint = Color.WHITE                 # D151: the fire pillar keeps its own colours while it falls
 	if dy == 0.0 and mat != "glass" and not rock and not pil:
 		for k in [1.0, 1.6, 2.2]:                 # D90: soft shadow behind the wall ("pop" look)
 			var so: float = 0.04 * float(k)
@@ -6621,11 +6641,11 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 # D150 owner: the new pillar walls. Each picture: [file, shaft left px, shaft right px, top px, bottom px]
 # (art_source/walls_new; cut by the owner's pictures). The shaft = the wall's front + side face; the base
 # block stands on the running line, centred under the wall, both sides the same.
-const PILLARS := {
-	"vine": ["pillar_vine", 160, 390, 60, 1295], "lava_dark": ["pillar_lava_dark", 160, 349, 60, 1188],
-	"wood_gold": ["pillar_wood_gold", 160, 382, 60, 1091], "brick_lava": ["pillar_brick_lava", 160, 352, 60, 1086],
-	"slime": ["pillar_slime", 160, 348, 60, 1060], "sand_blue": ["pillar_sand_blue", 160, 370, 60, 1060],
-	"fire_chain": ["pillar_fire_chain", 160, 371, 60, 1233],
+const PILLARS := {                 # D151: pictures resized near their size on screen (shaft 112 px) + sharpened
+	"vine": ["pillar_vine", 78, 190, 29, 631], "lava_dark": ["pillar_lava_dark", 95, 207, 36, 704],
+	"wood_gold": ["pillar_wood_gold", 81, 193, 30, 550], "brick_lava": ["pillar_brick_lava", 93, 205, 35, 634],
+	"slime": ["pillar_slime", 95, 207, 36, 631], "sand_blue": ["pillar_sand_blue", 85, 197, 32, 565],
+	"fire_chain": ["pillar_fire_chain", 85, 197, 32, 654],
 }
 const PILLAR_POOL := {             # which pictures each land / material mixes (a different mix per region)
 	"frost": ["sand_blue", "vine", "sand_blue", "slime"], "purple": ["vine", "slime", "lava_dark", "vine"],
@@ -6634,10 +6654,28 @@ const PILLAR_POOL := {             # which pictures each land / material mixes (
 var new_walls := Tuning.NEW_WALLS
 
 
+func wall_on_land(o: Dictionary) -> bool:
+	## D151 owner: the new pillars have a ground base, so only walls standing on the land get them.
+	## On bricks, bridges and over the sea the old walls stay as they are. Both borders must be on land.
+	if not o.has("on_land"):
+		var x0: float = o["x"]
+		var x1: float = x0 + float(o["w"]) + WALL_DEPTH_M
+		var m := x0 - origin
+		var ok: bool = float(o.get("base", 0.0)) == 0.0 and not o.get("deep", false) and land_x(x0) != "" \
+				and not (m >= Tuning.WATER_FROM_M and m < Tuning.WATER_TO_M) \
+				and pit_at(x0).is_empty() and pit_at(x1).is_empty()
+		o["on_land"] = ok
+	return o["on_land"]
+
+
 func pillar_for(o: Dictionary) -> String:
 	var mat: String = o["mat"]
 	if mat == "glass" or o.get("gold", false):
 		return ""                           # glass and gold walls keep their own look (they mean something)
+	if not wall_on_land(o):
+		return ""                           # D151: bricks / bridges / sea: the old wall
+	if o.has("drop_y"):
+		return "fire_chain"                 # D151 owner: the falling wall is our fire pillar
 	var pool: Array = PILLAR_POOL.get(mat, [])
 	if mat == "brick":
 		pool = PILLAR_POOL.get(Tuning.land_at(float(o["x"]) - origin), PILLAR_POOL["frost"])
