@@ -61,6 +61,8 @@ var tutorial := false
 var rng := RandomNumberGenerator.new()
 var px := 0.0                    # runner hitbox left edge (m)
 var ry := 0.0                    # runner feet height (m)
+var prev_px := 0.0               # D149: where the runner was at the last physics tick (smooth drawing)
+var prev_ry := 0.0
 var vy := 0.0
 var on_ground := true
 var coyote := 0.0
@@ -2939,6 +2941,8 @@ func edit_move(index: int, pos: Vector2) -> void:
 # ================= simulation =================
 func _physics_process(delta: float) -> void:
 	var real_dt := delta
+	prev_px = px
+	prev_ry = ry
 	if is_portrait():
 		pending.clear()
 		return                          # A17: phone held upright: the game waits (menu.gd shows "turn your phone")
@@ -5239,8 +5243,23 @@ func text_l(s: String, pos: Vector2, sz: int, col: Color) -> void:
 
 
 func _draw() -> void:
+	## D149 smooth movement: the game moves 120 times a second, the screen draws at its own rate (60, 90,
+	## 120 or uneven on the web). Drawing the runner and the camera between the last two ticks keeps the
+	## motion even (no stutter, so walls and coins stay sharp at speed).
 	if menu_covers():
 		return                          # D94: a full-screen menu picture is on top
+	var keep_px := px
+	var keep_ry := ry
+	if state == "play" and absf(px - prev_px) < 3.0 and absf(ry - prev_ry) < 3.0:
+		var f := clampf(Engine.get_physics_interpolation_fraction(), 0.0, 1.0)
+		px = lerpf(prev_px, px, f)
+		ry = lerpf(prev_ry, ry, f)
+	draw_world_and_hud()
+	px = keep_px
+	ry = keep_ry
+
+
+func draw_world_and_hud() -> void:
 	var v := view()
 	var size: Vector2 = v["size"]
 	var ppm: float = v["ppm"]
@@ -6684,7 +6703,7 @@ func draw_hud(v: Dictionary) -> void:
 	if show_debug:
 		var st: Dictionary = Tuning.stage_at(run_m())
 		var open_s: float = st["brick_open_m"] / maxf(speed, 0.1)
-		var dbg := "%.1f m/s  %dm  land: %s  stage: %s  hole open %.2fs  air room +-%.2fm  perfect<=%dms good<=%dms  pattern: %s  section: %s" % [speed, int(run_m()), Tuning.land_at(run_m()), st["name"], open_s, st["air_margin"], int(st["perfect"] * 1000), int(st["good"] * 1000), last_pattern, section_here()]
+		var dbg := "%d fps  " % int(Engine.get_frames_per_second()) + "%.1f m/s  %dm  land: %s  stage: %s  hole open %.2fs  air room +-%.2fm  perfect<=%dms good<=%dms  pattern: %s  section: %s" % [speed, int(run_m()), Tuning.land_at(run_m()), st["name"], open_s, st["air_margin"], int(st["perfect"] * 1000), int(st["good"] * 1000), last_pattern, section_here()]
 		if last_grade != "":
 			dbg += "  last: %s %dms" % [last_grade.to_upper(), int(round(last_ttc * 1000))]
 		if dip_mul < 0.999:
