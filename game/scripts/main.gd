@@ -2918,8 +2918,8 @@ func _physics_process(delta: float) -> void:
 		return                          # A17: phone held upright: the game waits (menu.gd shows "turn your phone")
 	if msg_t > 0.0:
 		msg_t -= real_dt
-	if banner_t > 0.0:
-		banner_t -= real_dt
+	elif banner_t > 0.0:
+		banner_t -= real_dt             # D149 owner: one centre text at a time (a banner waits while a short message shows)
 	if flash_t > 0.0:
 		flash_t -= real_dt
 	if state == "dead" and badgesim_n > 0:
@@ -3506,7 +3506,7 @@ func counting() -> bool:
 func draw_run_tip(size: Vector2) -> void:
 	## D136 owner: a small gold tip in the middle of the screen (fades in and out, ~3.5 s), and the
 	## "GAPSTER BONUS" chip at the top for 2.5 s when a run starts
-	if tip_t >= 0.0 and not tutorial and state == "play":
+	if tip_t >= 0.0 and not tutorial and state == "play" and msg_t <= 0.0 and banner_t <= 0.0:
 		# D148 owner: premium: a dark glass pill with a thin gold edge and a small star, sliding in near the
 		# top (not over the action), 2 s
 		var a := clampf(minf(tip_t / 0.25, (Tuning.TIP_S - tip_t) / 0.5), 0.0, 1.0)
@@ -4296,6 +4296,18 @@ func say(s: String, c: Color) -> void:
 	msg_t = 1.0
 
 
+func obstacle_soon(sec: float) -> bool:
+	## D149: is a wall / hurdle / pit less than sec seconds ahead?
+	var front := px + Tuning.HITBOX_W
+	for o in objs:
+		if o.get("passed", false) or not (o["t"] in ["wall", "hurdle", "pit", "block"]):
+			continue
+		var ttc: float = (o["x"] - front) / maxf(speed, 1.0)
+		if ttc > -0.2 and ttc < sec:
+			return true
+	return false
+
+
 func show_banner(s: String) -> void:
 	banner = s
 	banner_t = 2.5
@@ -4560,6 +4572,8 @@ func _process(delta: float) -> void:
 	if state == "play":
 		if tip_t >= 0.0:
 			tip_t = tip_t + delta if tip_t < Tuning.TIP_S else -1.0
+			if tip_t > 0.3 and obstacle_soon(1.0):
+				tip_t = maxf(tip_t, Tuning.TIP_S - 0.5)      # D149 owner: tips only before the first obstacle (fade out)
 		if form_chip_t >= 0.0:
 			form_chip_t = form_chip_t + delta if form_chip_t < 2.5 else -1.0
 	reward_t += delta
@@ -6328,7 +6342,7 @@ func draw_hud(v: Dictionary) -> void:
 		var c := msg_col
 		c.a = clampf(msg_t * 2.0, 0.0, 1.0)
 		text(msg, Vector2(size.x * 0.5, size.y * 0.3), 34, c)
-	if banner_t > 0.0:
+	if banner_t > 0.0 and msg_t <= 0.0:
 		text(banner, Vector2(size.x * 0.5, size.y * 0.22), 30, Color(1, 1, 1, clampf(banner_t, 0.0, 1.0)))   # below the top numbers and timers
 	if rewind_t >= 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.4, 0.6, 1.0, 0.15))

@@ -1590,6 +1590,7 @@ func draw_rail() -> void:
 
 func draw_next_goal(c: Vector2, a: float) -> void:
 	## D142: always a reason to play: the next distance badge, under PLAY
+	## D149 owner: premium: a dark glass pill with a thin gold edge, a gold star, the goal and a slim bar inside
 	var b: Dictionary = m.prog.badge("starpath")
 	if b.is_empty():
 		return
@@ -1599,21 +1600,66 @@ func draw_next_goal(c: Vector2, a: float) -> void:
 	var need = float(b["levels"][lv])
 	var have = m.best_m
 	var fr = clampf(have / maxf(need, 1.0), 0.0, 1.0)
-	var w = 200.0 * m.play_scale()
-	txt("NEXT  ·  Starpath  %s / %s m" % [_num(int(have)), _num(int(need))], c, int(15 * m.play_scale()) + 1, 6, Color(GOLD.r, GOLD.g, GOLD.b, a), "c", true)
-	var br = Rect2(c.x - w * 0.5, c.y + 14, w, 6)
-	draw_style_box(sbox(Color(1, 1, 1, 0.15 * a), Color(0, 0, 0, 0), 0, 3), br)
+	var k = m.play_scale()
+	var fs = int(15 * k) + 1
+	var t1 = "NEXT"
+	var t2 = "Starpath"
+	var t3 = "%s / %s m" % [_num(int(have)), _num(int(need))]
+	var gap = 10.0 * k
+	var tw = text_w(t1, fs, 7) + text_w(t2, fs, 6) + text_w(t3, fs, 6) + gap * 2.0
+	var pw = maxf(tw + 64.0 * k, 230.0 * k)
+	var ph = 46.0 * k
+	var pr = Rect2(c.x - pw * 0.5, c.y - ph * 0.5 + 12.0 * k, pw, ph)
+	premium_pill(pr, a)
+	star(Vector2(pr.position.x + 22.0 * k, pr.position.y + ph * 0.38), 7.0 * k, Color(GOLD.r, GOLD.g, GOLD.b, a))
+	var ty = pr.position.y + ph * 0.38
+	var x = pr.position.x + 38.0 * k
+	txt(t1, Vector2(x, ty), fs, 7, Color(GOLD.r, GOLD.g, GOLD.b, a), "l", false)
+	x += text_w(t1, fs, 7) + gap
+	txt(t2, Vector2(x, ty), fs, 6, Color(1.0, 0.96, 0.88, a), "l", false)
+	x += text_w(t2, fs, 6) + gap
+	txt(t3, Vector2(x, ty), fs, 6, Color(SOFT.r, SOFT.g, SOFT.b, a), "l", false)
+	# the slim bar along the bottom of the pill (gold fill with a soft moving shine)
+	var br = Rect2(pr.position.x + 22.0 * k, pr.end.y - 12.0 * k, pw - 44.0 * k, 4.0 * k)
+	draw_style_box(sbox(Color(1, 1, 1, 0.12 * a), Color(0, 0, 0, 0), 0, 2), br)
 	if fr > 0.0:
-		draw_style_box(sbox(Color(GOLD.r, GOLD.g, GOLD.b, a), Color(0, 0, 0, 0), 0, 3), Rect2(br.position, Vector2(maxf(w * fr, 6.0), 6)))
+		var fw = maxf(br.size.x * fr, 4.0 * k)
+		draw_style_box(sbox(Color(GOLD.r, GOLD.g, GOLD.b, a), Color(0, 0, 0, 0), 0, 2), Rect2(br.position, Vector2(fw, br.size.y)))
+		var sh = fmod(Time.get_ticks_msec() / 1000.0 * 0.35, 1.4) - 0.2
+		var sx = br.position.x + fw * sh
+		if sh > 0.0 and sh < 1.0:
+			draw_style_box(sbox(Color(1, 1, 1, 0.55 * a), Color(0, 0, 0, 0), 0, 2), Rect2(Vector2(sx - 9.0 * k, br.position.y), Vector2(18.0 * k, br.size.y)))
+
+
+func premium_pill(r: Rect2, a := 1.0) -> void:
+	## D149 owner: the premium glass pill (same family as the in-run tip): dark glass, thin gold edge,
+	## a soft top light and a shadow
+	var sb = sbox(Color(0.05, 0.03, 0.12, 0.74 * a), Color(1.0, 0.84, 0.42, 0.78 * a), 1, int(r.size.y * 0.5))
+	sb.shadow_color = Color(0, 0, 0, 0.38 * a)
+	sb.shadow_size = 10
+	draw_style_box(sb, r)
+	var hl = Rect2(r.position.x + r.size.y * 0.4, r.position.y + 2.0, r.size.x - r.size.y * 0.8, r.size.y * 0.42)
+	draw_style_box(sbox(Color(1, 1, 1, 0.06 * a), Color(0, 0, 0, 0), 0, int(hl.size.y * 0.5)), hl)
+
+
+func star(c: Vector2, rr: float, col: Color) -> void:
+	var pts = PackedVector2Array()
+	for i in 10:
+		var r2 = rr if i % 2 == 0 else rr * 0.43
+		var an = -PI / 2.0 + i * PI / 5.0
+		pts.append(c + Vector2(cos(an), sin(an)) * r2)
+	draw_colored_polygon(pts, col)
 
 
 func draw_news() -> void:
+	## D149 owner: the news bar in the same premium glass pill (gold edge, gold horn, close button)
 	var r: Rect2 = m.news_rect()
-	glass(r, 25, 25, 0.62)
+	premium_pill(r, 1.0)
 	var c = Vector2(r.position.x + 30, r.get_center().y)
 	draw_colored_polygon(PackedVector2Array([c + Vector2(-10, -5), c + Vector2(2, -5), c + Vector2(12, -13), c + Vector2(12, 13), c + Vector2(2, 5), c + Vector2(-10, 5)]), GOLD)
-	txt_fit(Tuning.NEWS, Vector2(r.position.x + 54, r.get_center().y), r.size.x - 100, 18, 6, Color.WHITE, "l", false)
-	txt("✕", Vector2(r.end.x - 24, r.get_center().y), 18, 6, SOFT)
+	txt_fit(Tuning.NEWS, Vector2(r.position.x + 54, r.get_center().y), r.size.x - 100, 18, 6, Color(1.0, 0.96, 0.88), "l", false)
+	draw_circle(Vector2(r.end.x - 25, r.get_center().y), 14, Color(1, 1, 1, 0.08))
+	txt("✕", Vector2(r.end.x - 25, r.get_center().y), 16, 6, SOFT)
 
 
 # ---------- the page: list (with tabs) + detail to its left ----------

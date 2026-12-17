@@ -250,7 +250,7 @@ const LAND_FRAC := 0.6                # after a jump piece you may land up to 60
 const GAP_RANDOM := 0.5               # between patterns: need x (1 + random 0..0.5)
 const MAX_SAME_IN_ROW := 2            # never 3 of the same piece in a row
 const SPAWN_AHEAD_M := 50.0
-const FIRST_PIECE_M := 16.0          # step 1: the first wall comes after ~2 s (was 25 m)
+const FIRST_PIECE_M := 30.0          # D149 owner: the first obstacle comes after ~4 s (was 16 m = ~2 s), so the tip is read first
 
 # ============================ HAND-MADE SECTIONS ============================
 # Sections are scenes in res://sections/ built by hand in the editor (see section.gd).
