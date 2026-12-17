@@ -186,22 +186,28 @@ const DIFF_RHYTHMS := [
 	["medium", "medium", "medium"], ["easy", "hard", "medium"],
 ]
 # D149 owner: MADNESS = the Mystery Orb. From ORB_FIRST_M, one orb every ORB_SPACING metres on a coin spot.
-# Touch it and a random effect starts (good or bad; you only find out when you take it). Bad ones warn
-# ORB_WARN_S first ("SWAPPED IN 3"), then start smoothly. "in" / "out" = seconds to ease in / back to normal.
+# Touch it and a random effect starts (good or bad; you only find out when you take it). D150: every effect
+# counts 3-2-1 first ("?" spins at 3, the effect shows at 2), then starts smoothly. Good ones last 10 s,
+# bad ones 15 s (Super Speed 10 s). "in" / "out" = seconds to ease in / back to normal.
 # ORB_POOL = what can come out; ORB_SPARE = built and working, kept out of the draw for now (a later design).
-const ORB_FIRST_M := 1000.0
-const ORB_SPACING := [260.0, 340.0]
-const ORB_WARN_S := 3.0
+const ORB_INTRO_M := 600.0           # D150 owner: the first orb (a taste) at 600 m
+const ORB_FIRST_M := 1000.0           # then from 1,000 m one every ORB_SPACING metres
+const ORB_SPACING := [290.0, 310.0]   # D150 owner: every ~300 m
+const ORB_WARN_S := 3.0               # D150 owner: 3 ("?" spins), 2 (it shows what you got), 1, then GO
+const ORB_REVEAL_S := 1.0             # the "?" spins this long before the effect is shown
+const ORB_CALM_BEFORE_S := 3.0        # D150 owner: breathing room: no new piece for ~3 s after the orb's piece
+const ORB_CALM_AFTER_S := 1.5         # ...and a short calm when the effect ends
+const ORB_POWER_GAP_M := 120.0        # a power-up and an orb never come closer than this
 const ORB_R := 0.45
 const ORB_EFFECTS := {
 	"goldrush": {"name": "GOLD RUSH", "sub": "Coins x3  -  every Perfect pays", "time": 10.0, "good": true, "in": 0.3, "out": 0.5, "col": Color(1.0, 0.82, 0.3)},
-	"slowmo": {"name": "SLOW-MO", "sub": "Time slows down", "time": 7.0, "good": true, "in": 0.8, "out": 1.5, "col": Color(0.45, 1.0, 0.55)},
-	"auto": {"name": "AUTO PERFECT", "sub": "Holes snap by themselves", "time": 7.0, "good": true, "in": 0.3, "out": 0.3, "col": Color(0.75, 0.5, 1.0)},
-	"swapped": {"name": "SWAPPED", "sub": "Jump and Snap switch places", "time": 12.0, "good": false, "in": 0.2, "out": 0.2, "col": Color(0.78, 0.45, 1.0)},
+	"slowmo": {"name": "SLOW-MO", "sub": "Time slows down", "time": 10.0, "good": true, "in": 0.8, "out": 1.5, "col": Color(0.45, 1.0, 0.55)},
+	"auto": {"name": "AUTO PERFECT", "sub": "Holes snap by themselves", "time": 10.0, "good": true, "in": 0.3, "out": 0.3, "col": Color(0.75, 0.5, 1.0)},
+	"swapped": {"name": "SWAPPED", "sub": "Jump and Snap switch places", "time": 15.0, "good": false, "in": 0.2, "out": 0.2, "col": Color(0.78, 0.45, 1.0)},
 	"blackout": {"name": "BLACKOUT", "sub": "Only Gappi's light shows the way", "time": 15.0, "good": false, "in": 1.0, "out": 1.2, "col": Color(0.6, 0.5, 1.0)},
 	"upside": {"name": "UPSIDE DOWN", "sub": "The world flips", "time": 15.0, "good": false, "in": 0.7, "out": 0.7, "col": Color(0.4, 0.85, 1.0)},
-	"speed": {"name": "SUPER SPEED", "sub": "Everything speeds up", "time": 7.0, "good": false, "in": 1.5, "out": 2.5, "col": Color(1.0, 0.4, 0.3)},
-	"mirror": {"name": "MIRROR RUN", "sub": "The world turns around", "time": 10.0, "good": false, "in": 0.7, "out": 0.7, "col": Color(1.0, 0.45, 0.8)},
+	"speed": {"name": "SUPER SPEED", "sub": "Everything speeds up", "time": 10.0, "good": false, "in": 1.5, "out": 2.5, "col": Color(1.0, 0.4, 0.3)},
+	"mirror": {"name": "MIRROR RUN", "sub": "The world turns around", "time": 12.0, "good": false, "in": 0.7, "out": 0.7, "col": Color(1.0, 0.45, 0.8)},
 }
 const ORB_POOL := ["goldrush", "slowmo", "auto", "swapped", "blackout", "upside", "speed"]
 const ORB_SPARE := ["mirror"]
