@@ -533,7 +533,7 @@ func draw_home() -> void:
 				var gs3 = psz * 1.18 * 124.0 / 98.0
 				draw_texture_rect(gt, Rect2(pc - Vector2(gs3, gs3) * 0.5, Vector2(gs3, gs3)), false, Color(1, 1, 1, pa))
 		txt("PLAY", pc + Vector2(0, 2), int(48 * m.play_scale()), 7, Color(1, 1, 1, pa))
-		draw_next_goal(pc + Vector2(0, psz * 0.5 + 34), pa)
+		draw_next_goal(pc + Vector2(0, psz * 0.79 + 8.0 * m.play_scale()), pa)   # D149: below the gold rings (top edge)
 	draw_top_bar(t)
 	draw_rail()
 	if m.news_on() and not m.daily_visible():
@@ -1601,28 +1601,79 @@ func draw_rail() -> void:
 		txt(String(it[1]), Vector2(c.x, r.end.y - 14), 14, 6, Color(0.17, 0.09, 0.33) if on else Color(0.9, 0.88, 1.0), "c", false)
 
 
+var goal_id := ""                 # D149: the home goal shown now (changes after every game)
+var goal_runs := -1
+
+
+func pick_goal() -> void:
+	## D149 owner: the NEXT goal is a different real goal each time (Starpath, Perfects, holes, coins ...):
+	## one of the badges you can see, not done yet, picked at random, a little more often the ones you are
+	## close to. Never the same one twice in a row.
+	var pool: Array = []
+	var weights: Array = []
+	for b in m.prog.BADGES:
+		if b["tab"] == "secret" or b["levels"].size() <= 1 and b["id"] != "starpath" or not m.prog.visible(b):
+			continue
+		var lv: int = m.prog.level_of(b["id"])
+		if lv >= b["levels"].size() or b["id"] == goal_id:
+			continue
+		var need = float(b["levels"][lv])
+		var have = goal_have(b)
+		var fr = clampf(have / maxf(need, 1.0), 0.0, 1.0)
+		pool.append(b["id"])
+		weights.append(0.4 + fr)
+	if pool.is_empty():
+		goal_id = "starpath"
+		return
+	var tot = 0.0
+	for w in weights:
+		tot += w
+	var r = randf() * tot
+	for i in pool.size():
+		r -= weights[i]
+		if r <= 0.0:
+			goal_id = pool[i]
+			return
+	goal_id = pool[-1]
+
+
+func goal_have(b: Dictionary) -> float:
+	if b["id"] == "starpath":
+		return m.best_m
+	if b["stat"] == "crystals":
+		return float(m.crystals_ever)
+	return m.prog.stat(b["stat"])
+
+
 func draw_next_goal(c: Vector2, a: float) -> void:
-	## D142: always a reason to play: the next distance badge, under PLAY
+	## D142: always a reason to play: the next badge goal, under PLAY
 	## D149 owner: premium: a dark glass pill with a thin gold edge, a gold star, the goal and a slim bar inside
-	var b: Dictionary = m.prog.badge("starpath")
+	if goal_id == "" or goal_runs != m.runs_done:
+		goal_runs = m.runs_done
+		pick_goal()
+	var b: Dictionary = m.prog.badge(goal_id)
 	if b.is_empty():
 		return
-	var lv: int = m.prog.level_of("starpath")
+	var lv: int = m.prog.level_of(goal_id)
 	if lv >= b["levels"].size():
+		goal_id = ""
 		return
 	var need = float(b["levels"][lv])
-	var have = m.best_m
+	var have = minf(goal_have(b), need)
 	var fr = clampf(have / maxf(need, 1.0), 0.0, 1.0)
 	var k = m.play_scale()
 	var fs = int(15 * k) + 1
 	var t1 = "NEXT"
-	var t2 = "Starpath"
-	var t3 = "%s / %s m" % [_num(int(have)), _num(int(need))]
+	var t2 = String(b["name"])
+	var unit = " m" if goal_id == "starpath" else " " + String(b.get("what", ""))
+	var t3 = "%s / %s%s" % [_num(int(have)), _num(int(need)), unit]
 	var gap = 10.0 * k
+	if text_w(t1, fs, 7) + text_w(t2, fs, 6) + text_w(t3, fs, 6) > 430.0 * k:
+		t3 = "%s / %s" % [_num(int(have)), _num(int(need))]   # too long: the numbers only
 	var tw = text_w(t1, fs, 7) + text_w(t2, fs, 6) + text_w(t3, fs, 6) + gap * 2.0
 	var pw = maxf(tw + 64.0 * k, 230.0 * k)
 	var ph = 46.0 * k
-	var pr = Rect2(c.x - pw * 0.5, c.y - ph * 0.5 + 12.0 * k, pw, ph)
+	var pr = Rect2(c.x - pw * 0.5, c.y, pw, ph)            # c = the top edge (D149)
 	premium_pill(pr, a)
 	star(Vector2(pr.position.x + 22.0 * k, pr.position.y + ph * 0.38), 7.0 * k, Color(GOLD.r, GOLD.g, GOLD.b, a))
 	var ty = pr.position.y + ph * 0.38
