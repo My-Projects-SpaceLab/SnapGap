@@ -6767,6 +6767,7 @@ const PILLARS := {                 # D151: pictures resized near their size on s
 	"fire_chain": ["pillar_fire_chain", 85, 197, 32, 654],
 	"vine_bloom": ["pillar_vine_bloom", 78, 190, 29, 628],     # D151 owner: the new wood wall (flower vines)
 }
+const WIDE_ONE_PILLAR := true       # D152 owner: a wide wall = one wider pillar (false = a row of pillars)
 const PILLAR_STD_W := {"vine": 268, "lava_dark": 302, "wood_gold": 273, "brick_lava": 299, "slime": 303,
 	"sand_blue": 283, "fire_chain": 282, "vine_bloom": 267}   # width of the standard pictures (px)
 const PILLAR_ORDER := ["sand_blue", "vine", "slime", "lava_dark", "brick_lava", "vine_bloom"]   # D151: the order they come in
@@ -6810,7 +6811,7 @@ func pillar_for(o: Dictionary) -> String:
 		if open.size() < PILLAR_ORDER.size():
 			pool = open.duplicate()
 			pool.append(open[open.size() - 1])        # the newest look shows up more (you notice it)
-	if float(o["w"]) > 1.0 and mat == "brick":
+	if float(o["w"]) > 1.0 and mat == "brick" and not WIDE_ONE_PILLAR:
 		pool = pool.filter(func(k): return k in ["sand_blue", "brick_lava", "slime", "lava_dark"])   # wide: masonry rows read as one wall
 		if pool.is_empty():
 			pool = ["brick_lava"]
@@ -6823,7 +6824,7 @@ func pillar_for(o: Dictionary) -> String:
 
 func draw_pillar(v: Dictionary, o: Dictionary, x0: float, y0: float, w: float, top: float, tint: Color) -> bool:
 	## the picture in 3 slices: the top cap and the base block keep their shape, the shaft between them
-	## stretches to the wall's height. A wide wall is a row of pillars.
+	## stretches to the wall's height. A wide wall is one wider pillar (D152; a row when WIDE_ONE_PILLAR is off).
 	if not new_walls:
 		return false
 	var key := pillar_for(o)
@@ -6848,6 +6849,45 @@ func draw_pillar(v: Dictionary, o: Dictionary, x0: float, y0: float, w: float, t
 	var base_m := base_px * mpp
 	var top_m := top + d
 	var mid_m := maxf(top_m - y0 - cap_m - base_m, 0.1)
+	if n >= 2 and WIDE_ONE_PILLAR:
+		# D152 owner: a wide wall is ONE wider pillar: its left and right sides keep their shape, the
+		# middle of the stone repeats (mirrored each time, so no join shows) as far as the wall needs
+		mpp = 0.75 / (sr - sl)
+		cap_m = cap_px * mpp
+		base_m = base_px * mpp
+		mid_m = maxf(top_m - y0 - cap_m - base_m, 0.1)
+		var above2 := it * mpp
+		var rows := [[y0, base_m, ib - base_px, base_px], [y0 + base_m, mid_m, it + cap_px, ib - base_px - it - cap_px],
+			[y0 + base_m + mid_m, cap_m + above2, 0.0, it + cap_px]]
+		var e := (sr - sl) * 0.2                         # how much of the shaft each side keeps
+		var lx := sl + e
+		var rx := sr - e
+		for r in rows:
+			var dy: float = r[0]
+			var dh: float = r[1]
+			var sy: float = r[2]
+			var sh: float = r[3]
+			# left side (with what sticks out on the left), right side, then the middle
+			draw_texture_rect_region(tex, wrect(v, x0 - sl * mpp, dy, lx * mpp, dh), Rect2(0, sy, lx, sh), tint)
+			draw_texture_rect_region(tex, wrect(v, x0 + full_w - e * mpp, dy, (ts.x - rx) * mpp, dh), Rect2(rx, sy, ts.x - rx, sh), tint)
+			var mx := x0 + e * mpp
+			var m_end := x0 + full_w - e * mpp
+			var tw := (rx - lx) * mpp
+			var flip := false
+			while mx < m_end - 0.001:
+				var cw := minf(tw, m_end - mx)
+				var cpx := cw / mpp
+				if flip:
+					# mirrored: flip the drawing across the tile's own middle (a negative width draws nothing)
+					var fr := wrect(v, mx, dy, cw, dh)
+					draw_set_transform_matrix(cur_xf * Transform2D(Vector2(-1, 0), Vector2(0, 1), Vector2(fr.position.x * 2.0 + fr.size.x, 0)))
+					draw_texture_rect_region(tex, fr, Rect2(rx - cpx, sy, cpx, sh), tint)
+					draw_set_transform_matrix(cur_xf)
+				else:
+					draw_texture_rect_region(tex, wrect(v, mx, dy, cw, dh), Rect2(lx, sy, cpx, sh), tint)
+				mx += cw
+				flip = not flip
+		return true
 	for i in n:
 		var px0 := x0 + pw * float(i) - sl * mpp     # where the picture's left edge goes
 		var img_w := ts.x * mpp
