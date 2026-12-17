@@ -97,6 +97,14 @@ var dip_mul := 1.0
 var run_time := 0.0
 var origin := 0.0                # px where this run started (tutorial flows into the run)
 var tscale := 1.0                # game time scale, eased (near-miss slow-mo)
+var orb_fx := ""                 # D149: the Mystery Orb effect now (warning or active), "" = none
+var orb_t := 0.0                 # seconds since the orb was taken
+var orb_last := ""               # never the same effect twice in a row
+var next_orb_m := 0.0
+var world_xf := Transform2D.IDENTITY   # D149: upside down / mirror: the whole world is drawn through this
+var cur_xf := Transform2D.IDENTITY
+var world_flip := false
+var blackout_tex: GradientTexture2D
 var coins_run := 0
 var run_ad_bonus := 0           # D113: Extra Life coins in this run (no Lucky Coins on them)
 var coins_total := 0
@@ -311,6 +319,9 @@ func _ready() -> void:
 			tutorial_done = true
 			bot_on = true
 			bot_skill = 1
+			for b4 in OS.get_cmdline_user_args():
+				if b4.begins_with("--skill="):
+					bot_skill = int(b4.substr(8))      # checking tool: a better autopilot for the pictures
 			state = "ready"
 			return
 	for a in OS.get_cmdline_user_args():
@@ -568,6 +579,7 @@ func load_world_art() -> void:
 			"coin_0", "coin_1", "coin_2", "coin_3", "coin_4", "coin_5", "coin_6", "coin_7",
 			"hurdle_thorn", "hurdle_egg", "hurdle_log", "hurdle_crystal", "hurdle_jelly", "hurdle_black",
 			"power_magnet", "power_double", "power_shield", "power_auto", "spring_up", "spring_down",
+			"orb_mystery", "orb_goldrush", "orb_slowmo", "orb_swapped", "orb_blackout", "orb_upside", "orb_speed", "orb_mirror",
 			"brick_float", "brick_stone", "brick_sea", "brick_bridge", "crumble_cracked", "crumble_breaking",
 			"ground_mid_frost", "ground_end_right_frost", "ground_end_left_frost",
 			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
@@ -913,6 +925,8 @@ func reset_world() -> void:
 	last_fail = ""
 	bot_hold = false
 	next_power_m = Tuning.POWER_FIRST_M
+	next_orb_m = Tuning.ORB_FIRST_M
+	orb_clear()
 	power_t = {}
 	shield_held = false
 	shield_on = false
@@ -984,6 +998,8 @@ func continue_into_run() -> void:
 	run_ad_bonus = 0
 	next_breather_m = Tuning.BREATHER_FIRST_M
 	next_power_m = Tuning.POWER_FIRST_M
+	next_orb_m = Tuning.ORB_FIRST_M
+	orb_clear()
 	next_spawn_x = px + 20.0
 	tut_done_t = -1.0
 
@@ -1137,6 +1153,7 @@ func spawn_loop() -> void:
 			if last_kinds.size() > 2:
 				last_kinds.pop_front()
 		maybe_power(pat_first, next_spawn_x - origin, "")
+		maybe_orb(pat_first, next_spawn_x - origin)
 		# never less than physics needs, plus up to 50% random extra
 		x += last_need * rng.randf_range(0.0, Tuning.GAP_RANDOM)
 		# rest between patterns alternates short / long: tension, release, tension...
@@ -1362,6 +1379,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 	var x_end: float = x0 + float(t["length"]) * sc
 	sec_spans.append([x0, x_end, t["name"]])
 	maybe_power(sec_first, x0 - origin, t["name"])
+	maybe_orb(sec_first, x0 - origin)
 	return x_end
 
 
@@ -1403,7 +1421,7 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and state == "play":
-			pending.append("throw")
+			pending.append(swap_act("throw"))
 		elif mb.pressed and mb.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and rail_mode and state in RAIL_PAGES:
 			rail_step(-1 if mb.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif event is InputEventScreenDrag:
@@ -1420,7 +1438,14 @@ func _input(event: InputEvent) -> void:
 		if k.echo:
 			return
 		var code := k.physical_keycode
-		if code in [KEY_SPACE, KEY_W, KEY_UP]:
+		if code in [KEY_SPACE, KEY_W, KEY_UP] and state == "play" and orb_on("swapped"):
+			if k.pressed:
+				pending.append("throw")        # D149: SWAPPED: the jump key snaps
+		elif code in [KEY_D, KEY_RIGHT, KEY_ENTER] and state == "play" and orb_on("swapped"):
+			key_jump_held = k.pressed          # D149: SWAPPED: the snap key jumps (hold = higher)
+			if k.pressed:
+				pending.append("jump")
+		elif code in [KEY_SPACE, KEY_W, KEY_UP]:
 			if k.pressed:
 				key_jump_held = true
 				press_jump_or_ui()
@@ -1597,6 +1622,7 @@ func touch_down(index: int, pos: Vector2) -> void:
 					action = "throw"
 			if action == "":
 				return
+			action = swap_act(action)          # D149: SWAPPED: the two buttons trade jobs
 			finger_action[index] = action
 			if action == "jump":
 				jump_fingers[index] = true   # D07: each finger tracked on its own
@@ -2918,7 +2944,7 @@ func _physics_process(delta: float) -> void:
 		return                          # A17: phone held upright: the game waits (menu.gd shows "turn your phone")
 	if msg_t > 0.0:
 		msg_t -= real_dt
-	elif banner_t > 0.0:
+	elif banner_t > 0.0 and not orb_revealing():
 		banner_t -= real_dt             # D149 owner: one centre text at a time (a banner waits while a short message shows)
 	if flash_t > 0.0:
 		flash_t -= real_dt
@@ -2977,6 +3003,7 @@ func _physics_process(delta: float) -> void:
 	if slowmo_t > 0.0:
 		slowmo_t -= real_dt
 		ts_target = Tuning.NEAR_MISS_SCALE
+	ts_target *= orb_time_scale()          # D149: SLOW-MO / SUPER SPEED (eased in and out)
 	if tscale > ts_target:
 		tscale = maxf(ts_target, tscale - Tuning.SLOWMO_IN_RATE * real_dt)
 	else:
@@ -3033,6 +3060,7 @@ func step(dt: float) -> void:
 		power_t[k] -= dt
 		if power_t[k] <= 0.0:
 			power_t.erase(k)
+	update_orb(dt)
 	if power_t.has("magnet"):
 		var cx := px + Tuning.HITBOX_W * 0.5
 		var cy := ry + Tuning.HITBOX_H * 0.5
@@ -3506,7 +3534,7 @@ func counting() -> bool:
 func draw_run_tip(size: Vector2) -> void:
 	## D136 owner: a small gold tip in the middle of the screen (fades in and out, ~3.5 s), and the
 	## "GAPSTER BONUS" chip at the top for 2.5 s when a run starts
-	if tip_t >= 0.0 and not tutorial and state == "play" and msg_t <= 0.0 and banner_t <= 0.0:
+	if tip_t >= 0.0 and not tutorial and state == "play" and msg_t <= 0.0 and banner_t <= 0.0 and not orb_revealing():
 		# D148 owner: premium: a dark glass pill with a thin gold edge and a small star, sliding in near the
 		# top (not over the action), 2 s
 		var a := clampf(minf(tip_t / 0.25, (Tuning.TIP_S - tip_t) / 0.5), 0.0, 1.0)
@@ -3807,6 +3835,9 @@ func do_throw() -> void:
 				popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 2.5, "GOLD SNAP!  +%d" % Tuning.GOLD_WALL_COINS, Color(1.0, 0.78, 0.25), 40, true)
 				play("streak_bonus" if sfx.has("streak_bonus") else "bullseye", 1.2)
 				haptic(Tuning.HAPTIC_CLOSE)
+			if orb_on("goldrush"):
+				coins_run += Tuning.ORB_GOLD_PERFECT_COINS              # D149: GOLD RUSH: every Perfect pays
+				popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 2.6, "+%d" % Tuning.ORB_GOLD_PERFECT_COINS, Color(1.0, 0.82, 0.3), 30, true)
 			combo = mini(combo + 1, st["max_combo"])
 			combo_t = run_time
 			flash_t = 0.12
@@ -3969,6 +4000,13 @@ func collide() -> void:
 			if o["solid"] and not o.get("gone", false) and x1 > o["x"] and x0 < o["x"] + o["w"] and y0 < o["y1"] - 0.05 and y1 > o["y0"]:
 				die("TRIPPED ON A STEP", o)
 				return
+		elif t == "orb":
+			if o["taken"]:
+				continue
+			var orr := Tuning.ORB_R
+			if o["x"] > x0 - orr and o["x"] < x1 + orr and o["y"] > y0 - orr and o["y"] < y1 + orr:
+				o["taken"] = true
+				take_orb()
 		elif t == "power":
 			if o["taken"]:
 				continue
@@ -3991,6 +4029,8 @@ func collide() -> void:
 						greed_got[aid] = int(greed_got.get(aid, 0)) + 1
 						if greed_got[aid] == int(greed_total.get(aid, 0)) and counting():
 							prog.add("greed_arcs")                     # D132: the whole arc
+				if orb_on("goldrush"):
+					cv *= Tuning.ORB_GOLD_COIN_MULT                       # D149: GOLD RUSH
 				coins_run += cv
 				play("coin", (1.25 if o.get("big", false) else 1.0) + randf() * 0.08)
 				pass   # D145 owner: no square particles around Gappi (was: burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5))
@@ -4066,6 +4106,8 @@ func shield_bounce() -> void:
 func die(cause: String, o) -> void:
 	if invuln_t > 0.0 and o != null:
 		return
+	if not shield_on or tutorial:
+		orb_clear()                      # D149: a crash ends the orb effect
 	if shield_on and not tutorial:
 		# D74: the shield takes the hit (any kind), once. Then speed drops and eases back.
 		# D103 shield upgrade: cells 1-6 = a gentler save (less speed lost, a longer safe moment);
@@ -4294,6 +4336,278 @@ func say(s: String, c: Color) -> void:
 	msg = s
 	msg_col = c
 	msg_t = 1.0
+
+
+# ---------------- D149: MADNESS: the Mystery Orb ----------------
+func maybe_orb(from_i: int, m: float) -> void:
+	## D149: from ORB_FIRST_M, turn one coin of the piece just placed into a Mystery Orb when one is due
+	if m < next_orb_m or tutorial or not test_tpl.is_empty():
+		return
+	var spots: Array = []
+	for i in range(from_i, objs.size()):
+		var c: Dictionary = objs[i]
+		if c["t"] == "coin" and not coin_hidden(c):
+			spots.append(c)
+	if spots.is_empty():
+		return                           # no spot here: the next piece gets it
+	var c2: Dictionary = spots[rng.randi() % spots.size()]
+	c2["t"] = "orb"
+	c2["taken"] = false
+	next_orb_m = m + rng.randf_range(float(Tuning.ORB_SPACING[0]), float(Tuning.ORB_SPACING[1]))
+
+
+func take_orb() -> void:
+	## D149: a random effect from the pool (never the same twice in a row). Good ones start now; bad ones
+	## warn ORB_WARN_S first. AUTO PERFECT is the Auto Hole power-up (its chip shows on the left).
+	var pool: Array = []
+	for k in Tuning.ORB_POOL:
+		if k != orb_last or Tuning.ORB_POOL.size() == 1:
+			pool.append(k)
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--orb="):
+			pool = [a.substr(6)]           # checking tool: always this effect
+	var k: String = pool[rng.randi() % pool.size()]
+	orb_last = k
+	orb_fx = k
+	orb_t = 0.0
+	run_used_power = true
+	var e: Dictionary = Tuning.ORB_EFFECTS[k]
+	if k == "auto":
+		power_t["auto"] = maxf(float(power_t.get("auto", 0.0)), float(e["time"]))
+	if e["good"]:
+		play("power_up" if sfx.has("power_up") else "bullseye", 1.1)
+		haptic(Tuning.HAPTIC_POWER)
+	else:
+		play("line_clank" if sfx.has("line_clank") else "bonk", 1.0)
+		haptic(Tuning.HAPTIC_POWER * 2)
+
+
+func orb_clear() -> void:
+	orb_fx = ""
+	orb_t = 0.0
+
+
+func orb_warn_s(k: String) -> float:
+	return 0.0 if bool(Tuning.ORB_EFFECTS[k]["good"]) else Tuning.ORB_WARN_S
+
+
+func update_orb(dt: float) -> void:
+	if orb_fx == "":
+		return
+	var before := orb_t
+	orb_t += dt
+	var w := orb_warn_s(orb_fx)
+	if w > 0.0:
+		for i in range(1, int(w) + 1):         # tick, tick, tick, then it starts
+			var at := w - float(i)
+			if before < at and orb_t >= at and at > 0.0:
+				play("hole_warn" if sfx.has("hole_warn") else "throw", 1.2)
+		if before < w and orb_t >= w:
+			play("speed_up" if sfx.has("speed_up") else "snap", 1.0)
+			haptic(Tuning.HAPTIC_POWER)
+	if orb_t >= w + float(Tuning.ORB_EFFECTS[orb_fx]["time"]):
+		var was := orb_fx
+		orb_clear()
+		if not bool(Tuning.ORB_EFFECTS[was]["good"]):
+			show_banner("BACK TO NORMAL")
+
+
+func orb_on(k: String) -> bool:
+	## the effect k is working right now (after its warning)
+	return orb_fx == k and orb_t >= orb_warn_s(k)
+
+
+func orb_strength(k: String) -> float:
+	## 0..1: how strong the effect k is now (eases in after the warning and out at the end)
+	if orb_fx != k:
+		return 0.0
+	var e: Dictionary = Tuning.ORB_EFFECTS[k]
+	var t := orb_t - orb_warn_s(k)
+	if t < 0.0:
+		return 0.0
+	var left := float(e["time"]) - t
+	var a := clampf(minf(t / maxf(float(e["in"]), 0.01), left / maxf(float(e["out"]), 0.01)), 0.0, 1.0)
+	return a * a * (3.0 - 2.0 * a)
+
+
+func orb_time_scale() -> float:
+	var f := 1.0
+	f *= lerpf(1.0, Tuning.ORB_SLOWMO_SCALE, orb_strength("slowmo"))
+	f *= lerpf(1.0, Tuning.ORB_SPEED_SCALE, orb_strength("speed"))
+	return f
+
+
+func orb_revealing() -> bool:
+	## the centre card shows the orb's effect (and the countdown for a bad one)
+	if orb_fx == "" or state != "play":
+		return false
+	return orb_t < maxf(orb_warn_s(orb_fx), 1.8)
+
+
+func swap_act(a: String) -> String:
+	if state == "play" and orb_on("swapped"):
+		if a == "jump":
+			return "throw"
+		if a == "throw":
+			return "jump"
+	return a
+
+
+func wxf(off: Vector2, rot := 0.0, sc := Vector2.ONE) -> void:
+	## D149: every world drawing goes through the world transform (upside down / mirror)
+	cur_xf = world_xf * Transform2D(rot, sc, 0.0, off)
+	draw_set_transform_matrix(cur_xf)
+
+
+func update_world_xf(size: Vector2) -> void:
+	## UPSIDE DOWN / MIRROR RUN: the world turns through flat (scale 1 -> 0 -> -1) around the screen centre
+	var sy := cos(PI * orb_strength("upside"))
+	var sx := cos(PI * orb_strength("mirror"))
+	if absf(sy) < 0.02:
+		sy = 0.02 * signf(sy + 0.0001)
+	if absf(sx) < 0.02:
+		sx = 0.02 * signf(sx + 0.0001)
+	var c := size * 0.5
+	var sc := Vector2(sx, sy)
+	world_xf = Transform2D(0.0, sc, 0.0, c - c * sc)
+	world_flip = sx < 0.999 or sy < 0.999
+	cur_xf = world_xf
+
+
+func draw_blackout(v: Dictionary) -> void:
+	## BLACKOUT: everything dark except a soft light around Gappi (a little ahead); wall edges glow faintly
+	var s := orb_strength("blackout")
+	if s <= 0.0:
+		return
+	if blackout_tex == null:
+		var g := Gradient.new()
+		g.set_color(0, Color(0, 0, 0, 0))
+		g.set_color(1, Color(0, 0, 0, 1))
+		g.add_point(0.45, Color(0, 0, 0, 0.05))
+		g.add_point(0.75, Color(0, 0, 0, 0.55))
+		blackout_tex = GradientTexture2D.new()
+		blackout_tex.gradient = g
+		blackout_tex.fill = GradientTexture2D.FILL_RADIAL
+		blackout_tex.fill_from = Vector2(0.5, 0.5)
+		blackout_tex.fill_to = Vector2(1.0, 0.5)
+		blackout_tex.width = 256
+		blackout_tex.height = 256
+	var ppm: float = v["ppm"]
+	var size: Vector2 = v["size"]
+	var a := Tuning.BLACKOUT_DARK * s
+	var lc: Vector2 = cur_xf * w2s(v, px + Tuning.HITBOX_W * 0.5 + 2.5, ry + 0.9)
+	var lr := Tuning.BLACKOUT_LIGHT_M * ppm
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+	var box := Rect2(lc - Vector2(lr, lr), Vector2(lr, lr) * 2.0)
+	draw_texture_rect(blackout_tex, box, false, Color(1, 1, 1, a))
+	var dark := Color(0.0, 0.0, 0.02, a)
+	draw_rect(Rect2(0, 0, size.x, maxf(box.position.y, 0.0)), dark)
+	draw_rect(Rect2(0, box.end.y, size.x, maxf(size.y - box.end.y, 0.0)), dark)
+	draw_rect(Rect2(0, box.position.y, maxf(box.position.x, 0.0), box.size.y), dark)
+	draw_rect(Rect2(box.end.x, box.position.y, maxf(size.x - box.end.x, 0.0), box.size.y), dark)
+	draw_set_transform_matrix(cur_xf)
+	# fair: the outlines of what is coming stay faintly visible on top of the dark (soft violet)
+	for o in objs:
+		var ox: float = o["x"]
+		if ox < px - 2.0 or ox > px + 40.0:
+			continue
+		if o["t"] == "wall" and not o["broken"]:
+			var wb2 := float(o.get("base", 0.0)) + float(o.get("drop_y", 0.0))
+			var p0 := w2s(v, ox, wb2)
+			var p1 := w2s(v, ox, wb2 + Tuning.WALL_H)
+			draw_line(p0, p1, Color(0.8, 0.65, 1.0, 0.45 * s), 2.0)
+			draw_line(p1, w2s(v, ox + float(o["w"]), wb2 + Tuning.WALL_H), Color(0.8, 0.65, 1.0, 0.3 * s), 2.0)
+		elif o["t"] == "hurdle":
+			var hb := float(o.get("base", 0.0))
+			draw_line(w2s(v, ox, hb + Tuning.HURDLE_H), w2s(v, ox + float(o["w"]), hb + Tuning.HURDLE_H), Color(0.8, 0.65, 1.0, 0.45 * s), 2.0)
+		elif o["t"] == "pit":
+			draw_line(w2s(v, ox, 0.0), w2s(v, ox, -0.6), Color(0.8, 0.65, 1.0, 0.4 * s), 2.0)
+			draw_line(w2s(v, ox + float(o["w"]), 0.0), w2s(v, ox + float(o["w"]), -0.6), Color(0.8, 0.65, 1.0, 0.4 * s), 2.0)
+
+
+func draw_orb_pickup(v: Dictionary, o: Dictionary) -> void:
+	## the Mystery Orb on the track: bigger than a power-up, a slow purple pulse and a little sway
+	var ppm: float = v["ppm"]
+	var tt := run_time
+	var pp := w2s(v, o["x"], o["y"] + sin(tt * 3.0) * 0.1)
+	var pul := 0.75 + 0.25 * sin(tt * 5.0)
+	draw_circle(pp, Tuning.ORB_R * ppm * 1.9, Color(0.6, 0.3, 1.0, 0.12 * pul))
+	draw_circle(pp, Tuning.ORB_R * ppm * 1.35, Color(0.7, 0.4, 1.0, 0.18 * pul))
+	if wtex.has("orb_mystery"):
+		var ps := Tuning.ORB_R * ppm * 2.9
+		var keep := cur_xf
+		wxf(shake_off + pp, sin(tt * 2.2) * 0.12)
+		draw_texture_rect(wtex["orb_mystery"], Rect2(-Vector2(ps, ps) * 0.5, Vector2(ps, ps)), false)
+		cur_xf = keep
+		draw_set_transform_matrix(cur_xf)
+	else:
+		draw_circle(pp, Tuning.ORB_R * ppm, Color(0.6, 0.3, 1.0))
+		text("?", pp, 24, Color.WHITE)
+
+
+func draw_orb_chip(c2: Vector2) -> void:
+	## the left bar chip: the effect's own picture; in the warning seconds the ring fills (blinking),
+	## then it drains like a power-up
+	var e: Dictionary = Tuning.ORB_EFFECTS[orb_fx]
+	var col: Color = e["col"]
+	var w := orb_warn_s(orb_fx)
+	var frac := 1.0
+	var warn := false
+	if orb_t < w:
+		frac = orb_t / w
+		warn = fmod(Time.get_ticks_msec() / 120.0, 2.0) < 1.0
+	else:
+		frac = clampf(1.0 - (orb_t - w) / float(e["time"]), 0.0, 1.0)
+		warn = frac < 0.25 and fmod(Time.get_ticks_msec() / 150.0, 2.0) < 1.0
+	draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
+	draw_arc(c2, 19, 0, TAU, 32, Color(1, 1, 1, 0.12), 3, true)
+	draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * frac, 32, Color.WHITE if warn else col, 3, true)
+	var key := "orb_" + ("goldrush" if orb_fx == "goldrush" else orb_fx)
+	if wtex.has(key):
+		draw_texture_rect(wtex[key], Rect2(c2 - Vector2(17, 17), Vector2(34, 34)), false)
+	else:
+		text("?", c2, 16, Color.WHITE)
+
+
+func draw_orb_reveal(size: Vector2) -> void:
+	## the centre card when you take the orb: the effect's picture, its name and what it does;
+	## a bad one counts down ("IN 3"), then "NOW!". One centre text at a time: the others wait.
+	if not orb_revealing():
+		return
+	var e: Dictionary = Tuning.ORB_EFFECTS[orb_fx]
+	var col: Color = e["col"]
+	var w := orb_warn_s(orb_fx)
+	var shown := maxf(w, 1.8)
+	var a := clampf(minf(orb_t / 0.2, (shown - orb_t) / 0.35), 0.0, 1.0)
+	var pop := 1.0 + 0.25 * clampf(1.0 - orb_t / 0.18, 0.0, 1.0)
+	var name := String(e["name"])
+	var sub := String(e["sub"])
+	var line2 := sub
+	if w > 0.0:
+		var left := int(ceil(w - orb_t))
+		line2 = "%s  -  IN %d" % [sub, left] if left > 0 else sub
+	var fs := int(30 * pop)
+	var tw := maxf(font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, font.get_string_size(line2, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x)
+	var pw := tw + 120.0
+	var ph := 78.0
+	var pc := Vector2(size.x * 0.5, size.y * 0.24)
+	var pr := Rect2(pc - Vector2(pw, ph) * 0.5, Vector2(pw, ph))
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.03, 0.12, 0.8 * a)
+	sb.border_color = Color(col.r, col.g, col.b, 0.9 * a)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(int(ph * 0.5))
+	sb.shadow_color = Color(col.r, col.g, col.b, 0.35 * a)
+	sb.shadow_size = 14
+	draw_style_box(sb, pr)
+	var key := "orb_" + orb_fx
+	var ic := Vector2(pr.position.x + 44.0, pc.y)
+	if wtex.has(key):
+		var isz := 62.0 * pop
+		draw_texture_rect(wtex[key], Rect2(ic - Vector2(isz, isz) * 0.5, Vector2(isz, isz)), false, Color(1, 1, 1, a))
+	var tx := pr.position.x + 84.0
+	draw_string(font, Vector2(tx, pc.y - 4.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(col.r, col.g, col.b, a))
+	draw_string(font, Vector2(tx, pc.y + 24.0), line2, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1.0, 0.96, 0.9, a))
 
 
 func obstacle_soon(sec: float) -> bool:
@@ -4676,11 +4990,11 @@ func draw_death_marks(v: Dictionary) -> void:
 		var rect := Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"])))
 		var pulse := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 260.0 + i)
 		for gs in [1.16, 1.1, 1.05]:
-			draw_set_transform(shake_off + at, 0.0, Vector2(k, k) * gs)
+			wxf(shake_off + at, 0.0, Vector2(k, k) * gs)
 			draw_texture_rect(spr[fr], rect, false, Color(1.0, 0.25, 0.3, 0.4 * al * pulse))   # D148: stronger (was 0.22)
-		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
+		wxf(shake_off + at, 0.0, Vector2(k, k))
 		draw_texture_rect(spr[fr], rect, false, Color(0.1, 0.05, 0.14, 0.82 * al))
-		draw_set_transform(shake_off)
+		wxf(shake_off)
 		var lp := w2s(v, wx, 1.65)
 		var label := ("YOU DIED HERE  %d m" if newest else "%d m") % int(dm["m"])
 		var lsz := 24 if newest else 19              # D148 owner: easier to read (was 20 / 16)
@@ -4733,9 +5047,9 @@ func draw_combo_trail(v: Dictionary) -> void:
 	for i in range(n, 0, -1):
 		var back := float(i) * (0.32 if over else 0.26)
 		var at := w2s(v, cx - back, y)
-		draw_set_transform(shake_off + at, 0.0, Vector2(k, k))
+		wxf(shake_off + at, 0.0, Vector2(k, k))
 		draw_texture_rect(ra["tex"], rect, false, Color(col.r * 1.4, col.g * 1.4, col.b * 1.4, (0.34 if over else 0.24) * (1.0 - float(i - 1) / float(n))))
-		draw_set_transform(shake_off)
+		wxf(shake_off)
 
 
 func draw_best_marker(v: Dictionary) -> void:
@@ -4855,6 +5169,8 @@ func shots(delta: float) -> void:
 			if a.begins_with("--power="):
 				for k in a.substr(8).split(","):
 					activate_power(k)
+			if a == "--orb-now":
+				take_orb()                       # checking tool: the orb effect from the start (with --orb=NAME)
 	var due := false
 	if state == "play" and fmod(shot_t, 1.2) < delta:
 		due = true
@@ -4908,6 +5224,13 @@ func wrect(v: Dictionary, x: float, y: float, w: float, h: float) -> Rect2:
 
 
 func text(s: String, center: Vector2, sz: int, col: Color) -> void:
+	if world_flip:
+		# D149: words in the flipped world stay readable: drawn upright at the flipped place
+		var fp := cur_xf * center
+		draw_set_transform_matrix(Transform2D.IDENTITY)
+		draw_string(font, Vector2(fp.x - 600, fp.y + sz * 0.35), s, HORIZONTAL_ALIGNMENT_CENTER, 1200, sz, col)
+		draw_set_transform_matrix(cur_xf)
+		return
 	draw_string(font, Vector2(center.x - 600, center.y + sz * 0.35), s, HORIZONTAL_ALIGNMENT_CENTER, 1200, sz, col)
 
 
@@ -4922,12 +5245,13 @@ func _draw() -> void:
 	var size: Vector2 = v["size"]
 	var ppm: float = v["ppm"]
 	shake_off = Vector2.ZERO
+	update_world_xf(size)
 	if shake > 0.0 or kick != Vector2.ZERO:
 		# step 2: smooth trauma shake (grows with its square) + a directional punch
 		var tt := float(Time.get_ticks_msec()) / 1000.0
 		var tr := minf(shake, 1.0)
 		shake_off = Vector2(sin(tt * 53.0) + 0.5 * sin(tt * 31.0), cos(tt * 47.0) + 0.5 * cos(tt * 29.0)) * 0.67 * tr * tr * 22.0 + kick
-		draw_set_transform(shake_off)
+	wxf(shake_off)
 	if wtex.has("bg_sky"):
 		draw_background(v)                     # D87: sky, hills, floating islands, shooting stars
 	else:
@@ -5048,6 +5372,8 @@ func _draw() -> void:
 				line.append(w2s(v, o["x"] + q.x / Tuning.SECTION_PX_PER_M, o["y"] - q.y / Tuning.SECTION_PX_PER_M))
 			if line.size() > 1:
 				draw_polyline(line, Color(1, 1, 1, 0.25), 2.0)
+		elif o["t"] == "orb" and not o["taken"]:
+			draw_orb_pickup(v, o)
 		elif o["t"] == "power" and not o["taken"]:
 			var pcol: Color = Tuning.POWERS[o["k"]]["color"]
 			var pp := w2s(v, o["x"], o["y"] + sin(run_time * 4.0) * 0.08)
@@ -5101,6 +5427,7 @@ func _draw() -> void:
 		draw_circle(qp, 4.5, Color(c.r, c.g, c.b, c.a * 0.25))
 		draw_circle(qp, 2.2, c)
 	draw_fx_list(v)
+	draw_blackout(v)               # D149: BLACKOUT: dark, only Gappi's light (popups stay on top)
 	for q in popups:
 		var pc: Color = q["col"]
 		pc.a = clampf(1.6 - q["t"] * 1.8, 0.0, 1.0)
@@ -5113,12 +5440,14 @@ func _draw() -> void:
 	if state == "dead" and dead_t < 0.9:
 		# step 2: a red edge that fades out after the crash
 		var va := 0.35 * clampf(1.0 - dead_t / 0.9, 0.0, 1.0)
-		draw_set_transform(Vector2.ZERO)
+		draw_set_transform_matrix(Transform2D.IDENTITY)
 		for i in 6:
 			var e := float(i) * 14.0
 			draw_rect(Rect2(Vector2(e, e), size - Vector2(e, e) * 2.0), Color(0.9, 0.1, 0.15, va / 6.0), false, 14.0)
-		draw_set_transform(shake_off)
-	draw_set_transform(Vector2.ZERO)
+		wxf(shake_off)
+	world_flip = false
+	cur_xf = Transform2D.IDENTITY
+	draw_set_transform_matrix(Transform2D.IDENTITY)
 	draw_hud(v)
 
 
@@ -5266,9 +5595,9 @@ func draw_tiled_layer(v: Dictionary, tex: Texture2D, factor: float, y_top: float
 		if i % 2 == 0:
 			draw_texture_rect(tex, Rect2(x, y_top, w, h), false, mod)
 		else:
-			draw_set_transform(shake_off + Vector2(x + w, y_top), 0.0, Vector2(-1, 1))
+			wxf(shake_off + Vector2(x + w, y_top), 0.0, Vector2(-1, 1))
 			draw_texture_rect(tex, Rect2(0, 0, w, h), false, mod)
-			draw_set_transform(shake_off)
+			wxf(shake_off)
 		x += w
 		i += 1
 
@@ -6070,9 +6399,9 @@ func draw_runner_art(v: Dictionary) -> void:
 			var s := (0.07 + 0.03 * form) * float(v["ppm"])
 			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -s * 1.6), p + Vector2(s * 0.6, 0), p + Vector2(0, s * 0.6), p + Vector2(-s * 0.6, 0)]),
 				Color(0.7, 0.6, 1.0, 0.9) if i % 2 == 0 else Color(0.55, 0.85, 1.0, 0.9))
-	draw_set_transform(shake_off + at, rot, sc)
+	wxf(shake_off + at, rot, sc)
 	draw_texture_rect(tex, Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"]))), false, mod)
-	draw_set_transform(shake_off)
+	wxf(shake_off)
 	# D79: dizzy stars spinning over the head after a hit
 	if state == "dead" and dead_t > 0.1 and (fr.begins_with("dazed") or fr.ends_with("hit")):
 		var hy := 0.35 if fr == "dazed_flat" else 1.0
@@ -6099,7 +6428,7 @@ func draw_runner_drawn(v: Dictionary) -> void:
 	if dead:
 		sx *= 1.25
 		sy *= 0.5
-	draw_set_transform(shake_off + w2s(v, px + Tuning.HITBOX_W * 0.5, ry), 0.0, Vector2(sx, -sy))
+	wxf(shake_off + w2s(v, px + Tuning.HITBOX_W * 0.5, ry), 0.0, Vector2(sx, -sy))
 	var form := gappi_form()
 	var now := Time.get_ticks_msec() / 1000.0
 	var fur := Color(0.56, 0.86, 0.80)
@@ -6189,7 +6518,7 @@ func draw_runner_drawn(v: Dictionary) -> void:
 			draw_polyline(PackedVector2Array([head + Vector2(-0.18, 0.19), head + Vector2(0.02, 0.22), head + Vector2(0.22, 0.19)]), Color(1.0, 0.82, 0.4), 0.02)
 	# near ear on top
 	ear(head + Vector2(-0.04, 0.2), ear_ang - swing * 0.6, ear_len, 0.12, fur, pink)
-	draw_set_transform(shake_off)
+	wxf(shake_off)
 
 
 func draw_top_hud(size: Vector2) -> void:
@@ -6297,6 +6626,9 @@ func draw_hud(v: Dictionary) -> void:
 		revive_shield = false
 	if shield_on or (revive_shield and invuln_t > 0.0):
 		icons.append("shield")
+	if orb_fx != "" and orb_fx != "auto":
+		draw_orb_chip(Vector2(ix, iy))       # D149: the orb effect first, with its own picture
+		ix += 46.0
 	for k in icons:
 		var col: Color = Tuning.POWERS[k]["color"]
 		var c2 := Vector2(ix, iy)
@@ -6338,11 +6670,12 @@ func draw_hud(v: Dictionary) -> void:
 	elif state == "play":
 		coach_hint(v)
 
-	if msg_t > 0.0:
+	draw_orb_reveal(size)
+	if msg_t > 0.0 and not orb_revealing():
 		var c := msg_col
 		c.a = clampf(msg_t * 2.0, 0.0, 1.0)
 		text(msg, Vector2(size.x * 0.5, size.y * 0.3), 34, c)
-	if banner_t > 0.0 and msg_t <= 0.0:
+	if banner_t > 0.0 and msg_t <= 0.0 and not orb_revealing():
 		text(banner, Vector2(size.x * 0.5, size.y * 0.22), 30, Color(1, 1, 1, clampf(banner_t, 0.0, 1.0)))   # below the top numbers and timers
 	if rewind_t >= 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.4, 0.6, 1.0, 0.15))
@@ -6389,23 +6722,35 @@ func draw_oval_button(which: String) -> void:
 		return
 	if state == "play" and ry < -0.3:
 		al *= 0.3          # Gappi is down on the under-ground bricks: the buttons step out of the way
-	var bt = btn_tex.get(which)
+	var pic := which
+	if state == "play" and orb_on("swapped"):
+		pic = "throw" if which == "jump" else "jump"    # D149: SWAPPED: the pictures trade places too
+	var bt = btn_tex.get(pic)
 	if bt == null:
-		bt = load("res://art/ui/%s.png" % ("btn_jump" if which == "jump" else "btn_hole"))
-		btn_tex[which] = bt
+		bt = load("res://art/ui/%s.png" % ("btn_jump" if pic == "jump" else "btn_hole"))
+		btn_tex[pic] = bt
 	if not (bt is Texture2D):
 		return
-	var since := float(Time.get_ticks_msec() - int(btn_press.get(which, -100000))) / 1000.0
-	var held := which == "jump" and jump_held() and state == "play"
+	var since := float(Time.get_ticks_msec() - int(btn_press.get(swap_act(which), -100000))) / 1000.0
+	var held := swap_act(which) == "jump" and jump_held() and state == "play"
 	var pk := clampf(1.0 - since / 0.16, 0.0, 1.0)
 	var sq := pk if not held else maxf(pk, 0.5)
 	var sz := r.size * Vector2(1.0 + 0.03 * sq, 1.0 - 0.07 * sq)
 	var c := r.get_center()
 	var col := Color(1, 1, 1, al)
-	if which == "throw" and state == "play" and recharge > 0.0:
+	if swap_act(which) == "throw" and state == "play" and recharge > 0.0:
 		col = Color(0.55, 0.55, 0.68, al * 0.85)
 	elif pk > 0.0 or held:
 		col = Color(1.15, 1.15, 1.2, minf(al * 1.25, 1.0))
+	if state == "play" and orb_fx == "swapped":
+		# D149: a purple glow on both buttons while SWAPPED (blinks in the warning seconds)
+		var wa := 1.0 if orb_on("swapped") else (0.5 + 0.5 * sin(float(Time.get_ticks_msec()) / 90.0))
+		var gsb := StyleBoxFlat.new()
+		gsb.bg_color = Color(0.78, 0.45, 1.0, 0.16 * wa)
+		gsb.border_color = Color(0.85, 0.6, 1.0, 0.85 * wa)
+		gsb.set_border_width_all(3)
+		gsb.set_corner_radius_all(int(r.size.y * 0.5))
+		draw_style_box(gsb, Rect2(c - r.size * 0.52, r.size * 1.04))
 	draw_texture_rect(bt, Rect2(c - sz * 0.5 + Vector2(0, 4.0 * sq), sz), false, col)
 	if not DisplayServer.is_touchscreen_available() and state == "play" and runs_done < FIRST_RUNS_HINTS + 2:
 		# PC, first runs: the key, small, above the button
