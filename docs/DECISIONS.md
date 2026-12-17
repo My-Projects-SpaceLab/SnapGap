@@ -736,7 +736,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 - **Pause:** also on Android's "app in background" (home, recent apps); the notification bar already paused.
 - **Replay:** 4.5 s before the crash (was 3.0).
 - **Not dimmed:** home and loading pictures back to normal (owner did not ask); the in-game hills stay 5% dimmer.
-- Android version code 3, name 1.0.1 (Play needs a higher code for each upload).
+- Android version code 4, name 1.0.2 (Play needs a higher code for each upload; code 2 was already used).
 - **Wide wall = one wider pillar** (owner): no more row of 2+ pillars. The left and right sides keep their
   shape; the middle of the stone repeats, mirrored each time so no join shows. Any look can be wide now.
   `WIDE_ONE_PILLAR = false` brings back the row.
