@@ -695,3 +695,25 @@ Master    from  7000 m  [29, 53, 77, 94]
   - Beats from the "edge" sections are not reused: their jumps start past the edge and even the Machine falls there.
   - Re-running `tools/make_chunks.py` rebuilds them (then set difficulty / stage again from a new test).
 - Checking tool: `godot --headless --path game -- --secsim=all|s3*|name --skill=N` plays each section on a loop at 8 / 10.5 / 13 m/s and prints passes and deaths.
+
+## D151 — Sharp walls at speed, walls by place, ice rock, red orb, replay after the hit, still background (2026-12-17, owner)
+- **Sharp at speed (most important):** the pillar pictures were ~3.4x bigger than on screen, so the game blended
+  smaller copies (soft). Now: pillars resized to shaft 112 px (near screen size) + light sharpening; lossless import
+  (their `.import` files are now in git); mipmap bias -0.5 (project setting) for crisper small pictures.
+  Camera and every world picture (`wrect`) snap to whole REAL screen pixels (after the window stretch), so a picture
+  sits on the same pixel grid each frame: no soft/sharp flicker while moving. Full-size cuts kept in `art_source/walls_new/cut_full/`.
+- **Walls by place:** new pillars only on land (base 0, both borders on land, not over a pit, not in the sea).
+  Bricks, bridges and the sea keep the old walls. Glass and gold walls keep their look.
+- **Fire drop wall:** on land the falling wall is the fire pillar (base planted at both borders when it lands);
+  elsewhere the old fire rock.
+- **Wall looks come in slowly:** sand_blue + vine at the start, then slime 350 m, lava_dark 700, brick_lava 1050,
+  wood_gold 1400 (newest shown more). From purple land on: each land's own mix. Loops every 7000 m.
+- **Ice rock** (owner's picture, star mark removed) replaces the black crystal hurdle; `hurdle_black.png` kept.
+- **Mystery Orb red** (`orb_mystery_red.png`; original kept) + red glow, chip and card while it spins.
+  Orb card lower during the count (y 0.33, was 0.24).
+- **Replay:** keeps recording 1.2 s after the hit (dizzy Gappi). The card waits until then. Slow motion from 1 s
+  before the hit to 0.35 s after, then normal speed. Zoom-in only in the last 2 s of the video.
+- **Still background:** hills, islands and sky no longer follow the camera zoom (speed, slow motion, close calls,
+  restarts) or the shake. Placed as in the start view; only scroll sideways.
+- **5% dimmer:** home picture, loading picture, in-game mushroom hills.
+- Checking tool: `--shot-dt=X` (pictures every X s).

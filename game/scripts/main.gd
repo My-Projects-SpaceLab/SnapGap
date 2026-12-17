@@ -116,6 +116,8 @@ var replay_buf: Array = []       # D149: the last seconds of the run (one light 
 var replay_t := 0.0
 var replay_tick := 0
 var replay_auto := false         # play it by itself before the card (SO CLOSE)
+var replay_after_t := 0.0        # D151: seconds recorded after the crash
+var replay_crash_s := -1.0       # D151: where the crash is in the recording (seconds), -1 = no crash in it
 var replay_drawing := false
 var replay_xf := Transform2D.IDENTITY   # D150: the world drawn small inside the replay card's video window
 var replay_card_tex: Texture2D
@@ -3073,9 +3075,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if state == "dead":
 		dead_t += real_dt
+		if replay_after_t <= Tuning.REPLAY_AFTER_S and replay_buf.size() > 0:
+			replay_after_t += real_dt                # D151: the dizzy moments after the hit go in the video
+			replay_record()
 
-		if replay_auto and dead_t > 0.55 and not tutorial and unlock_pending == "":
-			start_replay()
+		if replay_auto and not tutorial and unlock_pending == "":
+			# D151: the card waits while the dizzy moment is still being recorded, then the replay starts
+			dead_t = minf(dead_t, 0.55)
+			if replay_after_t > Tuning.REPLAY_AFTER_S or (dead_t >= 0.55 and replay_buf.size() < 20):
+				start_replay()
 			return
 		if (bot_on and not batch_on and shot_dir == "" and dead_t > 1.0) or (not test_tpl.is_empty() and dead_t > 0.6):
 			start_run()          # autopilot keeps playing
@@ -3118,8 +3126,11 @@ func _physics_process(delta: float) -> void:
 	var dt := real_dt * tscale
 
 	step(dt)
-	if state == "play" or (state == "dead" and dead_t == 0.0):
+	if state == "play":
+		replay_after_t = 0.0
 		replay_record()
+	elif state == "dead" and replay_after_t == 0.0:
+		replay_record()                          # the moment of the hit
 
 
 func step(dt: float) -> void:
@@ -4863,7 +4874,7 @@ func replay_record() -> void:
 	if tutorial or batch_on or shot_dir != "" and not OS.get_cmdline_user_args().has("--replaytest"):
 		return
 	replay_tick += 1
-	if replay_tick % Tuning.REPLAY_EVERY != 0 and state == "play":
+	if replay_tick % Tuning.REPLAY_EVERY != 0:
 		return                           # every 2nd tick is enough (light on phones and the web)
 	var snap := {}
 	for k in REPLAY_VARS:
@@ -4878,10 +4889,15 @@ func replay_record() -> void:
 	snap["particles"] = particles.duplicate(true)
 	snap["popups"] = popups.duplicate(true)
 	snap["fx"] = fx.duplicate(true)
+	snap["st"] = state
+	snap["dead_t"] = dead_t
+	snap["death_cause"] = death_cause
+	snap["death_wall"] = death_wall.duplicate(true)
 	replay_buf.append(snap)
-	var keep := int(Tuning.REPLAY_S * replay_rate())
-	while replay_buf.size() > keep:
-		replay_buf.pop_front()
+	if state == "play":                      # after the crash the recording only grows (the dizzy part)
+		var keep := int(Tuning.REPLAY_S * replay_rate())
+		while replay_buf.size() > keep:
+			replay_buf.pop_front()
 
 
 func replay_rate() -> float:
@@ -4892,27 +4908,52 @@ func replay_len_s() -> float:
 	return float(replay_buf.size()) / replay_rate()
 
 
-func replay_clock(t: float) -> float:
-	## replay time -> run time (seconds into the recording): normal speed, then slow motion for the
-	## last REPLAY_SLOW_S before the crash (eases down, no sudden change)
+func replay_find_crash() -> void:
+	replay_crash_s = -1.0
+	for i in replay_buf.size():
+		if String(replay_buf[i].get("st", "play")) == "dead":
+			replay_crash_s = float(i) / replay_rate()
+			return
+
+
+func replay_slow_span() -> Vector2:
+	## D151: the slow-motion part of the recording (seconds): from REPLAY_SLOW_S before the crash to
+	## a little after it. No crash in the recording: the last REPLAY_SLOW_S (as before).
 	var total := replay_len_s()
-	var fast := maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
-	if t <= fast:
+	var c := replay_crash_s if replay_crash_s >= 0.0 else total
+	var after := Tuning.REPLAY_SLOW_AFTER_S if replay_crash_s >= 0.0 else 0.0
+	return Vector2(maxf(c - Tuning.REPLAY_SLOW_S, 0.0), minf(c + after, total))
+
+
+func replay_clock(t: float) -> float:
+	## replay time -> run time (seconds into the recording): normal speed, slow motion around the crash,
+	## then normal speed again for the dizzy part after it
+	var total := replay_len_s()
+	var sp := replay_slow_span()
+	if t <= sp.x:
 		return t
-	var u := t - fast                                 # seconds into the slow part (replay time)
-	return minf(fast + u * Tuning.REPLAY_SLOW_SCALE, total)
+	var slow_len := (sp.y - sp.x) / Tuning.REPLAY_SLOW_SCALE
+	if t <= sp.x + slow_len:
+		return sp.x + (t - sp.x) * Tuning.REPLAY_SLOW_SCALE
+	return minf(sp.y + (t - sp.x - slow_len), total)
+
+
+func replay_is_slow() -> bool:
+	var sp := replay_slow_span()
+	return replay_t > sp.x and replay_t <= sp.x + (sp.y - sp.x) / Tuning.REPLAY_SLOW_SCALE
 
 
 func replay_duration() -> float:
 	var total := replay_len_s()
-	var fast := maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
-	return fast + (total - fast) / Tuning.REPLAY_SLOW_SCALE + Tuning.REPLAY_HOLD_S
+	var sp := replay_slow_span()
+	return sp.x + (sp.y - sp.x) / Tuning.REPLAY_SLOW_SCALE + (total - sp.y) + Tuning.REPLAY_HOLD_S
 
 
 func start_replay() -> void:
 	if replay_buf.size() < 20:
 		return
 	replay_auto = false
+	replay_find_crash()
 	state = "replay"
 	replay_t = 0.0
 
@@ -4951,11 +4992,22 @@ func draw_replay() -> void:
 	popups = a["popups"]
 	fx = a["fx"]
 	state = "play"
+	var keep_dead_t := dead_t
+	var keep_cause := death_cause
+	var keep_wall := death_wall
+	if String(a.get("st", "play")) == "dead":
+		state = "dead"                               # D151: the dizzy moments after the hit
+		dead_t = float(a["dead_t"])
+		death_cause = String(a["death_cause"])
+		death_wall = a["death_wall"]
 	replay_drawing = true
 	replay_xf = replay_video_xf(view())
 	draw_world_and_hud()
 	replay_drawing = false
 	state = keep_state
+	dead_t = keep_dead_t
+	death_cause = keep_cause
+	death_wall = keep_wall
 	objs = keep_objs
 	particles = keep_particles
 	popups = keep_popups
@@ -5013,9 +5065,8 @@ func replay_video_xf(v: Dictionary) -> Transform2D:
 	var side := size.y * 0.8
 	var fall := minf(maxf(0.0, -ry) * float(v["ppm"]), side * 0.4)     # a fall into a pit stays in the picture
 	var src := Rect2(Vector2(Tuning.RUNNER_FRAC * size.x - side * 0.2, float(v["gy"]) - side * 0.68 + fall), Vector2(side, side * hole.size.y / hole.size.x))
-	var total := replay_len_s()
-	var slow_at := maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
-	var z := clampf((replay_t - slow_at) / 0.6, 0.0, 1.0)
+	var zoom_at := maxf(replay_duration() - Tuning.REPLAY_HOLD_S - Tuning.REPLAY_ZOOM_S, 0.0)
+	var z := clampf((replay_t - zoom_at) / 0.6, 0.0, 1.0)     # D151 owner: zoom only in the last 2 s
 	z = z * z * (3.0 - 2.0 * z)
 	if z > 0.0:
 		var a := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + 0.5)          # Gappi
@@ -5070,8 +5121,7 @@ func draw_replay_card(size: Vector2) -> void:
 	draw_rect(Rect2(0, hole.position.y, hole.position.x, hole.size.y), dark)
 	draw_rect(Rect2(hole.end.x, hole.position.y, size.x - hole.end.x, hole.size.y), dark)
 	# in the window: the logo (bottom right), SLOW MOTION, the time bar
-	var total := replay_len_s()
-	var slow := replay_t > maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
+	var slow := replay_is_slow()                       # D151: slow around the crash only
 	var done := replay_t >= replay_duration() - 0.01
 	if replay_logo_tex != null:
 		var lw := hole.size.x * 0.30
@@ -6208,13 +6258,17 @@ func draw_background(v: Dictionary) -> void:
 	## bob (30%), hills (20%) just behind the ground line
 	## D93: the background moves by how far you ran THIS frame (at today's zoom). It used to be
 	## distance x zoom, so a zoom change after a speed-up slid the whole background back.
+	## D151 owner: the background is still: it does not follow the camera's zoom (speed, slow motion,
+	## close calls, a new run) or the shake. It is placed as in the start view and only scrolls sideways.
+	var size: Vector2 = v["size"]
+	var ppm0 := size.y / Tuning.ZOOM_NEAR_H
 	var cam := float(v["cam"])
 	var dcam := cam - bg_last_cam
 	if absf(dcam) < 5.0:                 # a new run / jump to a zone: no slide
-		bg_px += dcam * float(v["ppm"])
+		bg_px += dcam * ppm0
 	bg_last_cam = cam
-	var size: Vector2 = v["size"]
-	var gy: float = v["gy"]
+	var gy: float = round(size.y - Tuning.VIEW_BELOW_M * ppm0)
+	wxf(Vector2.ZERO)                    # no shake on the far background
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.07, 0.06, 0.16))
 	draw_tiled_layer(v, wtex["bg_sky"], 0.03, 0.0, size.y)
 	draw_fx(size, false)
@@ -6237,11 +6291,12 @@ func draw_background(v: Dictionary) -> void:
 	# hills, bottom tucked behind the ground
 	var hh := size.y * 0.42
 	# owner (option D): the mushroom mountains step back 15% so the track, walls and coins stand out
-	draw_tiled_layer(v, wtex["bg_hills"], 0.12, gy - hh + size.y * 0.06, hh, Color(0.85, 0.85, 0.85))   # owner: slower (was 0.2)
+	draw_tiled_layer(v, wtex["bg_hills"], 0.12, gy - hh + size.y * 0.06, hh, Color(0.81, 0.81, 0.81))   # D151: 5% dimmer   # owner: slower (was 0.2)
 	# D148 owner: the hills' dark foot goes on down to the bottom (at the sea there is no far water band
 	# any more: only the hills, then the waves)
 	var hb := gy + size.y * 0.06
-	draw_rect(Rect2(0, hb - 1.0, size.x, size.y - hb + 1.0), Color(21.0 / 255.0, 24.6 / 255.0, 49.8 / 255.0) * Color(0.85, 0.85, 0.85))
+	draw_rect(Rect2(0, hb - 1.0, size.x, size.y - hb + 1.0), Color(21.0 / 255.0, 24.6 / 255.0, 49.8 / 255.0) * Color(0.81, 0.81, 0.81))
+	wxf(shake_off)
 
 
 func draw_fx(size: Vector2, sparkles: bool) -> void:
@@ -6647,6 +6702,8 @@ const PILLARS := {                 # D151: pictures resized near their size on s
 	"slime": ["pillar_slime", 95, 207, 36, 631], "sand_blue": ["pillar_sand_blue", 85, 197, 32, 565],
 	"fire_chain": ["pillar_fire_chain", 85, 197, 32, 654],
 }
+const PILLAR_ORDER := ["sand_blue", "vine", "slime", "lava_dark", "brick_lava", "wood_gold"]   # D151: the order they come in
+const PILLAR_NEW_M := 350.0        # D151 owner: a new wall look every 300-400 m
 const PILLAR_POOL := {             # which pictures each land / material mixes (a different mix per region)
 	"frost": ["sand_blue", "vine", "sand_blue", "slime"], "purple": ["vine", "slime", "lava_dark", "vine"],
 	"tile": ["brick_lava", "lava_dark", "sand_blue", "brick_lava"], "red": ["fire_chain", "lava_dark"], "wood": ["wood_gold"],
@@ -6679,6 +6736,13 @@ func pillar_for(o: Dictionary) -> String:
 	var pool: Array = PILLAR_POOL.get(mat, [])
 	if mat == "brick":
 		pool = PILLAR_POOL.get(Tuning.land_at(float(o["x"]) - origin), PILLAR_POOL["frost"])
+		# D151 owner: new wall looks come in slowly: 2 at the start, one more every PILLAR_NEW_M,
+		# then the land's own mix (later lands and every loop: all of them)
+		var n_open := 2 + int(fposmod(float(o["x"]) - origin, Tuning.LAND_LOOP_M) / PILLAR_NEW_M)
+		var open := PILLAR_ORDER.slice(0, mini(n_open, PILLAR_ORDER.size()))
+		if open.size() < PILLAR_ORDER.size():
+			pool = open.duplicate()
+			pool.append(open[open.size() - 1])        # the newest look shows up more (you notice it)
 	if float(o["w"]) > 1.0 and mat == "brick":
 		pool = pool.filter(func(k): return k in ["sand_blue", "brick_lava", "slime", "lava_dark"])   # wide: masonry rows read as one wall
 		if pool.is_empty():

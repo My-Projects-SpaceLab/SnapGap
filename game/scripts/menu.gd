@@ -424,7 +424,7 @@ func draw_loading() -> void:
 	var s: Vector2 = get_viewport_rect().size
 	if tex.has("bg_loading"):
 		var cr = cover(tex["bg_loading"])
-		draw_texture_rect(tex["bg_loading"], cr, false)
+		draw_texture_rect(tex["bg_loading"], cr, false, Color(0.95, 0.95, 0.95))   # D151 owner: 5% dimmer
 		var k = cr.size.x / tex["bg_loading"].get_size().x
 		var t = float(Time.get_ticks_msec()) / 1000.0
 		var spots = [Vector2(770, 330), Vector2(1080, 300), Vector2(700, 520), Vector2(1110, 560), Vector2(860, 250),
@@ -491,7 +491,7 @@ func draw_home() -> void:
 	var t = float(Time.get_ticks_msec()) / 1000.0
 	if tex.has("bg_home"):
 		var cr = cover(tex["bg_home"])
-		draw_texture_rect(tex["bg_home"], cr, false)
+		draw_texture_rect(tex["bg_home"], cr, false, Color(0.95, 0.95, 0.95))   # D151 owner: 5% dimmer
 		var k = cr.size.x / tex["bg_home"].get_size().x
 		var foot = cr.position + Vector2(235, 493) * k
 		var g = form_tex("stand", m.skin)

@@ -31,7 +31,15 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
-### 0. Owner tests (D150)
+### 0. Owner tests (D151)
+- Run fast and watch the walls and obstacles: clear and sharp, no soft flicker? (compare with the ground)
+- Land walls = new pillars; on bricks / bridges / sea = old walls. Falling wall on land = fire pillar, fits the ground.
+- Wall looks: 2 at the start, a new one about every 350 m.
+- Ice rock instead of the black crystal. Red Mystery Orb; its card a little lower during the count.
+- Crash: Gappi's dizzy moment plays live, then the replay shows it too; zoom only at the end.
+- Slow motion / close call / restart: the hills stay still. Home + loading + hills 5% dimmer.
+
+### 0a. Owner tests (D150)
 - [ ] Mystery Orb count: 3 ("?" spins), 2 (what you got), 1, GO. Calm before and after OK? First orb at 600 m.
   Dev keys: **O** = each orb effect in turn, **U** = start at 560 m.
 - [ ] Blackout with the violet belly light.
