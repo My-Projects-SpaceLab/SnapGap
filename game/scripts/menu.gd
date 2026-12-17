@@ -533,7 +533,8 @@ func draw_home() -> void:
 				var gs3 = psz * 1.18 * 124.0 / 98.0
 				draw_texture_rect(gt, Rect2(pc - Vector2(gs3, gs3) * 0.5, Vector2(gs3, gs3)), false, Color(1, 1, 1, pa))
 		txt("PLAY", pc + Vector2(0, 2), int(48 * m.play_scale()), 7, Color(1, 1, 1, pa))
-		draw_next_goal(pc + Vector2(0, psz * 0.79 + 8.0 * m.play_scale()), pa)   # D149: below the gold rings (top edge)
+		if m.state == "ready":                  # D150: not under an open page (it slid under Settings)
+			draw_next_goal(pc + Vector2(0, psz * 0.79 + 8.0 * m.play_scale()), pa)   # D149: below the gold rings (top edge)
 	draw_top_bar(t)
 	draw_rail()
 	if m.news_on() and not m.daily_visible():

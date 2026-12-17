@@ -117,6 +117,11 @@ var replay_t := 0.0
 var replay_tick := 0
 var replay_auto := false         # play it by itself before the card (SO CLOSE)
 var replay_drawing := false
+var replay_xf := Transform2D.IDENTITY   # D150: the world drawn small inside the replay card's video window
+var replay_card_tex: Texture2D
+var replay_hold_t := 0.0
+var replay_logo_tex: Texture2D
+var replay_face_tex: Texture2D
 var replay_gap := 0.0            # metres short of the record (0 = not a near miss)
 var coins_run := 0
 var run_ad_bonus := 0           # D113: Extra Life coins in this run (no Lucky Coins on them)
@@ -1652,7 +1657,8 @@ func touch_down(index: int, pos: Vector2) -> void:
 		"edit":
 			edit_start(index, pos)
 		"replay":
-			end_replay()                     # D149: tap = skip the replay
+			if not replay_card_rect(get_viewport_rect().size).has_point(pos):
+				end_replay()                 # D150: tap outside the card = back to the game over card
 		"dead":
 			# step 1: tap anywhere (not on a button, not on the card) = run again
 			if can_retry() and (dead_t < 0.6 or not dead_panel().grow(-10).has_point(pos)):
@@ -1714,6 +1720,12 @@ func ui_buttons() -> Array:
 	var cy := size.y * 0.5
 	var out := []
 	match state:
+		"replay":
+			# D150: the Instant Replay card: its buttons are part of the owner's frame picture
+			out.append({"id": "replay_back", "rect": replay_fr(size, Rect2(75, 1134, 182, 64)), "label": ""})
+			out.append({"id": "play_again", "rect": replay_fr(size, Rect2(278, 1134, 200, 64)), "label": ""})
+			out.append({"id": "share", "rect": replay_fr(size, Rect2(500, 1134, 184, 64)), "label": ""})
+			out.append({"id": "replay_again", "rect": replay_fr(size, Rect2(78, 297, 600, 611)), "label": ""})
 		"play":
 			out.append({"id": "pause", "rect": Rect2(size.x - 78, 18, 58, 58), "label": ""})
 		"ready", "shop", "packs", "skins", "trophies", "challenges", "settings":
@@ -2438,6 +2450,10 @@ func ui_press(id: String) -> void:
 			share_score()
 		"replay_run":
 			start_replay()                   # D149: watch the last seconds again
+		"replay_back":
+			end_replay()
+		"replay_again":
+			replay_t = 0.0                   # D150: tap the video = watch it again
 		"home_ad":
 			if home_ads_left() > 0 and ads_ok():
 				ads.show_rewarded("home_coins", _after_home_ad)
@@ -3028,6 +3044,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if state == "dead":
 		dead_t += real_dt
+
 		if replay_auto and dead_t > 0.55 and not tutorial and unlock_pending == "":
 			start_replay()
 			return
@@ -4565,6 +4582,8 @@ func update_world_xf(size: Vector2) -> void:
 	var c := size * 0.5
 	var sc := Vector2(sx, sy)
 	world_xf = Transform2D(0.0, sc, 0.0, c - c * sc)
+	if replay_drawing:
+		world_xf = replay_xf * world_xf
 	world_flip = sx < 0.999 or sy < 0.999
 	cur_xf = world_xf
 
@@ -4848,6 +4867,7 @@ func draw_replay() -> void:
 	fx = a["fx"]
 	state = "play"
 	replay_drawing = true
+	replay_xf = replay_video_xf(view())
 	draw_world_and_hud()
 	replay_drawing = false
 	state = keep_state
@@ -4857,6 +4877,7 @@ func draw_replay() -> void:
 	fx = keep_fx
 	for k in REPLAY_VARS:
 		set(k, keep[k])
+	draw_replay_card(get_viewport_rect().size)    # D150 (the old cinema bars: draw_replay_overlay)
 
 
 func draw_replay_overlay(size: Vector2) -> void:
@@ -4880,6 +4901,127 @@ func draw_replay_overlay(size: Vector2) -> void:
 		text(title, Vector2(size.x * 0.5, size.y * 0.24), int(46 * pop), Color(1.0, 0.84, 0.42, k))
 		if replay_gap > 0.0:
 			text("%d m from your record" % int(ceil(replay_gap)), Vector2(size.x * 0.5, size.y * 0.24 + 44), 20, Color(1, 1, 1, 0.85 * k))
+
+
+const REPLAY_FRAME := Vector2(756, 1344)       # D150: the owner's card picture (art/ui/replay_card.png)
+const REPLAY_HOLE := Rect2(78, 297, 600, 611)  # ...its video window (cut out)
+
+
+func replay_card_rect(size: Vector2) -> Rect2:
+	var h := size.y - 16.0
+	var w := h * REPLAY_FRAME.x / REPLAY_FRAME.y
+	return Rect2(Vector2((size.x - w) * 0.5, 8.0), Vector2(w, h))
+
+
+func replay_fr(size: Vector2, r: Rect2) -> Rect2:
+	## a rectangle on the frame picture -> on the screen
+	var cr := replay_card_rect(size)
+	var k := cr.size.y / REPLAY_FRAME.y
+	return Rect2(cr.position + r.position * k, r.size * k)
+
+
+func replay_video_xf(v: Dictionary) -> Transform2D:
+	## the part of the screen around Gappi (a square, a little more ahead than behind) -> the video window
+	var size: Vector2 = v["size"]
+	var hole := replay_fr(size, REPLAY_HOLE)
+	var side := size.y * 0.8
+	var fall := minf(maxf(0.0, -ry) * float(v["ppm"]), side * 0.4)     # a fall into a pit stays in the picture
+	var src := Rect2(Vector2(Tuning.RUNNER_FRAC * size.x - side * 0.2, float(v["gy"]) - side * 0.68 + fall), Vector2(side, side * hole.size.y / hole.size.x))
+	var k := hole.size.x / src.size.x
+	return Transform2D(0.0, Vector2(k, k), 0.0, hole.position - src.position * k)
+
+
+func replay_txt(s2: String, c: Vector2, sz: int, col: Color, outline := 5) -> void:
+	var w := font.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x
+	var p := Vector2(c.x - w * 0.5, c.y + sz * 0.35)
+	draw_string_outline(font, p, s2, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, outline, Color(0.08, 0.03, 0.16, col.a))
+	draw_string(font, p, s2, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, col)
+
+
+func replay_fit(s2: String, sz: int, max_w: float) -> int:
+	## a font size that fits max_w (never wider than its box)
+	while sz > 10 and font.get_string_size(s2, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > max_w:
+		sz -= 1
+	return sz
+
+
+func draw_replay_card(size: Vector2) -> void:
+	## D150 owner: the Instant Replay card (the owner's frame): the last seconds play in its window,
+	## slowing down at the end; the SnapGap logo marks it as ours. Back / Play Again / Share.
+	if replay_card_tex == null:
+		replay_card_tex = load("res://art/ui/replay_card.png")
+		var lp := "res://art/ui/logo_sharp.png" if ResourceLoader.exists("res://art/ui/logo_sharp.png") else "res://art/ui/logo.png"
+		replay_logo_tex = load(lp)
+		replay_face_tex = load("res://art/ui/dizzy.png")
+	var cr := replay_card_rect(size)
+	var k := cr.size.y / REPLAY_FRAME.y
+	var hole := replay_fr(size, REPLAY_HOLE)
+	# dark all around the window (the world was drawn small inside it)
+	var dark := Color(0.025, 0.015, 0.07, 1.0)
+	draw_rect(Rect2(0, 0, size.x, hole.position.y), dark)
+	draw_rect(Rect2(0, hole.end.y, size.x, size.y - hole.end.y), dark)
+	draw_rect(Rect2(0, hole.position.y, hole.position.x, hole.size.y), dark)
+	draw_rect(Rect2(hole.end.x, hole.position.y, size.x - hole.end.x, hole.size.y), dark)
+	# in the window: the logo (bottom right), SLOW MOTION, the time bar
+	var total := replay_len_s()
+	var slow := replay_t > maxf(total - Tuning.REPLAY_SLOW_S, 0.0)
+	var done := replay_t >= replay_duration() - 0.01
+	if replay_logo_tex != null:
+		var lw := hole.size.x * 0.30
+		var lh := lw * float(replay_logo_tex.get_height()) / float(replay_logo_tex.get_width())
+		draw_texture_rect(replay_logo_tex, Rect2(hole.end - Vector2(lw + 10.0, lh + 12.0), Vector2(lw, lh)), false, Color(1, 1, 1, 0.85))
+	if slow and not done:
+		replay_txt("SLOW MOTION", Vector2(hole.position.x + 78.0, hole.position.y + 26.0), 13, Color(1.0, 0.84, 0.42, 0.95), 4)
+	var frac := clampf(replay_t / maxf(replay_duration(), 0.01), 0.0, 1.0)
+	var bar := Rect2(hole.position.x + 14.0, hole.end.y - 9.0, hole.size.x - 28.0, 3.0)
+	draw_rect(bar, Color(1, 1, 1, 0.2))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), Color(0.55, 0.9, 1.0, 0.9))
+	if done:
+		# watch again: a soft play sign in the middle of the window
+		draw_rect(hole, Color(0, 0, 0, 0.25))
+		var pc := hole.get_center()
+		draw_circle(pc, 26.0, Color(0.05, 0.03, 0.12, 0.7))
+		draw_arc(pc, 26.0, 0.0, TAU, 40, Color(0.55, 0.9, 1.0, 0.8), 2.0, true)
+		draw_colored_polygon(PackedVector2Array([pc + Vector2(-8, -12), pc + Vector2(13, 0), pc + Vector2(-8, 12)]), Color.WHITE)
+	# the frame on top
+	draw_texture_rect(replay_card_tex, cr, false)
+	var gold := Color(1.0, 0.86, 0.5)
+	var soft := Color(1.0, 0.96, 0.9, 0.9)
+	var mm := maxi(int(run_m()), 0)
+	var close := replay_gap > 0.0
+	# ribbon + the tab under it
+	replay_txt("INSTANT REPLAY", cr.position + Vector2(378, 146) * k, replay_fit("INSTANT REPLAY", int(44 * k), 330 * k), gold, 6)
+	var sub := "SO CLOSE!" if close else "THE MOMENT"
+	replay_txt(sub, cr.position + Vector2(378, 203) * k, int(24 * k), soft, 4)
+	# REC tab (blinks while it plays) and the right tab: SNAPGAP + the distance
+	var on := not done and fmod(float(Time.get_ticks_msec()) / 500.0, 2.0) < 1.0
+	draw_circle(cr.position + Vector2(108, 271) * k, 9.0 * k, Color(0.15, 0.05, 0.1) if not on else Color(1.0, 0.25, 0.3))
+	replay_txt("REC" if not done else "END", cr.position + Vector2(146, 271) * k, int(24 * k), Color(1.0, 0.45, 0.5) if not done else soft, 3)
+	var tag := "SNAPGAP  ·  %s m" % str(mm)
+	replay_txt(tag, cr.position + Vector2(548, 271) * k, replay_fit(tag, int(24 * k), 215 * k), soft, 3)
+	# the story panel: Gappi in the circle, a true line about the run
+	if replay_face_tex != null:
+		var fc := cr.position + Vector2(121, 1027) * k
+		var fs2 := 74.0 * k
+		draw_texture_rect(replay_face_tex, Rect2(fc - Vector2(fs2, fs2) * 0.5, Vector2(fs2, fs2)), false)
+	replay_txt("SO CLOSE" if close else "YOUR RUN", cr.position + Vector2(378, 957) * k, int(24 * k), gold, 3)
+	var line1 := ("Only %s m from your best!" % str(int(ceil(replay_gap)))) if close else ("%s m this run" % str(mm))
+	if not close and new_best_run:
+		line1 = "New best: %s m!" % str(mm)
+	var tx := cr.position.x + 196.0 * k
+	var tw := 460.0 * k
+	var l1 := replay_fit(line1, int(34 * k), tw)
+	draw_string_outline(font, Vector2(tx, cr.position.y + 1030.0 * k), line1, HORIZONTAL_ALIGNMENT_LEFT, -1, l1, 4, Color(0.08, 0.03, 0.16))
+	draw_string(font, Vector2(tx, cr.position.y + 1030.0 * k), line1, HORIZONTAL_ALIGNMENT_LEFT, -1, l1, Color.WHITE)
+	var line2 := "Best %s m  ·  Coins %d" % [str(int(best_m)), coins_run]
+	draw_string(font, Vector2(tx, cr.position.y + 1068.0 * k), line2, HORIZONTAL_ALIGNMENT_LEFT, -1, replay_fit(line2, int(24 * k), tw), Color(0.82, 0.78, 0.95))
+	# the three buttons (pictures in the frame; words here)
+	replay_txt("BACK", cr.position + Vector2(160, 1165) * k, int(30 * k), Color.WHITE, 4)
+	replay_txt("PLAY AGAIN", cr.position + Vector2(348, 1165) * k, replay_fit("PLAY AGAIN", int(30 * k), 118 * k), Color.WHITE, 4)
+	replay_txt("SHARE", cr.position + Vector2(590, 1165) * k, int(30 * k), Color.WHITE, 4)
+	# the fire bar at the bottom
+	var foot := "Tap the video to watch again" if done else "Tap outside the card to skip"
+	replay_txt(foot, cr.position + Vector2(390, 1248) * k, replay_fit(foot, int(22 * k), 420 * k), Color(1, 1, 1, 0.75), 3)
 
 
 func obstacle_soon(sec: float) -> bool:
@@ -5149,7 +5291,12 @@ func _process(delta: float) -> void:
 	if state == "replay":
 		replay_t += delta
 		if replay_t >= replay_duration():
-			end_replay()
+			replay_t = replay_duration()      # D150: the card stays (last frame); its buttons decide
+			replay_hold_t += delta
+			if shot_dir != "" and replay_hold_t > 1.3:
+				end_replay()                  # checking tool: one picture of the held card, then on
+		else:
+			replay_hold_t = 0.0
 	if shot_dir != "":
 		shots(delta)
 	# A17: on PC the mouse cursor hides while you play (it is back in every menu)
@@ -5450,7 +5597,7 @@ func shots(delta: float) -> void:
 	var due := false
 	if state == "play" and fmod(shot_t, 1.2) < delta:
 		due = true
-	if state == "replay" and fmod(replay_t, 0.6) < delta:
+	if state == "replay" and (fmod(replay_t, 0.6) < delta or (replay_hold_t > 1.0 and replay_hold_t - delta <= 1.0)):
 		due = true
 	if state == "dead" and OS.get_cmdline_user_args().has("--revive") and dead_t > 0.6 and lives_used == 0:
 		revive()                           # checking tool: the extra life (pictures follow every 1.2 s)
@@ -5745,7 +5892,7 @@ func draw_world_and_hud() -> void:
 	cur_xf = Transform2D.IDENTITY
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 	if replay_drawing:
-		draw_replay_overlay(size)
+		pass                              # D150: draw_replay() puts the Instant Replay card on top
 	else:
 		draw_hud(v)
 
