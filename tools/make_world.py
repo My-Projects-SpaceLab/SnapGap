@@ -19,10 +19,10 @@ from cut_objects import objects  # noqa: E402
 from cutout import components, fill_holes  # noqa: E402
 
 SRC = os.path.join(HERE, "..", "art_source")
-OUT = os.path.join(HERE, "..", "game", "art", "world")
+OUT = os.environ.get("SNAPGAP_OUT", os.path.join(HERE, "..", "game", "art", "world"))   # D151: or a test folder
 
 
-PX_PER_M = 200.0     # D87: HD pictures keep more detail (big screens, close zoom)
+PX_PER_M = float(os.environ.get("SNAPGAP_PX", "200"))   # D87: 200; D151: 300 for the hd/ set (2K / 4K)
 DRAWN_H_M = {        # how tall each picture is drawn in the game (metres)
     "wall_stone": 3.03, "wall_wood": 0.74, "wall_lava": 1.06, "wall_drop": 3.2,
     "hole_ring": 1.6, "hole_swirl": 1.2, "hole_tunnel": 1.4, "coin_*": 0.4, "power_*": 0.9,

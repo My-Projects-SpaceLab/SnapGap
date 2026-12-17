@@ -717,3 +717,23 @@ Master    from  7000 m  [29, 53, 77, 94]
   restarts) or the shake. Placed as in the start view; only scroll sideways.
 - **5% dimmer:** home picture, loading picture, in-game mushroom hills.
 - Checking tool: `--shot-dt=X` (pictures every X s).
+
+## D152 — HD set everywhere, flower-vine wood wall, fewer glass walls, Guide, pause on background (2026-12-17, owner)
+- **Top quality on every screen (owner):** `game/art/world/hd/` holds big copies (~300 px per metre: sharp up to 4K)
+  with the same names and shapes as `game/art/world/`. The game loads them on every screen, phones too
+  (`art_hd()`; `--sd` = the old set, checking tool). Smaller screens use the sharp Lanczos mipmaps.
+  - In hd/: all pillar walls (full cuts), ice rock, coins, crystal / thorn / egg / black hurdles, power-ups,
+    old stone / lava / wood walls (`SNAPGAP_OUT=... SNAPGAP_PX=300 python3 tools/make_world.py`), and the
+    blackout / gold rush / mystery (red) orbs from `art_source/orb/`.
+  - Not bigger yet (the source art is already at its full size): ground, jelly, log, springs, holes, bricks,
+    the swapped / speed / upside orbs (their sources have a fake grey checker background). Gappi: 128 px per metre;
+    a 256 px set needs the sprite, skin, form and crown tools re-run together (next step, carefully).
+- **Wood wall = flower-vine pillar** (owner's picture, `pillar_vine_bloom`); the old wood_gold pillar is kept but not used.
+- **Fewer glass walls on land:** glass groups 0.35 (was 1.0); from stage 2, about half the glass walls standing on
+  land in sections become normal walls (same place and width).
+- **Guide** (Settings, 4th tab): one card per wall, obstacle, pick-up, power-up and the orb: picture, group,
+  how it works, a small story. Ids `guide_<group>_<name>`; text in `GUIDE` (main.gd).
+- **Pause:** also on Android's "app in background" (home, recent apps); the notification bar already paused.
+- **Replay:** 4.5 s before the crash (was 3.0).
+- **Not dimmed:** home and loading pictures back to normal (owner did not ask); the in-game hills stay 5% dimmer.
+- Android version code 3, name 1.0.1 (Play needs a higher code for each upload).

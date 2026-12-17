@@ -31,7 +31,14 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
-### 0. Owner tests (D151)
+### 0. Owner tests (D152)
+- Play on the phone and the PC (full screen): walls, coins, hurdles, power-ups, orbs sharp at every speed?
+- Wood wall = the flower-vine pillar. Fewer glass walls on land.
+- Settings > Guide: every card readable, pictures right?
+- Pull the notification bar / press home: the game pauses.
+- Gappi HD set (256 px per metre): next step, ask before.
+
+### 0-1. Owner tests (D151)
 - Run fast and watch the walls and obstacles: clear and sharp, no soft flicker? (compare with the ground)
 - Land walls = new pillars; on bricks / bridges / sea = old walls. Falling wall on land = fire pillar, fits the ground.
 - Wall looks: 2 at the start, a new one about every 350 m.

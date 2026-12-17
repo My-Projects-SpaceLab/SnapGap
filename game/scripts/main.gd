@@ -627,10 +627,13 @@ func load_world_art() -> void:
 			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea", "sea_clean",
 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
 			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate",
-			"pillar_vine", "pillar_lava_dark", "pillar_wood_gold", "pillar_brick_lava", "pillar_slime", "pillar_sand_blue", "pillar_fire_chain"]:
-		var tex = load("res://art/world/%s.png" % n)
+			"pillar_vine", "pillar_lava_dark", "pillar_wood_gold", "pillar_brick_lava", "pillar_slime", "pillar_sand_blue", "pillar_fire_chain", "pillar_vine_bloom"]:
+		var file: String = n
 		if n == "orb_mystery" and ResourceLoader.exists("res://art/world/orb_mystery_red.png"):
-			tex = load("res://art/world/orb_mystery_red.png")   # D151 owner: the Mystery Orb is red (original kept)
+			file = "orb_mystery_red"                        # D151 owner: the Mystery Orb is red (original kept)
+		var tex = load("res://art/world/%s.png" % file)
+		if art_hd() and ResourceLoader.exists("res://art/world/hd/%s.png" % file):
+			tex = load("res://art/world/hd/%s.png" % file)    # D151 owner: top quality on every screen (art/world/hd/)
 		if tex is Texture2D:
 			wtex[n] = smooth_tex(tex)
 	# D89: each land's own dark colour under it (tools/make_world.py)
@@ -645,6 +648,12 @@ func load_world_art() -> void:
 				land_soil[k] = Color(c[0], c[1], c[2])
 	# D88: pictures drawn smaller than they are use their smaller copies (clean, not grainy)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+
+func art_hd() -> bool:
+	## D151 owner: the big pictures (art/world/hd/, ~300 px per metre: sharp up to 4K) on every screen,
+	## phones too. Smaller screens use their sharp smaller copies (mipmaps), so they stay clean.
+	return not OS.get_cmdline_user_args().has("--sd")     # checking tool: --sd = the old smaller set
 
 
 func smooth_tex(tex: Texture2D) -> Texture2D:
@@ -1410,6 +1419,12 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 				var cb2 := Placement.make_block(x, float(it["w"]) * sc, y - brick_t, y, false)
 				cb2["crumble"] = true
 				objs.append(cb2)
+			"glass" when absf(y) < 0.01 and Tuning.stage_index(x - origin) >= 2 and absi(int(x * 3.0)) % 2 == 0 and not test_tpl.has("keep_glass"):
+				# D151 owner: fewer glass walls on land: about half become a normal wall (same place, same width)
+				var gb := Placement.make_wall(x, "brick", st["brick_open_m"], false, float(it["w"]))
+				gb["base"] = y
+				last_wall_end = maxf(last_wall_end, x + float(gb["w"]))
+				objs.append(gb)
 			"glass":
 				var gl := Placement.make_wall(x, "glass", -1.0, false, float(it["w"]))
 				gl["base"] = y
@@ -1728,7 +1743,8 @@ func toggle_pause() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
+			or what == NOTIFICATION_APPLICATION_PAUSED:     # D151: notification bar, home, recent apps
 		if state == "play":
 			state = "pause"
 		jump_fingers.clear()
@@ -1974,7 +1990,7 @@ func rail_tabs() -> Array:
 				t2.append(tb[1])
 			return t2
 		"settings":
-			return ["Game", "Controls", "About"]
+			return ["Game", "Controls", "About", "Guide"]
 	return []
 
 
@@ -2004,8 +2020,13 @@ func rail_tab_rects() -> Array:
 
 
 func settings_tab_rows(tab: int) -> Array:
-	## D142: the same rows as before, in three groups
+	## D142: the same rows as before, in three groups (D151: + the Guide)
 	match tab:
+		3:
+			var g := []
+			for it in GUIDE:
+				g.append([it[0], it[1]])
+			return g
 		0:
 			var r := [["set_sound", "Sound"], ["set_music", "Music"], ["set_vib", "Vibration"], ["set_tough", "Tough talk"], ["set_lang", "Language"]]
 			if dev_ok():
@@ -2025,6 +2046,48 @@ func settings_tab_rows(tab: int) -> Array:
 	r3.append(["set_terms", "Terms of use"])
 	return r3
 
+
+# D151 owner: the Guide (Settings): every wall, obstacle and power-up: its picture, how it works, a small story
+const GUIDE := [
+	["guide_wall_stone", "Stone Wall", "pillar_sand_blue", "Walls stand on your path. Tap HOLE to open a galaxy hole in the wall, then run through before it closes. Throw it just in time for a PERFECT.",
+		"The old towers of the Gap were built to keep runners out. Gappi's belly holds a tiny galaxy, and it opens any stone."],
+	["guide_wall_glass", "Glass Wall", "wall_glass", "A thin wall of frozen light. Its hole never closes, so open it early and run through calm. A good place to catch your breath.",
+		"Starlight that fell and froze. It still shines for every runner who passes."],
+	["guide_wall_vine", "Vine Wall", "pillar_vine_bloom", "A thick wall wrapped in old vines. Its hole closes sooner, so open it early and keep running. Stop inside and you get stuck.",
+		"The vines grew for a hundred years. Their flowers glow brighter when Gappi runs by."],
+	["guide_wall_lava", "Lava Wall", "pillar_lava_dark", "Thin, but its hole snaps shut fast. Throw your hole late, close to the wall. A late throw is often a PERFECT.",
+		"Lava from the deep Gap. It does not like to stay open."],
+	["guide_wall_falling", "Falling Wall", "pillar_fire_chain", "It falls from the sky before you reach it. Its shadow on the ground shows where. You can open it only after it lands.",
+		"A fire tower that sleeps in the clouds. It wakes up when it hears small feet."],
+	["guide_wall_wide", "Wide Wall", "pillar_brick_lava", "A row of towers. Its hole is a tunnel and stays open longer. Run through without stopping: be out before it closes.",
+		"The builders of the Gap made their walls wider every year. Gappi only ran faster."],
+	["guide_obstacle_hurdle", "Hurdles", "hurdle_ice", "Ice rocks, crystals and jelly on the ground. Jump over them. Touching one ends the run.",
+		"The ice rocks grow in the cold nights of the frost land, one crystal at a time."],
+	["guide_obstacle_log", "Log", "hurdle_log", "Hurdles side by side become one long log. Hold JUMP for a long jump over all of it.",
+		"A fallen star-tree. It is still warm inside."],
+	["guide_obstacle_egg", "Lava Egg", "hurdle_egg", "A lava egg with a wall right after it. Jump the egg, then open the wall while you are still in the air.",
+		"Nobody knows what hatches from it. Nobody waits to find out."],
+	["guide_obstacle_gap", "Gap", "ground_end_right_frost", "A hole in the land. Jump over it. Hold JUMP to fly farther.",
+		"The Gap that gave the game its name. Its bottom has never been seen."],
+	["guide_obstacle_crumble", "Crumbling Bricks", "crumble_cracked", "They fall soon after you land on them. Keep moving and jump on.",
+		"Old bridge stones, tired from carrying runners for too long."],
+	["guide_obstacle_spring", "Mushroom Spring", "spring_up", "Run onto it and it throws you high, always the same arc. Use it to reach high places.",
+		"The mushrooms love to bounce. Gappi loves it too."],
+	["guide_obstacle_float", "Floating Bricks", "brick_float", "Platforms in the air. Land on them and jump on to the next one.",
+		"Pieces of the old land, floating since the Gap opened."],
+	["guide_item_coin", "Coins", "coin_0", "Collect them as you run. Spend them in the Store. Coins on risky jumps are worth more.",
+		"Each coin holds a little swirl of the galaxy Gappi came from."],
+	["guide_power_magnet", "Magnet", "power_magnet", "Pulls the coins near you to you, for a few seconds.",
+		"A gift from the crystal miners."],
+	["guide_power_double", "Double Score", "power_double", "Your score and your coins count double, for a few seconds.",
+		"Two stars that always shine together."],
+	["guide_power_shield", "Shield", "power_shield", "A bubble around Gappi. It saves you from one hit.",
+		"Made from the first bubble Gappi ever blew."],
+	["guide_power_auto", "Auto Hole", "power_auto", "Holes snap open by themselves, on the ground or in a jump. You still jump.",
+		"For a few seconds the galaxy on Gappi's belly does the work."],
+	["guide_orb_mystery", "Mystery Orb", "orb_mystery", "Good or bad? Take it and see: 3, 2, 1, GO. Some effects help you, some make the run harder for a while.",
+		"Nobody knows who leaves these orbs on the road. Some say the Gap itself."],
+]
 
 const SET_OPENS := ["set_controls", "set_layout", "set_tutorial", "set_lang", "set_privacy", "set_policy", "set_terms"]
 
@@ -2070,8 +2133,9 @@ func rail_cards() -> Array:
 		"settings":
 			for r in settings_tab_rows(tab):
 				var id: String = r[0]
-				out.append({"key": id, "id": ("rc_" + id) if id in SET_OPENS else id, "rect": Rect2(0, y, w, 54)})
-				y += 60.0
+				var gh := 64.0 if id.begins_with("guide_") else 54.0
+				out.append({"key": id, "id": ("rc_" + id) if (id in SET_OPENS or id.begins_with("guide_")) else id, "rect": Rect2(0, y, w, gh)})
+				y += gh + 6.0
 		"challenges":
 			for i in prog.challenges.size():
 				out.append({"key": str(i), "id": "rc_ch%d" % i, "rect": Rect2(0, y, w, 76)})
@@ -2135,7 +2199,7 @@ func _rail_page_buttons(out: Array) -> void:
 		if rail_page() == "settings" and rail_sel == "set_controls":
 			out.append({"id": "rd_split", "rect": Rect2(dr.position.x + 24, dr.position.y + 150, dr.size.x - 48, 120), "label": ""})
 			out.append({"id": "rd_buttons", "rect": Rect2(dr.position.x + 24, dr.position.y + 284, dr.size.x - 48, 120), "label": ""})
-		elif rail_page() != "trophies":
+		elif rail_page() != "trophies" and not rail_sel.begins_with("guide_"):
 			out.append({"id": "rd_act", "rect": Rect2(dr.position.x + 34, dr.end.y - 86, dr.size.x - 68, 60), "label": ""})
 	out.append({"id": "rail_close", "rect": Rect2(lr.position.x + 14, lr.position.y + 14, 44, 44), "label": ""})
 	var tr := rail_tab_rects()
@@ -6701,12 +6765,15 @@ const PILLARS := {                 # D151: pictures resized near their size on s
 	"wood_gold": ["pillar_wood_gold", 81, 193, 30, 550], "brick_lava": ["pillar_brick_lava", 93, 205, 35, 634],
 	"slime": ["pillar_slime", 95, 207, 36, 631], "sand_blue": ["pillar_sand_blue", 85, 197, 32, 565],
 	"fire_chain": ["pillar_fire_chain", 85, 197, 32, 654],
+	"vine_bloom": ["pillar_vine_bloom", 78, 190, 29, 628],     # D151 owner: the new wood wall (flower vines)
 }
-const PILLAR_ORDER := ["sand_blue", "vine", "slime", "lava_dark", "brick_lava", "wood_gold"]   # D151: the order they come in
+const PILLAR_STD_W := {"vine": 268, "lava_dark": 302, "wood_gold": 273, "brick_lava": 299, "slime": 303,
+	"sand_blue": 283, "fire_chain": 282, "vine_bloom": 267}   # width of the standard pictures (px)
+const PILLAR_ORDER := ["sand_blue", "vine", "slime", "lava_dark", "brick_lava", "vine_bloom"]   # D151: the order they come in
 const PILLAR_NEW_M := 350.0        # D151 owner: a new wall look every 300-400 m
 const PILLAR_POOL := {             # which pictures each land / material mixes (a different mix per region)
 	"frost": ["sand_blue", "vine", "sand_blue", "slime"], "purple": ["vine", "slime", "lava_dark", "vine"],
-	"tile": ["brick_lava", "lava_dark", "sand_blue", "brick_lava"], "red": ["fire_chain", "lava_dark"], "wood": ["wood_gold"],
+	"tile": ["brick_lava", "lava_dark", "sand_blue", "brick_lava"], "red": ["fire_chain", "lava_dark"], "wood": ["vine_bloom"],
 }
 var new_walls := Tuning.NEW_WALLS
 
@@ -6769,10 +6836,11 @@ func draw_pillar(v: Dictionary, o: Dictionary, x0: float, y0: float, w: float, t
 	var full_w := w + d
 	var n := maxi(1, int(round(full_w / 0.75)))
 	var pw := full_w / float(n)
-	var sl := float(p[1])
-	var sr := float(p[2])
-	var it := float(p[3])
-	var ib := float(p[4])
+	var pk := ts.x / float(PILLAR_STD_W.get(key, ts.x))   # D151: HD pictures are bigger: same shape
+	var sl := float(p[1]) * pk
+	var sr := float(p[2]) * pk
+	var it := float(p[3]) * pk
+	var ib := float(p[4]) * pk
 	var mpp := pw / (sr - sl)                   # metres per picture pixel (across)
 	var cap_px := (ib - it) * 0.07
 	var base_px := (ib - it) * 0.1

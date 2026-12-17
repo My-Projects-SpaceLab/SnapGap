@@ -424,7 +424,7 @@ func draw_loading() -> void:
 	var s: Vector2 = get_viewport_rect().size
 	if tex.has("bg_loading"):
 		var cr = cover(tex["bg_loading"])
-		draw_texture_rect(tex["bg_loading"], cr, false, Color(0.95, 0.95, 0.95))   # D151 owner: 5% dimmer
+		draw_texture_rect(tex["bg_loading"], cr, false)
 		var k = cr.size.x / tex["bg_loading"].get_size().x
 		var t = float(Time.get_ticks_msec()) / 1000.0
 		var spots = [Vector2(770, 330), Vector2(1080, 300), Vector2(700, 520), Vector2(1110, 560), Vector2(860, 250),
@@ -491,7 +491,7 @@ func draw_home() -> void:
 	var t = float(Time.get_ticks_msec()) / 1000.0
 	if tex.has("bg_home"):
 		var cr = cover(tex["bg_home"])
-		draw_texture_rect(tex["bg_home"], cr, false, Color(0.95, 0.95, 0.95))   # D151 owner: 5% dimmer
+		draw_texture_rect(tex["bg_home"], cr, false)
 		var k = cr.size.x / tex["bg_home"].get_size().x
 		var foot = cr.position + Vector2(235, 493) * k
 		var g = form_tex("stand", m.skin)
@@ -1798,7 +1798,10 @@ func draw_rail_page() -> void:
 			"trophies":
 				draw_trophy_card(r, c["key"])
 			"settings":
-				draw_setting_row(r, c["key"])
+				if String(c["key"]).begins_with("guide_"):
+					draw_guide_row(r, c["key"])
+				else:
+					draw_setting_row(r, c["key"])
 			"challenges":
 				if c["key"] == "daily":
 					draw_daily_row(r)
@@ -2461,8 +2464,84 @@ func draw_setting_row(r: Rect2, id: String) -> void:
 				draw_polyline(PackedVector2Array([c + Vector2(-4, -6), c + Vector2(2, 0), c + Vector2(-4, 6)]), SOFT, 2.0, true)
 
 
+func guide_item(id: String) -> Array:
+	for it in m.GUIDE:
+		if it[0] == id:
+			return it
+	return []
+
+
+func guide_pic(key: String, box: Rect2) -> void:
+	## the item's own picture, as big as fits in the box (its shape kept)
+	var t = m.wtex.get(key)
+	if t == null:
+		return
+	var ts: Vector2 = t.get_size()
+	var k = minf(box.size.x / ts.x, box.size.y / ts.y)
+	var sz = ts * k
+	draw_texture_rect(t, Rect2(box.get_center() - sz * 0.5, sz), false)
+
+
+func guide_group(id: String) -> String:
+	## the kind of thing, from its id (guide_<group>_<name>)
+	return {"wall": "WALL", "obstacle": "OBSTACLE", "item": "PICK-UP", "power": "POWER-UP", "orb": "ORB"}.get(id.split("_")[1], "")
+
+
+func draw_guide_row(r: Rect2, id: String) -> void:
+	## D151: the Guide list: picture + name
+	card_bg(r, m.rail_sel == id)
+	var it = guide_item(id)
+	if it.is_empty():
+		return
+	guide_pic(String(it[2]), Rect2(r.position.x + 8, r.position.y + 6, 52, r.size.y - 12))
+	txt(String(it[1]), Vector2(r.position.x + 72, r.get_center().y - 9), 18, 6, Color.WHITE, "l", false)
+	txt(guide_group(id), Vector2(r.position.x + 72, r.get_center().y + 13), 12, 5, GOLD, "l", false)
+	var c = Vector2(r.end.x - 18, r.get_center().y)
+	draw_polyline(PackedVector2Array([c + Vector2(-4, -6), c + Vector2(2, 0), c + Vector2(-4, 6)]), SOFT, 2.0, true)
+
+
+func draw_guide_detail(dr: Rect2) -> void:
+	## D151: the Guide card: name, the picture, how it works, a small story
+	var it = guide_item(m.rail_sel)
+	if it.is_empty():
+		return
+	var cx = dr.get_center().x
+	txt(String(it[1]), Vector2(cx, dr.position.y + 38), 26, 7)
+	txt(guide_group(String(it[0])), Vector2(cx, dr.position.y + 64), 12, 5, GOLD, "c", false)
+	var ph = minf(dr.size.y * 0.34, 210.0)
+	guide_pic(String(it[2]), Rect2(dr.position.x + 40, dr.position.y + 80, dr.size.x - 80, ph))
+	var y = dr.position.y + 96 + ph
+	txt("HOW IT WORKS", Vector2(dr.position.x + 34, y), 13, 5, GOLD, "l", false)
+	var n = guide_wrap(String(it[3]), Vector2(dr.position.x + 34, y + 24), dr.size.x - 68, 17, Color(0.92, 0.9, 1.0), 23.0)
+	y += 24 + n * 23 + 16
+	txt("STORY", Vector2(dr.position.x + 34, y), 13, 5, GOLD, "l", false)
+	guide_wrap(String(it[4]), Vector2(dr.position.x + 34, y + 24), dr.size.x - 68, 15, Color(0.8, 0.76, 0.95), 20.0)
+
+
+func guide_wrap(s: String, pos: Vector2, max_w: float, size: int, col: Color, lh: float) -> int:
+	## as many lines as the words need (left aligned); returns how many lines
+	var words = s.split(" ")
+	var line = ""
+	var n = 0
+	for wd in words:
+		var tryl = (line + " " + wd).strip_edges()
+		if line != "" and text_w(tryl, size, 5) > max_w:
+			txt(line, pos + Vector2(0, n * lh), size, 5, col, "l", false)
+			n += 1
+			line = wd
+		else:
+			line = tryl
+	if line != "":
+		txt(line, pos + Vector2(0, n * lh), size, 5, col, "l", false)
+		n += 1
+	return n
+
+
 func draw_setting_detail(dr: Rect2) -> void:
 	var id = m.rail_sel
+	if String(id).begins_with("guide_"):
+		draw_guide_detail(dr)
+		return
 	var cx = dr.get_center().x
 	var titles = {"set_controls": "Controls", "set_layout": "Buttons", "set_tutorial": "Tutorial", "set_lang": "Language",
 		"set_privacy": "Privacy options", "set_policy": "Privacy policy", "set_terms": "Terms of use"}
