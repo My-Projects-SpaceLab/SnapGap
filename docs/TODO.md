@@ -1,5 +1,71 @@
 # To do / remind the owner
 
+## START HERE (new chat, 2026-12-17)
+**How we work (owner rules):** simple short English. Change only what is asked; ask first when unsure.
+Never remove things without asking; keep originals (make new files). Check every change with screenshots
+(zoom in), no blind coding. Commit as Yugen
+(`git -c user.name=Yugen -c user.email=yugen@users.noreply.github.com commit`), no AI names, push to
+`claude/relaxed-cannon-r5jwe3`, then give the 4 Windows update commands (each in its own block):
+`git stash` / `git fetch origin claude/relaxed-cannon-r5jwe3` / `git reset --hard origin/claude/relaxed-cannon-r5jwe3` / `git log --oneline -1`.
+Lines never insult who someone is, never name a specific obstacle, never claim what the game cannot prove.
+Gappi stays where he is on home. Last commit of the old chat: `456b0d6`.
+
+**Test tools:** `--uitest` (27 checks), `--musictest`, `--shots=DIR` with `--shot-state=...`, `--start-m=`,
+`--set=best_m=...`, `--section=NAME` (one section), `--revive` (extra life at the first crash), `--line-id=`.
+After adding new pictures/sounds run `godot --headless --path game --import` (or open the editor).
+Editor keys: F3 dev numbers, Z next land, 0-9 stages, B autopilot, N skill, I music fresh/continue.
+Save file: `%APPDATA%\Godot\app_userdata\SnapGap\snapgap.cfg` (deleting it resets everything).
+
+**Done in the last chat (D142-D148):** Star Rail home + all pages, daily calendar, music (4 tracks,
+fresh start each run), shield sounds, taunt sting + haptic + safe Gemini lines, no square pixels,
+walls/steps planted in the ground, glass 90%, sharp small pictures (Lanczos mipmaps), bigger icons,
+evolution bar, trophy text fits, packs only via Google Play in real builds, celebration ring (owner's
+sparkle video), new crystal crown on all Gappi skins, clean sea, red best line on the far ground edge,
+extra life on a safe platform + 4 s shield, tips 2 s in a glass pill, speed 7 -> 8 -> curve, shorter
+tutorial gaps and rewind.
+
+### 1. Waiting on the owner
+- [ ] **Madness 1,000-1,800 m:** pick from 1 Taste of Power, 2 Galaxy Breath, 3 Inside the Portal,
+  4 Dizzy (stars), 5 Rock Rain, 6 Your Record Wall, 7 Race Your Best Self, 8 Fake Finish
+  (all use existing pictures only; best looking: 1, 5, 6, 7, 8). Plus "SO CLOSE" replay + Madness tab.
+- [ ] **Bridges in the air** (~1 m up, jump onto them; re-test every section with the bot). Owner tests first.
+- [ ] **Home page text** in the new glass-pill style: which text.
+- [ ] **"Load test save" button** (dev only: coins, crystals, best, Gapster, dev numbers).
+- [ ] Gemini note on centre text: tips are now small at the top; decide if tips show only before 300 m.
+
+### 2. Before any upload
+- [ ] **Sound pass:** every sound checked; badge / daily / button sounds balanced with the music.
+- [ ] **Web build check** (CrazyGames + Poki exports), on a phone browser too.
+- [ ] **Store screenshots:** 5-6 clean ones (home, run, hole, power-up, game over, Gappi), then the framed set.
+- [ ] Short gameplay video (15-30 s) for stores and portals.
+
+### 3. Release plan (in this order)
+1. [ ] **CrazyGames:** v1 submitted 2026-12-03 (Basic, no ads). Upload the new build as an update; when
+   invited to Full launch set `adsAllowed: true` (see "Ads" below).
+2. [ ] **itch.io:** free web page for testers (no ads, no money): HTML5 zip from the "Web" export,
+   "Kept secret" or public. Share the link for feedback (no talking needed: watch the numbers + comments).
+3. [ ] **Poki:** apply at developers.poki.com, check their exclusivity rule first (do it before other
+   portals if they want it), test with Poki Inspector ("Web Poki" export is ready).
+4. [ ] **Google Play:**
+   - [ ] Android export: Godot Google Play Billing plugin + Poing Studios AdMob plugin, Gradle build,
+     release key (keep a backup), package `com.varala07studios.snapgap`.
+   - [ ] Play Console: the 6 products (4 packs + crystals 20 / 50), Data safety + Purchase history.
+   - [ ] **Internal test** (you + a few people, instant) -> fix -> **Closed test: 12 testers for 14 days**
+     (needed for a new personal account; testers via r/AndroidClosedTesting or tester-swap apps)
+     -> **Production**. Start the closed test early: the 14 days are the slowest part.
+   - [ ] AdMob: `MODE = "test"` on a phone, then `"live"`; GDPR + US-states messages, rating T,
+     test device, payments, app-ads.txt, link the app after it is on Play.
+5. [ ] Later: GameDistribution / GameMonetize, iPhone (Mac + $99/year).
+
+### 4. Gameplay and art (after release work starts)
+- [ ] Gapster full-size pictures (run, stuck, splash, dazed, win) from the owner -> redo one by one.
+- [ ] Gaplord gameplay pictures + 3 hidden skins (remove `"hidden": true`) + his power advantage.
+- [ ] New HD 8-frame Gappi run cycle (owner).
+- [ ] Madness world after ~4 km (Blood Moon / Sky Breaks / Eclipse).
+- [ ] Double snap, camera look-ahead; challenge-a-friend link; share picture card; leaderboard.
+- [ ] Repository clean-up (`docs/CLEANUP_NOTES.md`) in one go at the end.
+
+
 ## PRIORITY LIST (2026-12-10, one place for everything open)
 **Critical (before Google Play closed testing)**
 - [ ] Sound pass: every sound checked, badge / daily / UI sounds balanced (next step).
@@ -14,11 +80,11 @@
   remove that to show them) + his power advantage (now "coming soon").
 - [ ] Double snap (risk step), camera look-ahead.
 - [ ] Madness world after ~4 km (Blood Moon / Sky Breaks / Eclipse; monster idea at 4,100 m).
-- [ ] Music (owner's file).
+- [x] Music (owner's file). (D144)
 - [ ] Run cycle: new HD 8-frame Gappi run pictures (owner).
 **Polish (closed-testing feedback)**
 - [ ] Drop wall size check in play (2 m fire rock, 0.5 m hitbox).
-- [ ] Glass wall: solid or see-through.
+- [x] Glass wall: solid or see-through. (D147: 90% solid)
 - [ ] Hole magic effect (noodle / dragon-fire stream).
 - [ ] Announcement bar: write `NEWS` in tuning.gd for each update.
 **Later / optional**
