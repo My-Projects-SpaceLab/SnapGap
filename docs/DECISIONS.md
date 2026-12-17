@@ -639,3 +639,20 @@ Master    from  7000 m  [29, 53, 77, 94]
   - Sharing a picture card is v2 (it needs a file provider).
 - Friends: no friend data and no notifications in v1. "Your friend beat you" needs a leaderboard (Google Play Games, v2).
 - The owner's 3 boxes for the game-over lines are saved as `art/ui/line_bubble.png`, `line_ribbon.png` and `line_plate.png` (cut from black with soft glow). The lines themselves get built next.
+
+## D149 — Tips, one centre text, premium home pill, Mystery Orb, smooth movement, twin walls, SO CLOSE replay (2026-12-17, owner)
+- **Tips** show only before the first obstacle. The first obstacle now comes after ~4 s (`FIRST_PIECE_M` 30 m, was 16 m). A tip fades out when an obstacle is less than 1 s away.
+- **One centre text at a time.** A banner waits while a short message ("NICE!") shows. The tip waits for both. The orb card hides the others while it shows.
+- **Home:** the "NEXT · Starpath" goal and the news bar are premium dark-glass pills with a thin gold edge (same family as the run tip). The goal bar has a soft moving shine.
+- **MADNESS = the Mystery Orb** (no meter). It appears from 1,000 m, one every 260-340 m, on a coin spot. Touch it and a random effect starts; you don't know which one until you take it. Never the same effect twice in a row.
+  - Good: GOLD RUSH (coins x3, every Perfect +5 coins, 10 s), SLOW-MO (time x0.7, 7 s), AUTO PERFECT (the Auto Hole power-up, 7 s).
+  - Bad, each with a 3 s warning ("IN 3, 2, 1"): SWAPPED (the jump and snap buttons and their pictures trade places, 12 s), BLACKOUT (dark; only Gappi's light plus faint outlines of walls, hurdles and gaps, 15 s), UPSIDE DOWN (the whole world flips through flat, 15 s), SUPER SPEED (time x1.3 for 7 s, then eases back over 2.5 s).
+  - Spare (built, not in the draw): MIRROR RUN (the world turns left-right, 10 s). Words in a flipped world stay readable.
+  - After a bad effect: "BACK TO NORMAL". A crash ends the effect.
+  - Slow-mo and Super Speed change game time, so every jump keeps the same shape (fair).
+  - Pictures: the owner's orbs. `orb_mystery`, `orb_goldrush`, `orb_swapped`, `orb_blackout`, `orb_upside` and `orb_speed` are cut out cleanly. `orb_slowmo` (green) and `orb_mirror` (pink) are temporary colour changes of the blue crystal. Originals are in `art_source/orb/`.
+  - All numbers are in `tuning.gd` (`ORB_*`, `BLACKOUT_*`).
+- **Smooth movement:** the game steps 120 times a second, but the screen draws at its own rate. Gappi and the camera are now drawn between the last two steps. Measured at 90 fps, the frame-to-frame movement varied 0.063-0.147 m before (stutter) and 0.084-0.098 m after. F3 dev line shows fps.
+- **Walls side by side:** a wall that already has its hole no longer blocks the next wall. Tap SNAP twice quickly for two walls in a row, with the normal short recharge.
+- **SO CLOSE replay:** the last 3 s of every run are kept. A crash just short of the record (within max(10 m, 8%), best ≥ 100 m) plays them before the card: normal speed, then slow motion for the last second, cinema bars, "SO CLOSE! / N m from your record". Tap to skip. A round replay button on the game-over card (top left, opposite Home) plays it any time.
+- Checking tools: `--orb=NAME --orb-now` (start with that effect), `--skill=N` with `--shots`, `--replaytest` (record and replay in pictures).

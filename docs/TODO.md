@@ -1,16 +1,19 @@
 # To do / remind the owner
 
-## START HERE (new chat, 2026-12-17)
+## START HERE (new chat, 2026-12-17; updated end of chat D149)
 **How we work (owner rules):** simple short English. Change only what is asked; ask first when unsure.
 Never remove things without asking; keep originals (make new files). Check every change with screenshots
 (zoom in), no blind coding. Commit as Yugen
 (`git -c user.name=Yugen -c user.email=yugen@users.noreply.github.com commit`), no AI names, push to
-`claude/relaxed-cannon-r5jwe3`, then give the 4 Windows update commands (each in its own block):
-`git stash` / `git fetch origin claude/relaxed-cannon-r5jwe3` / `git reset --hard origin/claude/relaxed-cannon-r5jwe3` / `git log --oneline -1`.
+the branch the owner names (D149 chat: `claude/stoic-faraday-88w6qu`), then give the 4 Windows update commands (each in its own block):
+`git stash` / `git fetch origin BRANCH` / `git reset --hard origin/BRANCH` / `git log --oneline -1`.
 Lines never insult who someone is, never name a specific obstacle, never claim what the game cannot prove.
 Gappi stays where he is on home. Last commit of the old chat: `456b0d6`.
+Godot runs in the cloud now: download `Godot_v4.7.2-stable_linux.x86_64.zip` from github.com/godotengine/godot-builds
+releases, then `xvfb-run -a godot --path game --resolution 1280x720 -- --shots=DIR ...` for real screenshots.
 
-**Test tools:** `--uitest` (27 checks), `--musictest`, `--shots=DIR` with `--shot-state=...`, `--start-m=`,
+**Test tools:** `--uitest` (27 checks, with a fresh save), `--musictest`, `--shots=DIR` with `--shot-state=...`, `--start-m=`,
+`--skill=0..5` (bot skill), `--orb=NAME --orb-now` (start with an orb effect), `--replaytest` (pictures of the replay),
 `--set=best_m=...`, `--section=NAME` (one section), `--revive` (extra life at the first crash), `--line-id=`.
 After adding new pictures/sounds run `godot --headless --path game --import` (or open the editor).
 Editor keys: F3 dev numbers, Z next land, 0-9 stages, B autopilot, N skill, I music fresh/continue.
@@ -24,14 +27,28 @@ sparkle video), new crystal crown on all Gappi skins, clean sea, red best line o
 extra life on a safe platform + 4 s shield, tips 2 s in a glass pill, speed 7 -> 8 -> curve, shorter
 tutorial gaps and rewind.
 
+**Done in the D149 chat:** tips only before the first obstacle (first obstacle after ~4 s), one centre text at
+a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
+movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
+
+### 0. Owner tests (D149)
+- [ ] Mystery Orb: play past 1,000 m (or F3 + Z / stage keys). Is each effect fun? Times OK (bad ones 12-15 s)?
+  Change the pool or times in `tuning.gd` (`ORB_POOL`, `ORB_EFFECTS`). Blackout light size: `BLACKOUT_LIGHT_M`.
+- [ ] Your 2 local chunks with walls side by side: tap SNAP twice fast. Does it feel right now?
+- [ ] SO CLOSE replay: die close to your record. Length / slow motion OK? Replay button on the card OK?
+- [ ] Smooth movement on your PC, phone and web (F3 shows fps).
+- [ ] Pick chunk ideas from `docs/design/CHUNK_IDEAS.md`.
+- [ ] Owner pictures for Slow-mo and Mirror (now temporary green / pink copies of the blue crystal).
+
 ### 1. Waiting on the owner
-- [ ] **Madness 1,000-1,800 m:** pick from 1 Taste of Power, 2 Galaxy Breath, 3 Inside the Portal,
-  4 Dizzy (stars), 5 Rock Rain, 6 Your Record Wall, 7 Race Your Best Self, 8 Fake Finish
-  (all use existing pictures only; best looking: 1, 5, 6, 7, 8). Plus "SO CLOSE" replay + Madness tab.
+- [x] **Madness:** now the Mystery Orb (D149). Old list (1 Taste of Power ... 8 Fake Finish) kept as ideas.
+- [ ] **Madness tab** in Trophies (orbs taken, longest bad effect survived).
+- [ ] **Share card + video card** (owner designs): the SO CLOSE replay as a short video / picture to share;
+  find the best moments (near miss, long perfect chain, escape) to replay, not only "so close".
 - [ ] **Bridges in the air** (~1 m up, jump onto them; re-test every section with the bot). Owner tests first.
 - [ ] **Home page text** in the new glass-pill style: which text.
 - [ ] **"Load test save" button** (dev only: coins, crystals, best, Gapster, dev numbers).
-- [ ] Gemini note on centre text: tips are now small at the top; decide if tips show only before 300 m.
+- [x] Tips only before the first obstacle (D149).
 
 ### 2. Before any upload
 - [ ] **Sound pass:** every sound checked; badge / daily / button sounds balanced with the music.
