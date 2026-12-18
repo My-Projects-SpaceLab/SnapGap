@@ -106,6 +106,8 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
    - [x] Play Console: the 6 products, all with an active `buy` option (2026-12-18, owner).
    - [x] Data safety: Purchase history added (owner, 2026-12-18).
    - [x] Internal test: code 5 (1.0.3) uploaded, license tester, buys + crystals + Restore work on the phone (owner, 2026-12-18).
+   - [x] Test ads on the phone (code 5): Extra Life, x2 Coins, between-games ads, No Ads, consent popup: all work (owner, 2026-12-18).
+   - [ ] Closed test: owner first makes a better version (more improvements), then starts it.
    - [ ] **Internal test** (you + a few people, instant) -> fix -> **Closed test: 12 testers for 14 days**
      (needed for a new personal account; testers via r/AndroidClosedTesting or tester-swap apps)
      -> **Production**. Start the closed test early: the 14 days are the slowest part.
