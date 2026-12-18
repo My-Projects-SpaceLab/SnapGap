@@ -1685,7 +1685,9 @@ func retry() -> void:
 
 
 func begin() -> void:
-	if tutorial_done or not test_tpl.is_empty():
+	if zone_pick > 0 and dev_ok():
+		start_at_m(TEST_ZONES[zone_pick])     # D156 dev: Z land stays for every new run until Z again (back to 0 m = normal)
+	elif tutorial_done or not test_tpl.is_empty():
 		start_run()
 	else:
 		start_tutorial()

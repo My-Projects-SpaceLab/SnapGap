@@ -794,3 +794,6 @@ Master    from  7000 m  [29, 53, 77, 94]
   ACE 4,989 / 8,000 / 27, MACHINE 4,618 / 8,000 / 25 (before D155: ACE 1,522, MACHINE 1,495 median).
   Sea chunks on their own (8 / 10.5 / 13 m/s), clean passes: 10%, 31%, 61%, 84%, 97%, 95% (BEGINNER..MACHINE).
   Fixed speed 15-16 m/s from the start: every level ends by ~400 m (in a real run 16 m/s comes only after 4,500 m).
+
+## D156 (2026-12-18): dev land key Z remembers the land
+- Owner: after a death, the next run starts in the same Z land (frost / purple 1,800 / tile 3,600 / sea 5,000 / loop 7,000) until Z is pressed again. Z back to 0 m = normal runs. Dev only (`dev_ok()`), players never see it. Change: `begin()` in main.gd.
