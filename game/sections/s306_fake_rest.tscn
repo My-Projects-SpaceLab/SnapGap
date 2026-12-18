@@ -12,7 +12,7 @@ stage_from = 6
 difficulty = "easy"
 weight = 0.8
 design_speed = 8.0
-notes = "Fake Rest: quiet and flat... then a lava wall and two walls touching."
+notes = "Fake Rest: quiet and flat... then a lava wall and two walls close together."
 
 [node name="coin1" parent="." instance=ExtResource("2")]
 position = Vector2(128.0, -27.5)
@@ -45,13 +45,13 @@ position = Vector2(1095.7, -27.5)
 position = Vector2(1428.5, 0.0)
 
 [node name="wall2" parent="." instance=ExtResource("4")]
-position = Vector2(1474.6, 0.0)
+position = Vector2(1497.0, 0.0)
 
 [node name="coin9" parent="." instance=ExtResource("2")]
-position = Vector2(1584.6, -27.5)
+position = Vector2(1607.0, -27.5)
 
 [node name="coin10" parent="." instance=ExtResource("2")]
-position = Vector2(1629.4, -27.5)
+position = Vector2(1651.8, -27.5)
 
 [node name="coin11" parent="." instance=ExtResource("2")]
-position = Vector2(1674.2, -27.5)
+position = Vector2(1696.6, -27.5)

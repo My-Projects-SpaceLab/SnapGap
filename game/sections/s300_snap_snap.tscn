@@ -11,7 +11,7 @@ stage_from = 1
 difficulty = "easy"
 weight = 1.2
 design_speed = 8.0
-notes = "Snap-Snap: two walls touching. Snap, snap, no delay."
+notes = "Snap-Snap: two walls close together. Snap, snap, no delay."
 
 [node name="wall1" parent="." instance=ExtResource("3")]
 position = Vector2(0.0, 0.0)
@@ -29,28 +29,28 @@ position = Vector2(199.7, -27.5)
 position = Vector2(532.5, 0.0)
 
 [node name="wall3" parent="." instance=ExtResource("3")]
-position = Vector2(578.6, 0.0)
+position = Vector2(601.0, 0.0)
 
 [node name="coin4" parent="." instance=ExtResource("2")]
-position = Vector2(688.6, -27.5)
+position = Vector2(711.0, -27.5)
 
 [node name="coin5" parent="." instance=ExtResource("2")]
-position = Vector2(733.4, -27.5)
+position = Vector2(755.8, -27.5)
 
 [node name="coin6" parent="." instance=ExtResource("2")]
-position = Vector2(778.2, -27.5)
+position = Vector2(800.6, -27.5)
 
 [node name="wall4" parent="." instance=ExtResource("3")]
-position = Vector2(1111.0, 0.0)
+position = Vector2(1133.4, 0.0)
 
 [node name="wall5" parent="." instance=ExtResource("3")]
-position = Vector2(1157.1, 0.0)
+position = Vector2(1201.9, 0.0)
 
 [node name="coin7" parent="." instance=ExtResource("2")]
-position = Vector2(1267.2, -27.5)
-
-[node name="coin8" parent="." instance=ExtResource("2")]
 position = Vector2(1312.0, -27.5)
 
-[node name="coin9" parent="." instance=ExtResource("2")]
+[node name="coin8" parent="." instance=ExtResource("2")]
 position = Vector2(1356.8, -27.5)
+
+[node name="coin9" parent="." instance=ExtResource("2")]
+position = Vector2(1401.6, -27.5)

@@ -31,6 +31,14 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
+### 0. Owner tests (D153)
+- Pull the notification bar / open recent apps while playing: pauses at once?
+- Screen control: no buttons in play. Settings > Controls > Two buttons: the buttons come back (and "Buttons" row).
+- Snap-Snap: the small gap between the two walls shows? Purple land: few vine walls?
+- Editor: Z = next land (frost, purple 1,800, tile 3,600, sea, loop).
+- Decide: the "edge" sections s200-s215 end most good runs (bot test in D153). Make them rarer / softer?
+- Later: a new better Mystery Orb effect in place of Upside Down / Mirror Run.
+
 ### 0. Owner tests (D152)
 - Play on the phone and the PC (full screen): walls, coins, hurdles, power-ups, orbs sharp at every speed?
 - Wood wall = the flower-vine pillar. Fewer glass walls on land.

@@ -210,8 +210,8 @@ const ORB_EFFECTS := {
 	"speed": {"name": "SUPER SPEED", "sub": "Everything speeds up", "time": 10.0, "good": false, "in": 1.5, "out": 2.5, "col": Color(1.0, 0.4, 0.3)},
 	"mirror": {"name": "MIRROR RUN", "sub": "The world turns around", "time": 12.0, "good": false, "in": 0.7, "out": 0.7, "col": Color(1.0, 0.45, 0.8)},
 }
-const ORB_POOL := ["goldrush", "slowmo", "auto", "swapped", "blackout", "upside", "speed"]
-const ORB_SPARE := ["mirror"]
+const ORB_POOL := ["goldrush", "slowmo", "auto", "swapped", "blackout", "speed"]
+const ORB_SPARE := ["upside", "mirror"]     # D153 owner: both set aside; a better new effect later
 const ORB_SLOWMO_SCALE := 0.7         # game time x0.7 (the same jumps, just slower)
 const ORB_SPEED_SCALE := 1.3          # game time x1.3 (the same jumps, just faster: fair)
 const ORB_GOLD_COIN_MULT := 3

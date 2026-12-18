@@ -740,3 +740,27 @@ Master    from  7000 m  [29, 53, 77, 94]
 - **Wide wall = one wider pillar** (owner): no more row of 2+ pillars. The left and right sides keep their
   shape; the middle of the stone repeats, mirrored each time so no join shows. Any look can be wide now.
   `WIDE_ONE_PILLAR = false` brings back the row.
+
+## D153 — Quick pause, screen control without buttons, Snap-Snap gap, fewer vines on purple (2026-12-18, owner)
+- **Quick pause (Android):** Android tells the game nothing when the notification bar comes down, and tells it
+  late for recent apps. Now, while you play, the game asks Android 10 times a second "does my window still
+  have the focus?" (`android_focus_check`); no = pause at once. Home / focus-out events still pause too.
+- **Controls:** screen control (left half = jump, right half = snap) stays the default. With it, no buttons
+  show in play, and the "Buttons" (move / size) row shows only when Two buttons is chosen in Settings.
+- **Mystery Orb:** Upside Down and Mirror Run are set aside (`ORB_SPARE`; code kept, dev key O still shows
+  them). A better new effect later.
+- **Guide:** the Gap card is gone; the Wide Wall card says "One wide tower".
+- **Snap-Snap gap:** walls that touched (s300, s301, s306) now have a small gap you can see (0.35 m), so they
+  read as 2 walls: still snap, snap. `tools/make_chunks.py` uses the same gap.
+- **Purple land:** the vine pillar is rare there (1 in 10 stone walls); the wood wall there is the old wood
+  picture 3 times in 4 (`PILLAR_POOL`).
+- **Dev key Z** (editor only): start at the next land: frost 0, purple 1,800, tile 3,600, sea 5,000, loop 7,000
+  (it still used the old 2,000 / 4,000).
+- **Bot test tool:** `godot --headless --fixed-fps 120 --path game -- --batch --runs=30 --skill=3 --ts=1 --cap=8000
+  [--fixspeed=12] --why` (full speed, exact; `--why` prints each crash with land, speed and section).
+- **Bot runs (2026-12-18, nothing changed by them):** 30 runs per level at the real game speed:
+  BEGINNER median 162 m, AVERAGE 314, GOOD 616, PRO 1,274, ACE 1,518, MACHINE 1,580 (best 3,299).
+  2,000 m+: PRO 5/30, ACE 7/30, MACHINE 10/30. Most crashes of PRO / ACE / MACHINE (19, 26, 28 of 30) are in the
+  "edge" sections s200-s215 (jumps from the very edge, crumbling bricks): even the perfect bot falls there.
+  Fixed speeds (15 runs, MACHINE median): 8 m/s 434 m, 9: 744, 10: 1,079, 12: 1,805, 14: 1,122, 16: 354.
+  Slow speeds are hard too: some jumps need speed. Owner decides what to change (speed later).

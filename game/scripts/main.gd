@@ -171,6 +171,11 @@ var bot_on := false
 var bot_skill := 2
 var bot_hold := false
 var batch_on := false
+var focus_poll_t := 0.0          # D153: Android focus check while playing
+var focus_activity = null
+var batch_runs := Tuning.BATCH_RUNS   # checking tool options (--batch --runs= --skill= --cap=)
+var batch_only := -1
+var batch_cap := Tuning.BATCH_CAP_M
 var batch_results := {}          # skill name -> Array of metres
 var batch_report: Array = []     # lines shown on the start screen after a batch
 var batch_quit := false
@@ -404,9 +409,23 @@ func _ready() -> void:
 		return
 	if OS.get_cmdline_user_args().has("--batch"):
 		# measuring tool: godot --headless -- --batch  (the bot plays every skill level, prints, quits)
+		# options (checking tool only): --fixspeed=10 (lock the speed), --runs=20, --skill=3 (one level),
+		# --ts=2 (time speed), --cap=5000 (stop a run at this many metres)
 		tutorial_done = true
 		batch_quit = true
+		for b in OS.get_cmdline_user_args():
+			if b.begins_with("--fixspeed="):
+				test_speed = float(b.substr(11))
+			elif b.begins_with("--runs="):
+				batch_runs = int(b.substr(7))
+			elif b.begins_with("--skill="):
+				batch_only = int(b.substr(8))
+			elif b.begins_with("--cap="):
+				batch_cap = float(b.substr(6))
 		start_batch()
+		for b in OS.get_cmdline_user_args():
+			if b.begins_with("--ts="):
+				Engine.time_scale = float(b.substr(5))
 		return
 	if test_tpl.is_empty():
 		prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges (D142: the coins come from the daily calendar)
@@ -519,13 +538,14 @@ func ui_test() -> void:
 	await step.call("rc_set_controls")
 	await step.call("rd_buttons")
 	check.call("two buttons", control_mode == "buttons")
-	await step.call("rd_split")
-	check.call("split screen", control_mode == "split")
 	await step.call("rc_set_layout")
 	await step.call("rd_act")
 	check.call("edit buttons opens", state == "edit")
 	await step.call("edit_done")
 	check.call("back to settings", state == "settings" and rail_mode)
+	await step.call("rc_set_controls")
+	await step.call("rd_split")
+	check.call("split screen", control_mode == "split")
 	await step.call("rt_2")
 	for r in settings_tab_rows(2):
 		await step.call("rc_" + String(r[0]))
@@ -1555,7 +1575,7 @@ func _input(event: InputEvent) -> void:
 			var i := mini(int(code - KEY_1), Tuning.STAGES.size() - 1) if code != KEY_0 else Tuning.stage_index(Tuning.WATER_FROM_M)
 			start_at_m(float(Tuning.STAGES[i]["from"]))
 		elif k.pressed and code == KEY_Z and state in ["ready", "dead"]:
-			# D89 test: Z = start at the next land zone (frost 0, purple 2000, tile 4000, sea 5000, master 7000)
+			# D89 test: Z = start at the next land (frost 0, purple 1800, tile 3600, sea 5000, loop 7000)
 			zone_pick = (zone_pick + 1) % TEST_ZONES.size()
 			start_at_m(TEST_ZONES[zone_pick])
 			say("TEST ZONE: %d m  (%s)" % [int(TEST_ZONES[zone_pick]), Tuning.land_at(TEST_ZONES[zone_pick]).to_upper()], Color(0.6, 1.0, 0.8))
@@ -1615,7 +1635,7 @@ func _input(event: InputEvent) -> void:
 
 var orb_test_i := -1
 
-const TEST_ZONES := [0.0, 2000.0, 4000.0, 5000.0, 7000.0]
+const TEST_ZONES := [0.0, 1800.0, 3600.0, 5000.0, 7000.0]   # D153: the lands as they are now (frost, purple, tile, sea, loop)
 var zone_pick := -1
 
 
@@ -1745,15 +1765,39 @@ func toggle_pause() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT \
 			or what == NOTIFICATION_APPLICATION_PAUSED:     # D151: notification bar, home, recent apps
-		if state == "play":
-			state = "pause"
-		jump_fingers.clear()
-		key_jump_held = false
+		focus_lost_pause()
 		if ads != null and OS.has_feature("web"):
 			ads.set_focus_mute(true)              # web portals: silent while the tab is in the background
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		if ads != null:
 			ads.set_focus_mute(false)             # (always un-mute when the window comes back)
+
+
+func focus_lost_pause() -> void:
+	if state == "play":
+		state = "pause"
+	jump_fingers.clear()
+	key_jump_held = false
+
+
+func android_focus_check(delta: float) -> void:
+	## D153 owner: pause AT ONCE when the notification bar comes down or the recent-apps list opens.
+	## Android tells the game nothing for the bar and tells it late for recent apps, so while you play
+	## the game asks Android itself 10 times a second: "does my window still have the focus?"
+	if state != "play" or OS.get_name() != "Android":
+		return
+	focus_poll_t -= delta
+	if focus_poll_t > 0.0:
+		return
+	focus_poll_t = 0.1
+	if focus_activity == null:
+		if not Engine.has_singleton("AndroidRuntime"):
+			return
+		focus_activity = Engine.get_singleton("AndroidRuntime").getActivity()
+		if focus_activity == null:
+			return
+	if not bool(focus_activity.hasWindowFocus()):
+		focus_lost_pause()
 
 
 # ---------- on-screen UI buttons (pause, menus) ----------
@@ -2036,7 +2080,8 @@ func settings_tab_rows(tab: int) -> Array:
 			var r2 := [["set_controls", "Controls"]]
 			if control_mode == "split":
 				r2.append(["set_zone", "Middle gap"])
-			r2.append(["set_layout", "Buttons"])
+			else:
+				r2.append(["set_layout", "Buttons"])   # D153: only with buttons (screen control shows none)
 			r2.append(["set_tutorial", "Tutorial"])
 			return r2
 	var r3 := []
@@ -2059,7 +2104,7 @@ const GUIDE := [
 		"Lava from the deep Gap. It does not like to stay open."],
 	["guide_wall_falling", "Falling Wall", "pillar_fire_chain", "It falls from the sky before you reach it. Its shadow on the ground shows where. You can open it only after it lands.",
 		"A fire tower that sleeps in the clouds. It wakes up when it hears small feet."],
-	["guide_wall_wide", "Wide Wall", "pillar_brick_lava", "A row of towers. Its hole is a tunnel and stays open longer. Run through without stopping: be out before it closes.",
+	["guide_wall_wide", "Wide Wall", "pillar_brick_lava", "One wide tower. Its hole is a tunnel and stays open longer. Run through without stopping: be out before it closes.",
 		"The builders of the Gap made their walls wider every year. Gappi only ran faster."],
 	["guide_obstacle_hurdle", "Hurdles", "hurdle_ice", "Ice rocks, crystals and jelly on the ground. Jump over them. Touching one ends the run.",
 		"The ice rocks grow in the cold nights of the frost land, one crystal at a time."],
@@ -2067,8 +2112,6 @@ const GUIDE := [
 		"A fallen star-tree. It is still warm inside."],
 	["guide_obstacle_egg", "Lava Egg", "hurdle_egg", "A lava egg with a wall right after it. Jump the egg, then open the wall while you are still in the air.",
 		"Nobody knows what hatches from it. Nobody waits to find out."],
-	["guide_obstacle_gap", "Gap", "ground_end_right_frost", "A hole in the land. Jump over it. Hold JUMP to fly farther.",
-		"The Gap that gave the game its name. Its bottom has never been seen."],
 	["guide_obstacle_crumble", "Crumbling Bricks", "crumble_cracked", "They fall soon after you land on them. Keep moving and jump on.",
 		"Old bridge stones, tired from carrying runners for too long."],
 	["guide_obstacle_spring", "Mushroom Spring", "spring_up", "Run onto it and it throws you high, always the same arc. Use it to reach high places.",
@@ -2413,7 +2456,8 @@ func settings_rows() -> Array:
 	var rows := [["set_sound", "Sound"], ["set_music", "Music"], ["set_vib", "Vibration"], ["set_tough", "Tough talk"], ["set_controls", "Controls"]]
 	if control_mode == "split":
 		rows.append(["set_zone", "Middle gap"])
-	rows.append(["set_layout", "Buttons"])       # step 4: size, see-through, place (both modes)
+	if control_mode == "buttons":
+		rows.append(["set_layout", "Buttons"])   # step 4: size, see-through, place (D153: only with buttons)
 	rows.append(["set_tutorial", "Tutorial"])
 	if dev_ok():
 		rows.append(["set_debug", "Dev numbers"])   # D117: hidden in exported builds
@@ -3276,7 +3320,7 @@ func step(dt: float) -> void:
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6), 46, true)
 		haptic(Tuning.HAPTIC_BEST)
 		play("new_best" if sfx.has("new_best") else "bullseye", 1.0 if sfx.has("new_best") else 1.2)
-	if batch_on and run_m() > Tuning.BATCH_CAP_M:
+	if batch_on and run_m() > batch_cap:
 		batch_record()
 		return
 
@@ -3471,7 +3515,7 @@ func start_batch() -> void:
 	## D40 batch test: every skill tier plays Tuning.BATCH_RUNS runs at 4x speed (capped at 3,000 m).
 	batch_on = true
 	bot_on = true
-	bot_skill = 0
+	bot_skill = maxi(batch_only, 0)
 	batch_results = {}
 	batch_report = []
 	Engine.time_scale = 4.0
@@ -3483,14 +3527,14 @@ func batch_record() -> void:
 	if not batch_results.has(nm):
 		batch_results[nm] = []
 	batch_results[nm].append(int(run_m()))
-	if batch_results[nm].size() >= Tuning.BATCH_RUNS:
+	if batch_results[nm].size() >= batch_runs:
 		bot_skill += 1
-	if bot_skill >= Tuning.SKILLS.size():
+	if bot_skill >= Tuning.SKILLS.size() or (batch_only >= 0 and bot_skill > batch_only):
 		batch_on = false
 		bot_on = false
 		bot_skill = 2
 		Engine.time_scale = 1.0
-		batch_report = ["BATCH TEST (%d runs each, cap %d m)" % [Tuning.BATCH_RUNS, int(Tuning.BATCH_CAP_M)]]
+		batch_report = ["BATCH TEST (%d runs each, cap %d m, speed %s)" % [batch_runs, int(batch_cap), "game" if test_speed <= 0.0 else "%.1f" % test_speed]]
 		for sk in Tuning.SKILLS:
 			var arr: Array = batch_results.get(sk["name"], [])
 			arr.sort()
@@ -4348,6 +4392,13 @@ func shield_bounce() -> void:
 func die(cause: String, o) -> void:
 	if invuln_t > 0.0 and o != null:
 		return
+	if batch_on and state == "play" and not shield_on and OS.get_cmdline_user_args().has("--why"):
+		# checking tool: --batch --why prints each crash: what, where, which land, speed, which section
+		var sec_nm := "-"
+		for sp in sec_spans:
+			if px >= float(sp[0]) and px <= float(sp[1]):
+				sec_nm = String(sp[2])
+		print("CRASH skill=%s m=%d land=%s speed=%.1f cause=%s section=%s" % [Tuning.SKILLS[bot_skill]["name"], int(run_m()), Tuning.land_at(run_m()), speed, cause, sec_nm])
 	if secsim_on() and state == "play":
 		if OS.get_cmdline_user_args().has("--why"):
 			print("  died: %s at %.1f m (section x %.1f)" % [cause, run_m(), px - float(sec_spans[-1][0]) if not sec_spans.is_empty() else 0.0])
@@ -5552,6 +5603,7 @@ func _process(delta: float) -> void:
 			replay_hold_t = 0.0
 	if shot_dir != "":
 		shots(delta)
+	android_focus_check(delta)
 	# A17: on PC the mouse cursor hides while you play (it is back in every menu)
 	var hide_mouse := state == "play" and not DisplayServer.is_touchscreen_available()
 	var want := Input.MOUSE_MODE_HIDDEN if hide_mouse else Input.MOUSE_MODE_VISIBLE
@@ -6773,8 +6825,11 @@ const PILLAR_STD_W := {"vine": 268, "lava_dark": 302, "wood_gold": 273, "brick_l
 const PILLAR_ORDER := ["sand_blue", "vine", "slime", "lava_dark", "brick_lava", "vine_bloom"]   # D151: the order they come in
 const PILLAR_NEW_M := 350.0        # D151 owner: a new wall look every 300-400 m
 const PILLAR_POOL := {             # which pictures each land / material mixes (a different mix per region)
-	"frost": ["sand_blue", "vine", "sand_blue", "slime"], "purple": ["vine", "slime", "lava_dark", "vine"],
+	"frost": ["sand_blue", "vine", "sand_blue", "slime"], "purple": ["slime", "lava_dark", "brick_lava", "sand_blue", "slime", "lava_dark", "brick_lava", "sand_blue", "slime", "vine"],
 	"tile": ["brick_lava", "lava_dark", "sand_blue", "brick_lava"], "red": ["fire_chain", "lava_dark"], "wood": ["vine_bloom"],
+	# D153 owner: vines melt into the purple land: there they are rare (1 in 10 stone walls; the wood wall
+	# is the old wood picture 3 times in 4). "" = the old wall picture
+	"wood_purple": ["vine_bloom", "", "", ""],
 }
 var new_walls := Tuning.NEW_WALLS
 
@@ -6802,6 +6857,8 @@ func pillar_for(o: Dictionary) -> String:
 	if o.has("drop_y"):
 		return "fire_chain"                 # D151 owner: the falling wall is our fire pillar
 	var pool: Array = PILLAR_POOL.get(mat, [])
+	if mat == "wood" and Tuning.land_at(float(o["x"]) - origin) == "purple":
+		pool = PILLAR_POOL["wood_purple"]
 	if mat == "brick":
 		pool = PILLAR_POOL.get(Tuning.land_at(float(o["x"]) - origin), PILLAR_POOL["frost"])
 		# D151 owner: new wall looks come in slowly: 2 at the start, one more every PILLAR_NEW_M,
@@ -7523,7 +7580,8 @@ func draw_hud(v: Dictionary) -> void:
 		text_l("AUTOPILOT: %s%s" % [Tuning.SKILLS[bot_skill]["name"], "  (batch)" if batch_on else ""], Vector2(20, size.y - 44), 18, Color(0.6, 1.0, 0.8))
 
 	# controls: step 4: horizontal glass ovals under the land (Mode B = the buttons; Mode A = a guide)
-	if state == "play" or state == "edit":
+	# D153 owner: with screen control (the default) no buttons show in play; buttons only in Mode B
+	if (state == "play" and control_mode == "buttons") or state == "edit":
 		for which in ["jump", "throw"]:
 			draw_oval_button(which)
 		if state == "edit":

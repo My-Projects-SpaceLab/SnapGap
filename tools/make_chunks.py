@@ -37,8 +37,9 @@ def coins(x, n=3, y=0.43, step=0.7):
     return [{"k": "coin", "x": x + i * step, "y": y} for i in range(n)]
 
 
-def wall_beat(kind="wall", n=1, gap=0.72):
-    """n walls side by side (touching when gap = 0.72: the front + side face of one wall), coins after"""
+def wall_beat(kind="wall", n=1, gap=1.07):
+    """n walls side by side, coins after. gap 0.72 = touching (the front + side face of one wall);
+    D153 owner: 1.07 = a small gap you can see, so it reads as 2 walls (still snap, snap)"""
     its = []
     for i in range(n):
         its.append({"k": kind, "x": i * gap, "y": 0.0})

@@ -13,90 +13,90 @@ stage_from = 5
 difficulty = "hard"
 weight = 1.0
 design_speed = 8.0
-notes = "Snap Train: three walls touching. 'I did THAT?' | beats from s102_leap_hop_air"
+notes = "Snap Train: three walls close together. 'I did THAT?' | beats from s102_leap_hop_air"
 
 [node name="wall1" parent="." instance=ExtResource("5")]
 position = Vector2(0.0, 0.0)
 
 [node name="wall2" parent="." instance=ExtResource("5")]
-position = Vector2(46.1, 0.0)
+position = Vector2(68.5, 0.0)
 
 [node name="coin1" parent="." instance=ExtResource("2")]
-position = Vector2(156.2, -27.5)
+position = Vector2(178.6, -27.5)
 
 [node name="coin2" parent="." instance=ExtResource("2")]
-position = Vector2(201.0, -27.5)
+position = Vector2(223.4, -27.5)
 
 [node name="coin3" parent="." instance=ExtResource("2")]
-position = Vector2(245.8, -27.5)
+position = Vector2(268.2, -27.5)
 
 [node name="wall3" parent="." instance=ExtResource("5")]
-position = Vector2(578.6, 0.0)
+position = Vector2(601.0, 0.0)
 
 [node name="wall4" parent="." instance=ExtResource("5")]
-position = Vector2(624.6, 0.0)
+position = Vector2(669.4, 0.0)
 
 [node name="wall5" parent="." instance=ExtResource("5")]
-position = Vector2(670.7, 0.0)
+position = Vector2(737.9, 0.0)
 
 [node name="coin4" parent="." instance=ExtResource("2")]
-position = Vector2(780.8, -27.5)
+position = Vector2(848.0, -27.5)
 
 [node name="coin5" parent="." instance=ExtResource("2")]
-position = Vector2(825.6, -27.5)
+position = Vector2(892.8, -27.5)
 
 [node name="coin6" parent="." instance=ExtResource("2")]
-position = Vector2(870.4, -27.5)
+position = Vector2(937.6, -27.5)
 
 [node name="takeoff1" parent="." instance=ExtResource("4")]
-position = Vector2(1203.2, 0.0)
+position = Vector2(1270.4, 0.0)
 tap = true
 
 [node name="coin7" parent="." instance=ExtResource("2")]
-position = Vector2(1264.2, -67.1)
+position = Vector2(1331.4, -67.1)
 
 [node name="hurdle1" parent="." instance=ExtResource("3")]
-position = Vector2(1310.7, 0.0)
+position = Vector2(1377.9, 0.0)
 
 [node name="coin8" parent="." instance=ExtResource("2")]
-position = Vector2(1315.4, -82.7)
+position = Vector2(1382.6, -82.7)
 
 [node name="coin9" parent="." instance=ExtResource("2")]
-position = Vector2(1366.6, -69.5)
+position = Vector2(1433.8, -69.5)
 
 [node name="takeoff2" parent="." instance=ExtResource("4")]
-position = Vector2(1625.6, 0.0)
+position = Vector2(1692.8, 0.0)
 
 [node name="hurdle2" parent="." instance=ExtResource("3")]
-position = Vector2(1748.5, 0.0)
+position = Vector2(1815.7, 0.0)
 
 [node name="coin10" parent="." instance=ExtResource("2")]
-position = Vector2(1767.7, -119.2)
+position = Vector2(1834.9, -119.2)
 
 [node name="coin11" parent="." instance=ExtResource("2")]
-position = Vector2(1818.9, -127.6)
+position = Vector2(1886.1, -127.6)
 
 [node name="wall6" parent="." instance=ExtResource("5")]
-position = Vector2(1840.7, 0.0)
+position = Vector2(1907.9, 0.0)
 air = true
 
 [node name="coin12" parent="." instance=ExtResource("2")]
-position = Vector2(1870.1, -114.0)
+position = Vector2(1937.3, -114.0)
 
 [node name="wall7" parent="." instance=ExtResource("5")]
-position = Vector2(2209.3, 0.0)
+position = Vector2(2276.5, 0.0)
 
 [node name="wall8" parent="." instance=ExtResource("5")]
-position = Vector2(2255.4, 0.0)
+position = Vector2(2345.0, 0.0)
 
 [node name="wall9" parent="." instance=ExtResource("5")]
-position = Vector2(2301.5, 0.0)
+position = Vector2(2413.5, 0.0)
 
 [node name="coin13" parent="." instance=ExtResource("2")]
-position = Vector2(2411.5, -27.5)
+position = Vector2(2523.5, -27.5)
 
 [node name="coin14" parent="." instance=ExtResource("2")]
-position = Vector2(2456.3, -27.5)
+position = Vector2(2568.3, -27.5)
 
 [node name="coin15" parent="." instance=ExtResource("2")]
-position = Vector2(2501.1, -27.5)
+position = Vector2(2613.1, -27.5)
