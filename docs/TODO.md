@@ -190,7 +190,8 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 - [x] "Privacy options" button in Android Settings (D123).
 - [x] AdMob website: GDPR + US-states messages both active (checked 2026-12-18); blocking + rating T done (D126).
 - [x] AdMob payments profile verified + US tax info (W-8BEN) done (2026-12-18).
-- [ ] AdMob: PIN letter + bank account (the button shows only after ~$10 earned), test device, link the app after Play.
+- [x] AdMob test device: owner's phone added (2026-12-18).
+- [ ] AdMob: PIN letter + bank account (the button shows only after ~$10 earned); link the app once it is live on Play.
 - [ ] Play Console: create the app, store listing, app content (ads, 13+, data safety), products, internal test, then closed test.
 - [x] Share-score button (D131, text + Play link). v2: share a picture card; Google Play Games leaderboard + cloud save + friend lines.
 
