@@ -31,6 +31,12 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
+### 0. Owner tests (D159)
+- Perfect: no copies behind Gappi; small sparkle + short gold orbit only at 10 Perfects in a row. Keep the trail off for release? (dev F3 shows it)
+- Land change at 1,800 / 3,600 / 5,000 m: the music changes right there. Play again / Home: quick music change.
+- Speed curve: owner to pick (see the reply of 2026-12-18); then bot runs again.
+- Next: Gapster + Gaplord pictures (owner art) and Gaplord's power advantage.
+
 ### 0. Owner tests (D154)
 - Late walls (1,500 m+): still quick, but never impossible?
 - The sea (5,000 m, editor key Z 4 times): the path at land height, high above the water. Good?

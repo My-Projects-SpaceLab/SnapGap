@@ -19,36 +19,48 @@ const GROUPS := [
 		"YOU'RE NOT NORMAL.", "YOU'RE GETTING DANGEROUS.", "+{gain} m?! Who ARE you?",
 		"That wasn't a run. That was a statement.", "Okay. Now I'm scared of you.", "Did that really just happen?",
 		"+{gain} m. Unreal.", "Your old record never saw it coming.", "Somebody stop this runner.",
-		"That's a different level.", "Where was THAT hiding?", "Even the stars stopped to watch."]},
+		"That's a different level.", "Where was THAT hiding?", "Even the stars stopped to watch.",
+		# D159 owner picks
+		"Where did THAT come from?", "+{gain} m. That's not luck."]},
 	{"id": "best", "box": "ribbon", "col": "gold", "lines": [
 		"YOUR OLD SELF JUST GOT DESTROYED.", "YOUR OLD RECORD WAS WEAK.", "NEW RECORD. Now defend it.",
 		"Now everyone has to beat YOU.", "Remember this feeling. Do it again.", "{m} m. The galaxy noticed.",
 		"That's how it's done.", "You just raised the bar.", "History. Written by you.",
-		"That run? Legendary.", "The record is yours. For now.", "Again. Higher."]},
+		"That run? Legendary.", "The record is yours. For now.", "Again. Higher.",
+		# D159 owner picks
+		"Your old record just retired.", "New record. New target on your back.", "You just made your old self look slow."]},
 	{"id": "near_best", "box": "bubble", "col": "white", "lines": [
 		"YOU LET YOUR RECORD ESCAPE.", "You were ONE move away.", "That was painfully close.",
 		"{gap} m. That's all you needed.", "{gap} m. You'll feel that one tonight.", "Your record just watched you slip.",
 		"So close. And you stopped.", "You touched it. Now take it.", "The record was RIGHT THERE.",
-		"{gap} m from glory.", "Your record barely survived that.", "Next time, it's yours. Go."]},
+		"{gap} m from glory.", "Your record barely survived that.", "Next time, it's yours. Go.",
+		# D159 owner picks
+		"{gap} m. Your record felt that.", "Close isn't a record.", "Your record just got lucky.", "{gap} m. That's one breath.", "Your record is sweating."]},
 	{"id": "revenge", "box": "plate", "col": "red", "lines": [
 		"DIE HERE AGAIN? I DARE YOU.", "That obstacle needs to pay.", "Go back. Settle the score.",
 		"Don't give it another victory.", "NOT THIS OBSTACLE AGAIN.", "It knows your weak spot now.",
 		"{n} times. It's starting to enjoy this.", "Same place. Same ending. Change it.", "Go back. Look it in the eye.",
 		"This obstacle is keeping score.", "It beat you {n} times. Make it the last.", "That one owns you. For now.",
 		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
-		"That exact spot again.", "It's still sitting there. Waiting.", "Don't let it have the last word.", "You're letting it keep score.", "Score's not settled yet.", "You know where it is. Go take it."]},
+		"That exact spot again.", "It's still sitting there. Waiting.", "Don't let it have the last word.", "You're letting it keep score.", "Score's not settled yet.", "You know where it is. Go take it.",
+		# D159 owner picks
+		"Same spot. Again. Change the ending.", "{n} times. Not {n} plus one."]},
 	{"id": "long_lost", "box": "plate", "col": "white", "lines": [
 		"ALL THAT DISTANCE. ALL FOR NOTHING.", "You will think about this run.", "You were doing so well. What happened?",
 		"You were flying. Then you looked down.", "That was your run. You dropped it.", "{m} m of work. One second to lose it.",
 		"The best part of the run never came.", "That run deserved a better ending.", "So far. So close. So gone.",
-		"That's going to sting for a while.", "You were in the zone. Where did it go?", "Remember how that felt. Use it."]},
+		"That's going to sting for a while.", "You were in the zone. Where did it go?", "Remember how that felt. Use it.",
+		# D159 owner picks
+		"{m} m. Gone in one second.", "The best runs hurt the most to lose."]},
 	{"id": "early", "box": "bubble", "col": "white", "mock": true, "lines": [
 		"THAT WAS YOUR WARM-UP, RIGHT?", "You call that a run?", "We don't talk about this run.",
 		"Should we pretend that didn't happen?", "Did you even want this one?", "That run ended before it started.",
 		"{m} m. Even Gappi wasn't ready.", "Blink and the run was over.", "Okay. Now a REAL run.",
 		"That one doesn't count. Right?", "Shake it off. Again.", "Fast exit. Faster comeback?",
 		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
-		"That ended faster than it started.", "That was... a choice.", "A brief appearance.", "That's one to skip past. Fast."]},
+		"That ended faster than it started.", "That was... a choice.", "A brief appearance.", "That's one to skip past. Fast.",
+		# D159 owner picks
+		"Warm-up done. Now run.", "Let's call that practice."]},
 	{"id": "funny", "box": "bubble", "col": "white", "mock": true, "lines": [
 		"The obstacle wasn't even trying.", "Gravity sends its regards.", "Even gravity is surprised.",
 		"That one was personal.", "Tripped? YOU?", "Gappi saw nothing. Promise.",
@@ -67,7 +79,9 @@ const GROUPS := [
 		"Prove this run was a fluke.", "One more run. I dare you.", "Take the challenge. No excuses.",
 		"Think you can beat this without dying?", "Three tries. You're better than this. Show it.", "Stop warming up. Run like you mean it.",
 		"Come back and finish this.", "That can't be the last word.", "Reset. Breathe. Run.",
-		"The next run is yours.", "Bad streak. Break it.", "One clean run. That's all."]},
+		"The next run is yours.", "Bad streak. Break it.", "One clean run. That's all.",
+		# D159 owner picks
+		"Enough short ones. The long one is next."]},
 	{"id": "ego", "box": "plate", "col": "red", "lines": [
 		"Your best run is getting embarrassed.", "You peaked too early.", "That's your definition of a good run?",
 		"Big confidence. Small score.", "That's not the player who ran {best} m.", "Where did the record-breaker go?",
@@ -78,7 +92,9 @@ const GROUPS := [
 	{"id": "ego_prev", "box": "plate", "col": "red", "lines": [
 		"Even your previous run did better.", "Your last run is laughing at this one.", "Backwards? Really?"]},
 	{"id": "chain", "box": "ribbon", "col": "gold", "lines": [
-		"{n} Perfects in a row. That's a statement.", "That rhythm? Dangerous.", "YOU'RE GETTING DANGEROUS."]},
+		"{n} Perfects in a row. That's a statement.", "That rhythm? Dangerous.", "YOU'RE GETTING DANGEROUS.",
+		# D159 owner picks
+		"{n} Perfects. Clean hands.", "That timing is getting scary."]},
 	{"id": "motivation", "box": "ribbon", "col": "gold", "lines": [
 		"Your next run could be the one.", "Your record won't beat itself.", "You can do better. Right now.",
 		"The next run decides everything.", "Every run gets sharper.", "You were built for this. Go.",
@@ -90,7 +106,9 @@ const GROUPS := [
 		"Go on. Prove me wrong.", "That run deserved more.", "You know there's more in you.",
 		"The next run won't forgive mistakes.", "Not bad. Not enough.", "Again. Faster. Further.",
 		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
-		"The next one is right there.", "Don't walk away on that.", "Ten seconds to erase that.", "Again. While the rhythm's fresh.", "One clean run changes the whole mood.", "Don't stop on a slip.", "That's not where the run ends."]},
+		"The next one is right there.", "Don't walk away on that.", "Ten seconds to erase that.", "Again. While the rhythm's fresh.", "One clean run changes the whole mood.", "Don't stop on a slip.", "That's not where the run ends.",
+		# D159 owner picks
+		"One more. The good one.", "Your best run hasn't happened yet.", "Good. Now better."]},
 ]
 
 

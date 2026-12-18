@@ -255,6 +255,12 @@ const SHIELD_SLOW := 0.75
 const SHIELD_RECOVER_S := 15.0        # step 6: the safe slow time after a shield save (was 35 s)
 
 # ============================ STREAK BONUS ============================
+# D159 owner: the soft copies of Gappi behind him at combo x3+ are off in real runs (dev mode still shows
+# them; decide before the closed test). The Perfect sparkle only at 10, 20, 30... Perfects in a row, shorter.
+const COMBO_TRAIL := false
+const PERFECT_SPARKLE_EVERY := 10
+const PERFECT_SPARKLE_S := 0.3
+const PERFECT_ORBIT_S := 1.2        # the gold orbit at 10 Perfects in a row (new best keeps the full 2.5 s)
 const FEVER_STREAK := 5               # Perfects in a row
 const FEVER_TIME := 6.0
 const FEVER_SPEED := 1.06             # small eased speed boost
@@ -722,6 +728,7 @@ const MUSIC := {
 const MUSIC_BY_LAND := {"frost": "midnight", "purple": "glass_bell", "tile": "meridian"}
 const MUSIC_DB := -4.0          # the music sits under the sound effects (files at -18 LUFS)
 const MUSIC_FADE_S := 1.4       # crossfade between two pieces
+const MUSIC_FADE_QUICK_S := 0.3  # D159 owner: Play again / Home: the new music comes in fast
 # D146 owner: every run starts its music fresh from "run_start" (where the full beat comes in),
 # like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
 const MUSIC_FRESH_RUN := true

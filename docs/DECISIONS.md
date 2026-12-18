@@ -804,3 +804,9 @@ Master    from  7000 m  [29, 53, 77, 94]
   "You're close. I can feel it." -> "Every run gets sharper."; "Your record is within reach. Go." -> "Your record won't beat itself.";
   "The galaxy is shaking." -> "Even the stars stopped to watch."; "Gappi is pretending he didn't see that." -> "Gappi saw nothing. Promise."
 - Reasons: bad English, claims the game can't prove (close / record day), weak line, "he".
+
+## D159 (2026-12-18): Perfect effects, 22 new game-over lines, music at land borders
+- Combo trail (soft copies of Gappi at combo x3+): off in real runs (`Tuning.COMBO_TRAIL = false`); dev mode (F3) still shows it. Owner decides before the closed test.
+- Perfect sparkle: only at 10, 20, 30... Perfects in a row, 0.3 s (`PERFECT_SPARKLE_EVERY`, `PERFECT_SPARKLE_S`), plus a short gold orbit (1.2 s, `PERFECT_ORBIT_S`). The full 2.5 s gold orbit stays for a new best and other crystals; the 5-Perfects crystal has no orbit now.
+- 22 owner-picked game-over lines added to `lines.gd` (marked "D159 owner picks").
+- Music: the new land's music now starts right at the land border, even during a Gauntlet / Madness (before, their music held on until they ended: 200-400 m late). Play again / Home: the music change takes 0.3 s (`MUSIC_FADE_QUICK_S`), in a run the smooth 1.4 s blend stays. Checked with a test script: purple music at 1,800 m during a Gauntlet; restart blend 0.3 s.

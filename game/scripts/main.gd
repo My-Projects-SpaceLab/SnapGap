@@ -4118,7 +4118,9 @@ func do_throw() -> void:
 			points += 5 * combo * mult
 			# step 2: the Perfect pops right at Gappi, big, with a gold ring and a tiny buzz
 			popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 1.9, "PERFECT x%d" % combo if combo > 1 else "PERFECT", Color(1.0, 0.85, 0.2), 38, true)
-			sparkle(px + Tuning.HITBOX_W * 0.5, ry + 0.9, 0.25)    # owner: small
+			if perfect_streak > 0 and perfect_streak % Tuning.PERFECT_SPARKLE_EVERY == 0:
+				sparkle(px + Tuning.HITBOX_W * 0.5, ry + 0.9, 0.25, Tuning.PERFECT_SPARKLE_S)   # D159 owner: only at 10, 20... in a row, shorter
+				celebrate(Tuning.PERFECT_ORBIT_S)
 			haptic(Tuning.HAPTIC_PERFECT)
 			if sfx.has("perfect_5"):
 				play("perfect_%d" % clampi(combo, 1, 5), 1.0 + 0.03 * maxf(combo - 5, 0))   # step 3: 5 rising Perfect sounds
@@ -5494,6 +5496,10 @@ var mus_streams := {}
 var mus_lp: AudioEffectLowPassFilter
 var music_fresh := Tuning.MUSIC_FRESH_RUN   # D146: dev key I switches fresh / go on
 var mus_bus := -1
+var mus_land := ""              # D159: the land music of the place you run now
+var mus_land_wins := false      # D159 owner: a new land started during Gauntlet / Madness: its music plays now
+var mus_prev_state := ""
+var mus_fade_s := Tuning.MUSIC_FADE_S
 
 
 func setup_music() -> void:
@@ -5531,13 +5537,16 @@ func music_want() -> String:
 	if mus_players.is_empty() or music_vol <= 0.001:
 		return ""
 	if state in ["play", "dead", "pause"] and not tutorial and test_tpl.is_empty():
-		if state == "play" and (madness_t > 0.0 or gauntlet_t > 0.0):
+		if state == "play" and (madness_t > 0.0 or gauntlet_t > 0.0) and not mus_land_wins:
 			return "madness"
-		var m := run_m()
-		if m >= Tuning.WATER_FROM_M and m < Tuning.WATER_TO_M:
-			return "sunny"
-		return String(Tuning.MUSIC_BY_LAND.get(Tuning.land_at(m), "midnight"))
+		return land_music(run_m())
 	return "midnight"
+
+
+func land_music(m: float) -> String:
+	if m >= Tuning.WATER_FROM_M and m < Tuning.WATER_TO_M:
+		return "sunny"
+	return String(Tuning.MUSIC_BY_LAND.get(Tuning.land_at(m), "midnight"))
 
 
 func music_new_run() -> void:
@@ -5558,8 +5567,20 @@ func update_music(delta: float) -> void:
 		madness_t = 0.0
 	if mus_players.is_empty():
 		return
+	# D159 owner: the music changes right where the land changes, even during Gauntlet / Madness
+	if state == "play" and not tutorial:
+		var lm := land_music(run_m())
+		if mus_land != "" and lm != mus_land and (madness_t > 0.0 or gauntlet_t > 0.0):
+			mus_land_wins = true
+		mus_land = lm
+	elif state not in ["pause", "dead"]:
+		mus_land = ""
+	if madness_t <= 0.0 and gauntlet_t <= 0.0:
+		mus_land_wins = false
 	var want := music_want()
 	if want != mus_ids[mus_front]:
+		# D159 owner: Play again / Home: a quick change (no slow 1.4 s blend); in a run: the smooth blend
+		mus_fade_s = Tuning.MUSIC_FADE_QUICK_S if state != mus_prev_state else Tuning.MUSIC_FADE_S
 		if want == mus_ids[1 - mus_front] and want != "" and (mus_players[1 - mus_front] as AudioStreamPlayer).playing:
 			mus_front = 1 - mus_front                 # it was still fading out: bring it back
 		else:
@@ -5575,7 +5596,8 @@ func update_music(delta: float) -> void:
 			if st != null:
 				old.stream = st
 				old.play(float(mus_pos.get(want, 0.0)))
-	var rate := delta / Tuning.MUSIC_FADE_S
+	mus_prev_state = state
+	var rate := delta / mus_fade_s
 	for i in 2:
 		var p: AudioStreamPlayer = mus_players[i]
 		mus_k[i] = move_toward(mus_k[i], 1.0 if i == mus_front and mus_ids[i] != "" else 0.0, rate)
@@ -5777,7 +5799,7 @@ func pit_at(x: float) -> Dictionary:
 func draw_combo_trail(v: Dictionary) -> void:
 	## A5: at combo x3+ soft copies of Gappi's own picture follow him; at x5 (overdrive) they turn purple
 	## and a purple glow surrounds him. Nothing during the tutorial or after a crash.
-	if state != "play" or tutorial or combo < 3 or spr_meta.is_empty():
+	if state != "play" or tutorial or combo < 3 or spr_meta.is_empty() or not (Tuning.COMBO_TRAIL or show_debug):
 		trail.clear()
 		return
 	var fr := runner_frame()
@@ -6464,7 +6486,7 @@ func draw_fx(size: Vector2, sparkles: bool) -> void:
 func update_sky_fx(delta: float) -> void:
 	if celeb_t >= 0.0:
 		celeb_t += delta
-		if celeb_t >= CELEB_N / CELEB_FPS or state != "play":
+		if celeb_t >= celeb_life or state != "play":
 			celeb_t = -1.0
 	## shooting stars come and go in the upper sky only; a comet now and then; a rare meteor far away
 	var size := get_viewport_rect().size
@@ -6487,15 +6509,17 @@ func update_sky_fx(delta: float) -> void:
 
 
 var celeb_t := -1.0                # D147: the celebration ring around Gappi (-1 = off)
+var celeb_life := 2.5              # D159: full ring 2.5 s (new best); the 10-Perfects ring is shorter
 const CELEB_FPS := 24.0
 const CELEB_N := 60                # frames in art/world/fx_celebrate.png (tools/make_celebrate.py)
 const CELEB_COLS := 10
 
 
-func celebrate() -> void:
+func celebrate(life := -1.0) -> void:
 	## D147 owner: the gold orbit sparkles (owner's video) wrap around Gappi: wide on both sides
 	if wtex.has("fx_celebrate"):
 		celeb_t = 0.0
+		celeb_life = life if life > 0.0 else CELEB_N / CELEB_FPS
 
 
 func draw_celebrate(v: Dictionary, front: bool) -> void:
@@ -6508,8 +6532,8 @@ func draw_celebrate(v: Dictionary, front: bool) -> void:
 	var fw := tex.get_width() / float(CELEB_COLS)
 	var fh := tex.get_height() / float(rows)
 	var src := Rect2((fi % CELEB_COLS) * fw, (fi / CELEB_COLS) * fh, fw, fh)
-	var life := CELEB_N / CELEB_FPS
-	var a := clampf(minf(celeb_t / 0.12, (life - celeb_t) / 0.5), 0.0, 1.0)
+	var life := celeb_life
+	var a := clampf(minf(celeb_t / 0.12, (life - celeb_t) / minf(0.5, life * 0.35)), 0.0, 1.0)
 	var c := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + 0.85)
 	var ppm: float = v["ppm"]
 	var sz := Vector2(5.4, 3.1) * ppm               # wide: free on both sides of Gappi
@@ -6522,10 +6546,10 @@ func draw_celebrate(v: Dictionary, front: bool) -> void:
 		draw_texture_rect_region(tex, Rect2(r.position, Vector2(sz.x, sz.y * cut)), Rect2(src.position, Vector2(fw, fh * cut)), Color(1, 1, 1, a))
 
 
-func sparkle(x: float, y: float, sc := 0.6) -> void:
+func sparkle(x: float, y: float, sc := 0.6, life := -1.0) -> void:
 	## D87: the sparkle burst (new best, crystals, evolving)
 	var v := view()
-	sky_fx.append({"k": "fx_sparkles", "p": w2s(v, x, y), "vel": Vector2(0, -20), "t": 0.0, "life": 0.9 if sc >= 0.5 else 0.5, "s": sc})
+	sky_fx.append({"k": "fx_sparkles", "p": w2s(v, x, y), "vel": Vector2(0, -20), "t": 0.0, "life": life if life > 0.0 else (0.9 if sc >= 0.5 else 0.5), "s": sc})
 
 
 func draw_pit(v: Dictionary, p: Dictionary) -> void:
@@ -7190,7 +7214,8 @@ func gain_items(n: int, why: String) -> void:
 	items_run += n
 	popup(px + 1.5, ry + 2.4, "+%d CRYSTAL%s  %s" % [n, "S" if n > 1 else "", why], Color(0.75, 0.65, 1.0))
 	check_unlocks()
-	celebrate()                        # D147 owner
+	if not why.contains("PERFECT"):
+		celebrate()                    # D147 owner; D159 owner: not for the Perfect-streak crystal (only new best etc.)
 	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.66, Color(0.7, 0.6,)
 	play("crystal" if sfx.has("crystal") else "bullseye", 1.0 if sfx.has("crystal") else 1.5)
 
