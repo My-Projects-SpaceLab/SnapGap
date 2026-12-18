@@ -188,7 +188,8 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 - [ ] Badges: max 2 popups per game, extra first steps, a "next badge" bar on the game-over card, star ranks for later games, mystery rewards (owner picks).
 - [x] Google Play Billing in the game (D125): Shop → Special Packs, 4 one-time packs + Restore. Owner: install the "Godot Google Play Billing" plugin, upload a build, create the 4 products, test as a license tester. No RevenueCat for v1 (Android only).
 - [x] "Privacy options" button in Android Settings (D123).
-- [ ] AdMob website: GDPR + US-states messages, blocking, rating T, test device, payments.
+- [x] AdMob website: GDPR + US-states messages both active (checked 2026-12-18); blocking + rating T done (D126).
+- [ ] AdMob website: payments + PIN, test device, link the app after Play.
 - [ ] Play Console: create the app, store listing, app content (ads, 13+, data safety), products, internal test, then closed test.
 - [x] Share-score button (D131, text + Play link). v2: share a picture card; Google Play Games leaderboard + cloud save + friend lines.
 
