@@ -19,7 +19,7 @@ const GROUPS := [
 		"YOU'RE NOT NORMAL.", "YOU'RE GETTING DANGEROUS.", "+{gain} m?! Who ARE you?",
 		"That wasn't a run. That was a statement.", "Okay. Now I'm scared of you.", "Did that really just happen?",
 		"+{gain} m. Unreal.", "Your old record never saw it coming.", "Somebody stop this runner.",
-		"That's a different level.", "Where was THAT hiding?", "The galaxy is shaking."]},
+		"That's a different level.", "Where was THAT hiding?", "Even the stars stopped to watch."]},
 	{"id": "best", "box": "ribbon", "col": "gold", "lines": [
 		"YOUR OLD SELF JUST GOT DESTROYED.", "YOUR OLD RECORD WAS WEAK.", "NEW RECORD. Now defend it.",
 		"Now everyone has to beat YOU.", "Remember this feeling. Do it again.", "{m} m. The galaxy noticed.",
@@ -51,7 +51,7 @@ const GROUPS := [
 		"That ended faster than it started.", "That was... a choice.", "A brief appearance.", "That's one to skip past. Fast."]},
 	{"id": "funny", "box": "bubble", "col": "white", "mock": true, "lines": [
 		"The obstacle wasn't even trying.", "Gravity sends its regards.", "Even gravity is surprised.",
-		"That one was personal.", "Tripped? YOU?", "Gappi is pretending he didn't see that.",
+		"That one was personal.", "Tripped? YOU?", "Gappi saw nothing. Promise.",
 		"The obstacle is celebrating right now.", "That's going in the blooper reel.", "Gappi is still seeing stars.",
 		"One small hop. One big fall.", "Your feet had other plans.", "Gappi needs a minute.",
 		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
@@ -71,7 +71,7 @@ const GROUPS := [
 	{"id": "ego", "box": "plate", "col": "red", "lines": [
 		"Your best run is getting embarrassed.", "You peaked too early.", "That's your definition of a good run?",
 		"Big confidence. Small score.", "That's not the player who ran {best} m.", "Where did the record-breaker go?",
-		"You've done twice this. Remember?", "Big record. Small run. Fix it.", "Your record is waiting for the real you.",
+		"You've run twice this far. Remember?", "Big record. Small run. Fix it.", "Your record is waiting for the real you.",
 		"You set the bar. Now reach it.", "That run didn't look like you.",
 		# D146: picked from Gemini's list (safety-checked: no obstacle names, no false claims, no habit guesses)
 		"You looked sure. Right up until you weren't.", "Confidence alone doesn't finish runs.", "A veteran move with a rookie finish.", "All style. No finish.", "You didn't miss by much. You just missed.", "Pride doesn't soften the impact.", "Big energy for a short run."]},
@@ -80,10 +80,10 @@ const GROUPS := [
 	{"id": "chain", "box": "ribbon", "col": "gold", "lines": [
 		"{n} Perfects in a row. That's a statement.", "That rhythm? Dangerous.", "YOU'RE GETTING DANGEROUS."]},
 	{"id": "motivation", "box": "ribbon", "col": "gold", "lines": [
-		"Your next run could be the one.", "Your record is within reach. Go.", "You can do better. Right now.",
-		"The next run decides everything.", "You're close. I can feel it.", "You were built for this. Go.",
+		"Your next run could be the one.", "Your record won't beat itself.", "You can do better. Right now.",
+		"The next run decides everything.", "Every run gets sharper.", "You were built for this. Go.",
 		"Breathe. Then destroy it.", "Every run gets you closer.", "One run away from greatness.",
-		"You've got more in you.", "Today is a record day.", "Trust the run. Go."]},
+		"You've got more in you.", "Make today a record day.", "Trust the run. Go."]},
 	{"id": "general", "box": "bubble", "col": "white", "lines": [
 		"Is this really where you stop?", "You're really going to end on that?", "You owe yourself a better score.",
 		"Come back with a better number.", "Don't let that be your final score.", "I bet you can't reach {goal}.",

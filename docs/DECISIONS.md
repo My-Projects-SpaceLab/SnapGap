@@ -797,3 +797,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 
 ## D156 (2026-12-18): dev land key Z remembers the land
 - Owner: after a death, the next run starts in the same Z land (frost / purple 1,800 / tile 3,600 / sea 5,000 / loop 7,000) until Z is pressed again. Z back to 0 m = normal runs. Dev only (`dev_ok()`), players never see it. Change: `begin()` in main.gd.
+
+## D157 (2026-12-18): game-over lines, 6 fixed (owner OK)
+- "You've done twice this" -> "You've run twice this far. Remember?"; "Today is a record day." -> "Make today a record day.";
+  "You're close. I can feel it." -> "Every run gets sharper."; "Your record is within reach. Go." -> "Your record won't beat itself.";
+  "The galaxy is shaking." -> "Even the stars stopped to watch."; "Gappi is pretending he didn't see that." -> "Gappi saw nothing. Promise."
+- Reasons: bad English, claims the game can't prove (close / record day), weak line, "he".
