@@ -16,7 +16,14 @@ def even(src, dst, strength=0.75):
     hsv = rgb_to_hsv(rgb); h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
     vis = a > 0.5
     cm, glow = crown_mask.crown_mask(src)
-    crown = ndimage.binary_dilation(cm | glow, iterations=3)
+    crown = cm | glow
+    # bright clear crystal colour (cyan / blue / pink) in the crown's area is crown too
+    if crown.any():
+        ys, xs = np.nonzero(crown)
+        box = np.zeros_like(crown); box[:ys.max() + 6, max(xs.min() - 10, 0):xs.max() + 10] = True
+        crown |= box & (s > 0.3) & (v > 0.7) & (h > 0.47) & (h < 0.7)
+        crown |= box & (v > 0.85) & (s < 0.25)
+    crown = ndimage.binary_dilation(crown, iterations=3)
     galaxy = vis & (h > 0.58) & (h < 0.86) & (s > 0.3)
     galaxy = ndimage.binary_dilation(ndimage.binary_opening(galaxy, iterations=1), iterations=1)
     pink = ((h < 0.1) | (h > 0.8)) & (s > 0.04)                     # blush, nose, paws, inner ears (even pale pink)
@@ -41,6 +48,11 @@ def even(src, dst, strength=0.75):
     nh = h + (mh - h) * w
     ns = s + (ms - s) * w
     nv = v + (min(v75, v.max()) - v) * w * (v > v75)
+    # owner: no white cheeks: a very pale pink blush becomes a soft clear pink
+    blush = vis & pink & ~crown & ((h < 0.08) | (h > 0.9)) & (s < 0.3) & (v > 0.7)
+    bw = ndimage.gaussian_filter(blush.astype(float), 1.0) * vis * ~crown
+    ns = ns + (np.maximum(ns, 0.32) - ns) * bw
+    nv = nv + (np.minimum(nv, 0.86) - nv) * bw
     out = hsv_to_rgb(np.stack([nh, ns, nv], -1))
     Image.fromarray((np.concatenate([np.clip(out, 0, 1), a[..., None]], -1) * 255 + 0.5).astype(np.uint8)).save(dst)
 
