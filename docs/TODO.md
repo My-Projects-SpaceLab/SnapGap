@@ -31,6 +31,11 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
+### 0. Owner tests (D154)
+- Late walls (1,500 m+): still quick, but never impossible?
+- The sea (5,000 m, editor key Z 4 times): the path at land height, high above the water. Good?
+- Pass 1,500 m once: the surprise card + the gold cells in the Store. Statements OK?
+
 ### 0. Owner tests (D153)
 - Pull the notification bar / open recent apps while playing: pauses at once?
 - Screen control: no buttons in play. Settings > Controls > Two buttons: the buttons come back (and "Buttons" row).

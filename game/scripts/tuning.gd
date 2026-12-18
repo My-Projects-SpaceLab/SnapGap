@@ -118,6 +118,9 @@ const CRUMBLE_S := 0.4
 const WIDE_WALL_W := 3.0
 const BIG_WALL_W := 4.5
 const WIDE_OPEN_EXTRA_M := 1.0
+# D154 owner: the shortest a hole can ever be, in seconds of early throw (speed + stage + wall type stacked
+# too far late in a run). Early in a run the holes are longer than this anyway (no change there).
+const HOLE_FLOOR_S := {"brick": 0.25, "red": 0.15, "wood": 0.15}
 const WALLS := {
 	"brick": {"thick": 0.5, "open_m": 9.6, "death": "CRUSHED"},
 	"glass": {"thick": 0.3, "open_m": -1.0, "death": "SMASHED INTO GLASS"},   # hole never closes
@@ -304,7 +307,7 @@ const SECTION_PX_PER_M := 64.0        # editor scale: 1 m = 64 px
 # placed end to end; platforms float at sea level. Falling into the water = "SPLASH!".
 const WATER_FROM_M := 5000.0
 const WATER_TO_M := 7000.0
-const SEA_TOP := -1.0                 # top of the platforms at sea level
+const SEA_TOP := 0.0                  # D154 owner: sea platforms at land level, high above the water (was -1.0)
 const WATER_Y := -1.35                # water surface (drawn)
 const SPLASH_Y := -1.45               # feet below this over water = dead
 const HURDLE_MIN_AFTER_WALL_M := 1.4   # editor warning: a hurdle needs this much room after a wall (bot: 0-0.3 m impossible, 1.4 m good players 96%)
@@ -547,6 +550,18 @@ const AUTO_MAX_S := 14.0               # D136: Auto Hole full = 14 s (its 12 cel
 # power-ups (1 cell = 1 s), shown in the store and as gold at the end of the ring in a run
 const FORM_BONUS_CELLS := {1: 2, 2: 0}
 const FORM_MAGNET_R := {1: 0.6, 2: 0.0}   # extra magnet reach (metres)
+# D154 owner: a surprise, once: the first run past CLUB_M. A card with one statement as its header, and a
+# gift: CLUB_GIFT_CELLS gold cells (1 cell = 1 s) on every timed power-up (Magnet, Double Score, Auto Hole), for good
+const CLUB_M := 1500.0
+const CLUB_GIFT_CELLS := 2
+const CLUB_LINES := [
+	"In the top 75%. Not enough.",
+	"Top 75% club",
+	"Don't stop at average.",
+	"Good enough to start.",
+	"1,500 m. Now go further.",
+	"The real run starts here.",
+]
 # D136 owner: a short gold tip in the middle of the screen when a run starts (fades after ~3.5 s)
 const TIP_S := 2.0                     # D148 owner: 2 s (was 2.5)
 const TIPS := [

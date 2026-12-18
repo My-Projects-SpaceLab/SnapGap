@@ -1218,14 +1218,14 @@ func draw_shop() -> void:
 			if nxt:
 				var a = 0.35 + 0.3 * (0.5 + 0.5 * sin(t * 4.0))
 				draw_style_box(sbox(Color(SKY.r, SKY.g, SKY.b, a), Color(1, 1, 1, 0.8), 1, 4), cr)
-		var fb3 = m.form_bonus_cells()
+		var fb3 = m.bonus_cells()
 		if fb3 > 0 and id in ["magnet", "double", "auto"]:
 			# D136: the evolution advantage: gold cells after the 12 (always full, a gift, not bought)
 			var gx0 = cx0 + 12 * 31.0 + 3 * 6.0 + 10.0
 			draw_line(Vector2(gx0 - 6, cy0 - 1), Vector2(gx0 - 6, cy0 + 18), Color(GOLD.r, GOLD.g, GOLD.b, 0.6), 1.0)
 			for c in fb3:
 				gold_cell(Rect2(gx0 + c * 31.0, cy0, 27, 17))
-			txt(String(Tuning.FORMS[m.gappi_form()]["name"]).capitalize() + " bonus", Vector2(gx0, cy0 - 12), 14, 5, GOLD, "l", false)
+			txt(bonus_name(), Vector2(gx0, cy0 - 12), 14, 5, GOLD, "l", false)
 		var b = btn("up_" + id)
 		if not open:
 			icon("lock", Vector2(b.position.x + 20, b.get_center().y), 52)
@@ -1402,6 +1402,30 @@ func draw_challenges() -> void:
 
 
 # ================= D99: surprise popup after a run =================
+func bonus_name() -> String:
+	## who gave the gold cells: the evolution (D136), the 1,500 m gift (D154), or both
+	var parts = []
+	if m.form_bonus_cells() > 0:
+		parts.append(String(Tuning.FORMS[m.gappi_form()]["name"]).capitalize() + " bonus")
+	if m.club_gift:
+		parts.append("1,500 m gift")
+	return " + ".join(parts)
+
+
+func draw_club_gift(c: Vector2, size: float) -> void:
+	## D154: the 1,500 m surprise: the 3 timed power-ups, each with its +cells in gold
+	var ks = ["magnet", "double", "auto"]
+	var step = size * 0.62
+	for i in ks.size():
+		var p = c + Vector2((i - 1) * step, 0)
+		draw_circle(p, size * 0.27, Color(0.45, 0.4, 1.0, 0.22))
+		var ic = tex.get("power_" + ks[i])
+		if ic != null:
+			draw_texture_rect(ic, Rect2(p - Vector2(size, size) * 0.21, Vector2(size, size) * 0.42), false)
+		if size > 60.0:
+			txt("+%d" % Tuning.CLUB_GIFT_CELLS, p + Vector2(size * 0.17, size * 0.2), 22, 7, GOLD, "c")
+
+
 func draw_reward() -> void:
 	if m.dead_t < 0.6:
 		return
@@ -1426,12 +1450,14 @@ func draw_reward() -> void:
 	var e = clampf(rt / 0.45, 0.0, 1.0)
 	var pop = 1.0 + 0.18 * sin(e * PI) if e < 1.0 else 1.0 + 0.02 * sin(t * 2.5)
 	var size = 230.0 * e * pop
-	if size > 2.0:
+	if size > 2.0 and q["kind"] == "club":
+		draw_club_gift(c, size)
+	elif size > 2.0:
 		draw_badge(String(q.get("art", "")), c, size)
 	for i in 10:
 		var ang = t * 0.9 + i * TAU / 10.0
 		sparkle(c + Vector2(cos(ang) * 190, sin(ang) * 150), 7.0 + (i % 3) * 4.0, clampf(sin(t * 3.0 + i) * 1.3, 0.0, 1.0) * grow)
-	var head = "NEW BADGE!" if q["kind"] == "badge" else ("CHALLENGE" if q["kind"] == "challenge" else "SURPRISE")
+	var head = "NEW BADGE!" if q["kind"] == "badge" else ("CHALLENGE" if q["kind"] == "challenge" else ("SURPRISE  -  1,500 m CLUB" if q["kind"] == "club" else "SURPRISE"))
 	var ty = c.y + 150
 	var hc = GOLD
 	if q["kind"] == "badge":
@@ -1940,7 +1966,7 @@ func draw_power_card(r: Rect2, k: String) -> void:
 		txt_fit(m.store_lock_text(k), Vector2(r.end.x - 74, r.get_center().y), 66, 12, 5, SOFT, "l")
 		cells_row(Vector2(tx, r.position.y + 56), 0, Tuning.UPGRADE_CELLS, 0, 9.0, 11.0, false)
 		return
-	var bonus = m.form_bonus_cells() if k in ["magnet", "double", "auto"] else 0
+	var bonus = m.bonus_cells() if k in ["magnet", "double", "auto"] else 0
 	cells_row(Vector2(tx, r.position.y + 56), lvl, Tuning.UPGRADE_CELLS, bonus, 9.0, 11.0)
 	var pr = Rect2(r.end.x - 100, r.get_center().y - 18, 88, 36)
 	if lvl >= Tuning.UPGRADE_CELLS:
@@ -1967,7 +1993,7 @@ func draw_power_detail(dr: Rect2) -> void:
 		draw_texture_rect(ic, Rect2(c - Vector2(66, 66), Vector2(132, 132)), false)
 	txt_wrap(POWER_INFO.get(k, ""), Vector2(dr.position.x + 30, dr.position.y + 232), dr.size.x - 60, 17, 5, Color(0.9, 0.88, 1.0), 21.0)
 	var lvl = int(m.upgrades.get(k, 0))
-	var bonus = m.form_bonus_cells() if k in ["magnet", "double", "auto"] else 0
+	var bonus = m.bonus_cells() if k in ["magnet", "double", "auto"] else 0
 	var cwd = clampf((dr.size.x - 60.0 - 40.0) / (Tuning.UPGRADE_CELLS + bonus + 1.0) - 3.0, 10.0, 18.0)
 	var total_w = cells_w(Tuning.UPGRADE_CELLS, bonus, cwd)
 	cells_row(Vector2(cx - total_w * 0.5, dr.position.y + 290), lvl, Tuning.UPGRADE_CELLS, bonus, cwd, 16.0, m.store_open(k))
@@ -1982,7 +2008,7 @@ func draw_power_detail(dr: Rect2) -> void:
 		_:
 			lines = ["Every cell makes it last longer"]
 			if bonus > 0:
-				lines.append("Gold cells: %s bonus" % String(Tuning.FORMS[m.gappi_form()]["name"]).capitalize())
+				lines.append("Gold cells: " + bonus_name())
 	for l in lines:
 		txt_fit(String(l), Vector2(cx, y), dr.size.x - 50, 15, 5, SOFT, "c")
 		y += 22

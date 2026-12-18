@@ -243,6 +243,7 @@ var vib_on := true
 var settings_back := "ready"     # D94: where the settings screen returns to
 var skin_sel := "normal"         # D96: the skin shown big on the Gappi screen
 var form_skins := {}             # D105: form -> its chosen own skin id (saved)
+var club_gift := false          # D154: the 1,500 m surprise was given (+2 gold cells on timed power-ups)
 var upgrades := {}               # D98: power-up -> store level (saved)
 var form_sel := -1               # D98: the evolution form the player picked (-1 = highest)
 var forms_bought: Array = []     # D98: forms bought with coins (the king)
@@ -788,6 +789,7 @@ func load_save(text := "") -> void:
 	items = cf.get_value("p", "items", 0)
 	crystals_ever = maxi(int(cf.get_value("p", "crystals_ever", items)), items)   # D130: old saves start from items
 	gold_unlocked = cf.get_value("p", "gold_unlocked", false)
+	club_gift = cf.get_value("p", "club_gift", false)
 	skin = cf.get_value("p", "skin", "gold" if gold_unlocked else "normal")
 	skins_owned = cf.get_value("p", "skins_owned", ["normal"])
 	if gold_unlocked and not skins_owned.has("gold"):
@@ -838,6 +840,7 @@ func write_save() -> void:
 	cf.set_value("p", "items", items)
 	cf.set_value("p", "crystals_ever", crystals_ever)
 	cf.set_value("p", "gold_unlocked", gold_unlocked)
+	cf.set_value("p", "club_gift", club_gift)
 	cf.set_value("p", "skin", skin)
 	cf.set_value("p", "skins_owned", skins_owned)
 	cf.set_value("p", "sound_on", sound_on)
@@ -1439,7 +1442,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 				var cb2 := Placement.make_block(x, float(it["w"]) * sc, y - brick_t, y, false)
 				cb2["crumble"] = true
 				objs.append(cb2)
-			"glass" when absf(y) < 0.01 and Tuning.stage_index(x - origin) >= 2 and absi(int(x * 3.0)) % 2 == 0 and not test_tpl.has("keep_glass"):
+			"glass" when not wet and absf(y) < 0.01 and Tuning.stage_index(x - origin) >= 2 and absi(int(x * 3.0)) % 2 == 0 and not test_tpl.has("keep_glass"):
 				# D151 owner: fewer glass walls on land: about half become a normal wall (same place, same width)
 				var gb := Placement.make_wall(x, "brick", st["brick_open_m"], false, float(it["w"]))
 				gb["base"] = y
@@ -3697,8 +3700,8 @@ func runner_physics(dt: float) -> void:
 					prog.add("crumbles")
 				play("fizz", 0.6)
 	var supported := not over_pit()
-	if on_ground and absf(ry) <= 0.001 and not supported:
-		on_ground = false
+	if on_ground and absf(ry) <= 0.001 and not supported and not standing_on_block():
+		on_ground = false              # (D154: a platform at land height over the sea still holds you)
 	if not on_ground and vy <= 0.0 and ry <= 0.0 and prev_ry >= -0.02 and ry > -0.3 and supported:
 		land(0.0)
 	# below the ground and running into the far side of a gap: the cliff
@@ -3866,6 +3869,11 @@ func form_bonus_cells() -> int:
 	return int(Tuning.FORM_BONUS_CELLS.get(gappi_form(), 0))
 
 
+func bonus_cells() -> int:
+	## gold cells on the timed power-ups: the evolution bonus (D136) + the 1,500 m gift (D154)
+	return form_bonus_cells() + (Tuning.CLUB_GIFT_CELLS if club_gift else 0)
+
+
 func power_time(k: String) -> float:
 	## D98: how long a power-up lasts, with the store upgrade level (+ the evolution bonus, D136)
 	if k in ["magnet", "double", "auto"]:
@@ -3873,7 +3881,7 @@ func power_time(k: String) -> float:
 		var bought := Tuning.UPGRADE_BASE_S + cells
 		if k == "auto":                     # D136: Auto Hole is strong: its 12 cells reach 14 s, not 19 s
 			bought = Tuning.UPGRADE_BASE_S + cells * (Tuning.AUTO_MAX_S - Tuning.UPGRADE_BASE_S) / float(Tuning.UPGRADE_CELLS)
-		return bought + float(form_bonus_cells())
+		return bought + float(bonus_cells())
 	return float(Tuning.POWERS[k]["time"])
 
 
@@ -4032,6 +4040,12 @@ func do_throw() -> void:
 
 	# D44 rule B: the hole appears now; its height is taken when the ripple finishes (lock_hole)
 	var om: float = o["open_m"]
+	if om > 0.0 and Tuning.HOLE_FLOOR_S.has(String(o.get("mat", ""))):
+		# D154 owner: speed, stage and wall type all cut the hole time; together they went down to ~0.05 s.
+		# Floor: a throw this many seconds before the wall still gets you through (crush + the wall's width)
+		var thick: float = float(o["w"]) + WALL_DEPTH_M + Tuning.HITBOX_W
+		var crush: float = Tuning.SNAP_SHRINK_S * sp * (Tuning.HITBOX_H / Tuning.HOLE_H)
+		om = maxf(om, (float(Tuning.HOLE_FLOOR_S[o["mat"]]) + Tuning.HOLE_OPEN_S) * sp + thick + crush)
 	if om > 0.0 and assist > 0.0:
 		om *= 1.0 + Tuning.ASSIST_OPEN * assist       # step 1b: holes stay open longer for strugglers
 	var hole := {"ran": 0.0, "age": 0.0, "open_m": om,
@@ -4521,6 +4535,11 @@ func die(cause: String, o) -> void:
 		if lucky > 0:
 			coins_run += int(round((coins_run - run_ad_bonus) * Tuning.LUCKY_PER_LEVEL * lucky))   # D99 store: Lucky Coins
 		coins_total += prog.end_run(rm, coins_run, rm > best_m, crystals_ever)
+		if rm >= Tuning.CLUB_M and not club_gift:
+			# D154 owner: the surprise (once): first card after this run
+			club_gift = true
+			prog.queue.push_front({"kind": "club", "art": "", "title": Tuning.CLUB_LINES[randi() % Tuning.CLUB_LINES.size()],
+				"sub": "Gift: +%d gold cells on these power-ups. For good." % Tuning.CLUB_GIFT_CELLS, "coins": 0, "tier": "epic"})
 		reward_t = 0.0
 		best_m = maxf(best_m, rm)
 	coins_total += coins_run
@@ -5853,6 +5872,9 @@ func shots(delta: float) -> void:
 				prog.queue.clear()
 				unlock_pending = ""
 				for a in OS.get_cmdline_user_args():
+					if a == "--club-card":                       # D154 test picture: the 1,500 m surprise
+						prog.queue.append({"kind": "club", "art": "", "title": Tuning.CLUB_LINES[0], "tier": "epic",
+							"sub": "Gift: +%d gold cells on these power-ups. For good." % Tuning.CLUB_GIFT_CELLS, "coins": 0})
 					if a.begins_with("--reward-tier="):          # D132 test picture: a badge popup of this tier
 						var bd: Dictionary = prog.badge("gauntlet")
 						prog.queue.append({"kind": "badge", "badge": "gauntlet", "level": 1, "art": prog.art(bd, 1),
@@ -7566,9 +7588,9 @@ func draw_hud(v: Dictionary) -> void:
 		draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
 		draw_arc(c2, 19, 0, TAU, 32, Color(1, 1, 1, 0.12), 3, true)
 		draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * frac, 32, Color.WHITE if warn else col, 3, true)
-		if power_t.has(k) and k in ["magnet", "double", "auto"] and form_bonus_cells() > 0 and not warn:
+		if power_t.has(k) and k in ["magnet", "double", "auto"] and bonus_cells() > 0 and not warn:
 			# D136: the evolution bonus time is the gold end of the ring (it runs out last)
-			var bf := clampf(float(form_bonus_cells()) / power_time(k), 0.0, 1.0)
+			var bf := clampf(float(bonus_cells()) / power_time(k), 0.0, 1.0)
 			draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * minf(frac, bf), 16, Color(1.0, 0.84, 0.42), 3, true)
 		if wtex.has("power_" + str(k)):
 			draw_texture_rect(wtex["power_" + str(k)], Rect2(c2 - Vector2(15, 15), Vector2(30, 30)), false)

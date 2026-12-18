@@ -764,3 +764,21 @@ Master    from  7000 m  [29, 53, 77, 94]
   "edge" sections s200-s215 (jumps from the very edge, crumbling bricks): even the perfect bot falls there.
   Fixed speeds (15 runs, MACHINE median): 8 m/s 434 m, 9: 744, 10: 1,079, 12: 1,805, 14: 1,122, 16: 354.
   Slow speeds are hard too: some jumps need speed. Owner decides what to change (speed later).
+
+## D154 — Hole floors, sea path up at land height, 1,500 m surprise (2026-12-18, owner)
+- **Hole floors:** speed, stage and wall type all cut the hole time, and together they went down to ~0.05 s
+  late in a run. Now a hole is never shorter than: stone 0.25 s, lava / vine 0.15 s of early throw
+  (`Tuning.HOLE_FLOOR_S`). Early in a run the holes are longer anyway (no change). Speed is not touched.
+- **Sea:** the sea chunks (s130-s149) are lifted 1 m: the platforms are at land height, high above the water,
+  so the path never mixes with the water colour. Fixed with it: a platform at land height over the sea now
+  holds you (it counted as "no ground"); glass walls at sea stay glass.
+- **Sea chunks a little better (not easier):** 7 jump marks sat just past the end of their platform (a jump
+  from thin air: even the perfect bot fell). They are now on the platform; in s141 and s147 the platform is
+  0.8 m longer instead. The perfect bot now passes every sea chunk.
+- **1,500 m surprise (once):** the first run past 1,500 m ends with a card: header "SURPRISE - 1,500 m CLUB",
+  one random statement (`Tuning.CLUB_LINES`), and a gift: +2 gold cells (+2 s) on Magnet, Double Score and
+  Auto Hole, for good (shown gold in the Store: "1,500 m gift"). Saved as `club_gift`.
+- **Bot runs after D154** (30 runs per level, real game speed; before -> after, median):
+  BEGINNER 162 -> 177 m, AVERAGE 314 -> 335, GOOD 616 -> 1,012, PRO 1,274 -> 1,287, ACE 1,518 -> 1,522,
+  MACHINE 1,580 -> 1,495. 2,000 m+: GOOD 0 -> 1, PRO 5 -> 7, ACE 7 -> 9, MACHINE 10 -> 4 (of 30).
+  The edge sections s200-s215 still end most PRO / ACE / MACHINE runs (18, 29, 26 of 30): the next wall.
