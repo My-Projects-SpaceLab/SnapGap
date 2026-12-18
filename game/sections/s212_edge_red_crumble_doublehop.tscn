@@ -13,7 +13,7 @@ stage_from = 6
 difficulty = "hard"
 weight = 4.0
 design_speed = 8.0
-notes = "Edge (hard): red, crumble, doublehop."
+notes = "(D155: gap starts at the jump mark) Edge (hard): red, crumble, doublehop."
 
 [node name="red1" parent="." instance=ExtResource("5")]
 position = Vector2(128.0, -0.0)
@@ -33,7 +33,7 @@ tap = true
 
 [node name="gap1" parent="." instance=ExtResource("4")]
 position = Vector2(422.4, -0.0)
-width_m = 9.799999999999999
+width_m = 9.80
 
 [node name="crumble1" parent="." instance=ExtResource("3")]
 position = Vector2(460.8, -64.0)
@@ -63,8 +63,8 @@ position = Vector2(832.0, -91.5)
 position = Vector2(839.7, -64.0)
 
 [node name="gap2" parent="." instance=ExtResource("4")]
-position = Vector2(1331.2, -0.0)
-width_m = 3.8
+position = Vector2(1374.1, -0.0)
+width_m = 3.13
 
 [node name="takeoff4" parent="." instance=ExtResource("6")]
 position = Vector2(1364.5, -0.0)
@@ -77,8 +77,8 @@ position = Vector2(1425.5, -67.1)
 position = Vector2(1476.7, -82.7)
 
 [node name="gap3" parent="." instance=ExtResource("4")]
-position = Vector2(1760.0, -0.0)
-width_m = 3.8
+position = Vector2(1802.9, -0.0)
+width_m = 3.13
 
 [node name="takeoff5" parent="." instance=ExtResource("6")]
 position = Vector2(1793.3, -0.0)

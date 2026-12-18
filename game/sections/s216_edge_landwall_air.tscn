@@ -13,11 +13,11 @@ stage_from = 8
 difficulty = "hard"
 weight = 4.0
 design_speed = 8.0
-notes = "Edge (hard): landwall, air."
+notes = "(D155: gap starts at the jump mark) Edge (hard): landwall, air."
 
 [node name="gap1" parent="." instance=ExtResource("3")]
-position = Vector2(179.2, -0.0)
-width_m = 5.45
+position = Vector2(217.0, -0.0)
+width_m = 4.86
 
 [node name="takeoff1" parent="." instance=ExtResource("5")]
 position = Vector2(207.4, -0.0)

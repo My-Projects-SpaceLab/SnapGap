@@ -782,3 +782,10 @@ Master    from  7000 m  [29, 53, 77, 94]
   BEGINNER 162 -> 177 m, AVERAGE 314 -> 335, GOOD 616 -> 1,012, PRO 1,274 -> 1,287, ACE 1,518 -> 1,522,
   MACHINE 1,580 -> 1,495. 2,000 m+: GOOD 0 -> 1, PRO 5 -> 7, ACE 7 -> 9, MACHINE 10 -> 4 (of 30).
   The edge sections s200-s215 still end most PRO / ACE / MACHINE runs (18, 29, 26 of 30): the next wall.
+
+## D155 — Edge chunks made possible (2026-12-18, owner)
+- The 20 "edge" chunks (s200-s219) had their jump mark 0.44-0.52 m past the edge: Gappi's whole body was
+  already over the gap when the jump should start. Even the perfect bot never passed one (0%), and they ended
+  most good runs at 1,000-2,000 m. Now each gap starts 0.15 m after the jump mark (the gap is 0.6-0.7 m shorter
+  at its start; the landing side is the same). You still jump right at the edge.
+- Tested on their own (each chunk on a loop at 8 / 10.5 / 13 m/s): PRO 0% -> 67% clean, MACHINE 0% -> 100%.

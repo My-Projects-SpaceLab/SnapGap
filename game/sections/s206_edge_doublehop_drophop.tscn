@@ -13,11 +13,11 @@ stage_from = 8
 difficulty = "hard"
 weight = 4.0
 design_speed = 8.0
-notes = "Edge (hard): doublehop, drophop."
+notes = "(D155: gap starts at the jump mark) Edge (hard): doublehop, drophop."
 
 [node name="gap1" parent="." instance=ExtResource("4")]
-position = Vector2(166.4, -0.0)
-width_m = 3.8
+position = Vector2(209.3, -0.0)
+width_m = 3.13
 
 [node name="takeoff1" parent="." instance=ExtResource("6")]
 position = Vector2(199.7, -0.0)
@@ -30,8 +30,8 @@ position = Vector2(260.7, -67.1)
 position = Vector2(311.9, -82.7)
 
 [node name="gap2" parent="." instance=ExtResource("4")]
-position = Vector2(595.2, -0.0)
-width_m = 3.8
+position = Vector2(638.1, -0.0)
+width_m = 3.13
 
 [node name="takeoff2" parent="." instance=ExtResource("6")]
 position = Vector2(628.5, -0.0)
