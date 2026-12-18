@@ -789,3 +789,8 @@ Master    from  7000 m  [29, 53, 77, 94]
   most good runs at 1,000-2,000 m. Now each gap starts 0.15 m after the jump mark (the gap is 0.6-0.7 m shorter
   at its start; the landing side is the same). You still jump right at the edge.
 - Tested on their own (each chunk on a loop at 8 / 10.5 / 13 m/s): PRO 0% -> 67% clean, MACHINE 0% -> 100%.
+- **Bot runs after D155** (30 full games per level, real game speed, cap 8,000 m; median / best / past 2,000 m):
+  BEGINNER 146 / 759 / 0, AVERAGE 236 / 1,368 / 0, GOOD 569 / 1,946 / 0, PRO 1,460 / 5,440 / 11,
+  ACE 4,989 / 8,000 / 27, MACHINE 4,618 / 8,000 / 25 (before D155: ACE 1,522, MACHINE 1,495 median).
+  Sea chunks on their own (8 / 10.5 / 13 m/s), clean passes: 10%, 31%, 61%, 84%, 97%, 95% (BEGINNER..MACHINE).
+  Fixed speed 15-16 m/s from the start: every level ends by ~400 m (in a real run 16 m/s comes only after 4,500 m).
