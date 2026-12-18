@@ -104,7 +104,8 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
    - [ ] Android export: Godot Google Play Billing plugin + Poing Studios AdMob plugin, Gradle build,
      release key (keep a backup), package `com.varala07studios.snapgap`.
    - [x] Play Console: the 6 products, all with an active `buy` option (2026-12-18, owner).
-   - [ ] Data safety: add Financial info -> Purchase history.
+   - [x] Data safety: Purchase history added (owner, 2026-12-18).
+   - [x] Internal test: code 5 (1.0.3) uploaded, license tester, buys + crystals + Restore work on the phone (owner, 2026-12-18).
    - [ ] **Internal test** (you + a few people, instant) -> fix -> **Closed test: 12 testers for 14 days**
      (needed for a new personal account; testers via r/AndroidClosedTesting or tester-swap apps)
      -> **Production**. Start the closed test early: the 14 days are the slowest part.
