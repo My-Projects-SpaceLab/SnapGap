@@ -31,6 +31,48 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
+## BEFORE LIVE: one clear list (D161, 2026-12-19). The older lists below are kept as history.
+
+**A. Owner makes pictures**
+1. [ ] Gaplord: 2 jump pictures, going up + coming down (Gappi's are in
+   `docs/art_refs/gaplord/gappi_jumps_for_gaplord.png`). Now his normal jump uses his long-leap picture for all 3.
+2. [ ] Slow-mo orb icon (now a temporary green copy of the blue crystal).
+
+**B. Owner says yes / no (I build it after)**
+3. [ ] HD sets into the game: Gapster 2K + Gaplord 4K (`docs/art_refs/hd/hd_compare.png`).
+4. [ ] Gapster white-spot fix into the game (`docs/art_refs/gapster/white_fix_*.png`).
+5. [ ] Delete the dropped test Gapster (`game/art/gappi/gapster_v2/` + dev key V)?
+6. [ ] Gold skin: lucky gold coin + gold coin trail look OK?
+7. [ ] Edge sections s200-s215 end most good runs: make them rarer / softer?
+8. [ ] New chunks s300-s317: which to keep, which to change?
+9. [ ] Perfect trail: keep it off for release? (dev F3 shows it)
+
+**C. Owner plays and checks (PC, phone, web)**
+10. [ ] Every skin perk (wear each skin, play a run).
+11. [ ] Gaplord: all his pictures, Royal Shield, feel next to Gappi.
+12. [ ] Music fades, speed curve, Mystery Orb (effects, times, count), SO CLOSE replay, pause (notification bar /
+    home / recent apps), smooth movement (F3 shows fps), screen control.
+
+**D. I do (code / tools)**
+13. [ ] Test Peach Combo Guard + Cream x2 coins in a real run (only checked in code so far).
+14. [ ] Put in Gaplord's 2 jump pictures when they come (A1).
+15. [ ] Build B3-B5 after the owner's yes.
+16. [ ] Sound pass: every sound checked, balanced with the music.
+17. [ ] Web build check (CrazyGames + Poki exports), on a phone browser too.
+18. [ ] Store screenshots (5-6 clean ones) + a 15-30 s gameplay video.
+
+**E. Release steps (owner, in this order)**
+19. [ ] CrazyGames: upload the new build as an update.
+20. [ ] itch.io: free test page (web zip).
+21. [ ] Poki: apply, check their exclusivity rule first.
+22. [ ] Google Play: closed test with 12 testers for 14 days (start early: slowest step), then Production.
+23. [ ] AdMob: switch `MODE` to "live", GDPR + US-states messages, app-ads.txt, link the app once it is on Play.
+
+**After live (not needed for launch):** Gaplord skins (Ruby / Emerald / Sapphire, hidden now), Madness world after
+~4 km, Madness tab in Trophies, double snap, camera look-ahead, share card + video card, challenge-a-friend link,
+leaderboard + cloud save, hole magic effect, NEWS text each update, "Delete my data" page, more portals, iPhone,
+repository clean-up.
+
 ### 0. Owner tests (D161)
 - Skin perks: wear each skin and play (store card shows the perk lines first). Gold: are the gold coin + trail OK?
 - Gaplord: his own pictures in the run (run, jump, landing, take-off, fly out, hit, stuck, splash, dizzy, win).
