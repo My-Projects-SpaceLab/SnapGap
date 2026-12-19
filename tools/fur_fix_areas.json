@@ -201,10 +201,11 @@
     "e": [
      40,
      73,
-     10,
-     5
+     15.0,
+     8.0
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -212,10 +213,11 @@
     "e": [
      121,
      87,
-     7,
-     5
+     9.8,
+     7.0
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "belly side",
@@ -238,6 +240,17 @@
      3
     ],
     "strength": 0.6
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     128.5,
+     90.5,
+     4,
+     3.5
+    ],
+    "dark": 0.6
    }
   ]
  },
@@ -262,10 +275,11 @@
     "e": [
      45,
      72,
-     10,
-     6
+     15.0,
+     9.6
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -273,10 +287,11 @@
     "e": [
      113,
      98,
-     5,
-     4
+     7.0,
+     5.6
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "foot",
@@ -288,6 +303,17 @@
      3
     ],
     "strength": 0.6
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     113,
+     99,
+     4,
+     4
+    ],
+    "dark": 0.6
    }
   ]
  },
@@ -312,10 +338,11 @@
     "e": [
      43,
      77,
-     12,
-     6
+     18.0,
+     9.6
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -323,10 +350,11 @@
     "e": [
      121,
      86,
-     7,
-     4
+     9.8,
+     5.6
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "belly side",
@@ -349,6 +377,17 @@
      3
     ],
     "strength": 0.6
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     125.5,
+     94,
+     3.5,
+     3
+    ],
+    "dark": 0.6
    }
   ]
  },
@@ -373,10 +412,11 @@
     "e": [
      45,
      80,
-     11,
-     6
+     16.5,
+     9.6
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -384,10 +424,11 @@
     "e": [
      121,
      92,
-     7,
-     4
+     9.8,
+     5.6
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "belly side",
@@ -410,6 +451,27 @@
      3
     ],
     "strength": 0.6
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     129,
+     92,
+     4.5,
+     3.5
+    ],
+    "dark": 0.6
+   },
+   {
+    "name": "white streak",
+    "kind": "mark",
+    "e": [
+     45,
+     91,
+     6,
+     3
+    ]
    }
   ]
  },
@@ -434,10 +496,11 @@
     "e": [
      52,
      73,
-     12,
-     5
+     18.0,
+     8.0
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -445,10 +508,11 @@
     "e": [
      127,
      87,
-     7,
-     5
+     9.8,
+     7.0
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "belly side",
@@ -471,6 +535,17 @@
      3
     ],
     "strength": 0.6
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     134.5,
+     89,
+     4,
+     4.5
+    ],
+    "dark": 0.6
    }
   ]
  },
@@ -493,12 +568,15 @@
     "name": "back arm",
     "kind": "fur",
     "e": [
-     42,
-     76,
-     6,
-     8
+     50,
+     77,
+     8,
+     13,
+     -25
     ],
-    "strength": 0.8
+    "strength": 1.0,
+    "soft": 4,
+    "light": 0.0
    },
    {
     "name": "front hand",
@@ -506,10 +584,11 @@
     "e": [
      103,
      90,
-     4,
-     4
+     5.6,
+     5.6
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "belly side",
@@ -532,6 +611,19 @@
      3
     ],
     "strength": 0.6
+   },
+   {
+    "name": "back arm low",
+    "kind": "fur",
+    "e": [
+     44,
+     83,
+     6,
+     5
+    ],
+    "soft": 3,
+    "strength": 1.0,
+    "light": 0.0
    }
   ]
  },
@@ -556,10 +648,11 @@
     "e": [
      42,
      72,
-     10,
-     4
+     15.0,
+     6.4
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -567,10 +660,22 @@
     "e": [
      109,
      88,
-     6,
-     3
+     8.4,
+     4.2
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     117,
+     95,
+     4.5,
+     4
+    ],
+    "dark": 0.6
    }
   ]
  },
@@ -595,10 +700,11 @@
     "e": [
      50,
      77,
-     11,
-     5
+     16.5,
+     8.0
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -606,10 +712,11 @@
     "e": [
      125,
      91,
-     7,
-     4
+     9.8,
+     5.6
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "belly side",
@@ -637,11 +744,22 @@
     "name": "white streak",
     "kind": "mark",
     "e": [
-     44,
-     89,
-     7,
-     4
+     45,
+     90,
+     8,
+     5
     ]
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     127,
+     92,
+     5.5,
+     4.5
+    ],
+    "dark": 0.6
    }
   ]
  },
@@ -651,10 +769,10 @@
     "name": "white cut mark",
     "kind": "mark",
     "e": [
-     54,
      55,
-     5,
-     5
+     55,
+     6,
+     6
     ]
    },
    {
@@ -663,10 +781,11 @@
     "e": [
      55,
      69,
-     12,
-     6
+     18.0,
+     9.6
     ],
-    "strength": 0.8
+    "strength": 0.9,
+    "soft": 4
    },
    {
     "name": "front hand",
@@ -674,10 +793,11 @@
     "e": [
      113,
      93,
-     5,
-     6
+     7.0,
+     8.4
     ],
-    "strength": 0.7
+    "strength": 0.9,
+    "soft": 3
    },
    {
     "name": "foot",
@@ -702,6 +822,17 @@
     ],
     "strength": 0.9,
     "soft": 5.0
+   },
+   {
+    "name": "hand pad",
+    "kind": "cover",
+    "e": [
+     111,
+     98,
+     5,
+     5.5
+    ],
+    "dark": 0.6
    }
   ]
  },
