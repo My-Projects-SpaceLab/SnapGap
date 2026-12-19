@@ -159,6 +159,22 @@ func txt_fit(s: String, pos: Vector2, max_w: float, size: int, w := 6, col := Co
 	txt(s, pos, fs, w, col, align, shadow)
 
 
+func wrap_lines(s: String, max_w: float, size: int, w := 5) -> Array:
+	## D161: the words of s in lines no wider than max_w
+	var out = []
+	var cur = ""
+	for wd in s.split(" "):
+		var t = (cur + " " + wd).strip_edges()
+		if cur != "" and text_w(t, size, w) > max_w:
+			out.append(cur)
+			cur = wd
+		else:
+			cur = t
+	if cur != "":
+		out.append(cur)
+	return out
+
+
 func txt_wrap(s: String, pos: Vector2, max_w: float, size: int, w := 5, col := Color.WHITE, line_h := 0.0) -> void:
 	## D100: text over two lines when it is too long for one (left aligned)
 	if text_w(s, size, w) <= max_w:
@@ -2235,7 +2251,34 @@ func draw_skin_detail(dr: Rect2) -> void:
 	var sf = m.skin_form(id)
 	var have = m.skin_owned(id) and m.form_unlocked(sf)
 	var cx = dr.get_center().x
-	var foot = Vector2(cx, dr.position.y + clampf(dr.size.y * 0.56, 330.0, 460.0))
+	# D143 owner: why it is worth it, in short lines with a symbol
+	# D161 owner: each perk = a gold heading + one line under it (wraps). Entries: [icon, heading, line]
+	var perks = []
+	if sf == 1:
+		perks = [["gold", "", "Magnet, Double and Auto Hole last longer"], ["coin", "", "The magnet pulls from further away"]]
+	elif sf == 2:
+		for pl in Tuning.FORM_POWER_LINES.get(2, []):
+			perks.append(["star", pl[0], pl[1]])
+	elif id != "normal":
+		perks = [["skin", "", "A new look for Gappi, everywhere"]]
+	var sk_lines = []
+	for pl in Tuning.SKIN_PERK_LINES.get(id, []):
+		sk_lines.append(["star", pl[0], pl[1]])
+	if not sk_lines.is_empty():
+		perks = sk_lines + (perks if sf == 0 else perks.slice(0, 1))
+	# D161: the perk block height; the picture gets smaller when the lines need the room
+	var line_fs0 = 13 if perks.size() > 3 else 14
+	var perk_need = 0.0
+	for pk in perks:
+		if String(pk[1]) != "":
+			perk_need += 19 + 4 + wrap_lines(String(pk[2]), dr.size.x - 80, line_fs0, 5).size() * (line_fs0 + 3)
+		else:
+			perk_need += 22
+	if int(Tuning.FORM_BONUS_CELLS.get(sf, 0)) > 0:
+		perk_need += 34
+	var room_top = btn("rd_act").position.y - 10 - perk_need - 42
+	var foot = Vector2(cx, minf(dr.position.y + clampf(dr.size.y * 0.56, 330.0, 460.0), room_top))
+	var pic_h = clampf(foot.y + 10 - (dr.position.y + 80), 120.0, 250.0)
 	var acc: Color = d.get("accent", Color.WHITE)
 	draw_set_transform(foot + Vector2(m.rail_det_t * 0.0, 0), 0.0, Vector2(1.0, 0.22))
 	draw_circle(Vector2.ZERO, 120, Color(acc.r, acc.g, acc.b, 0.16))
@@ -2243,7 +2286,7 @@ func draw_skin_detail(dr: Rect2) -> void:
 	draw_set_transform(Vector2.ZERO)
 	var g = skin_pic(id)
 	if g != null:
-		var h = 250.0
+		var h = pic_h
 		var w = h * g.get_size().x / g.get_size().y
 		if w > dr.size.x - 60:
 			w = dr.size.x - 60
@@ -2262,26 +2305,21 @@ func draw_skin_detail(dr: Rect2) -> void:
 			gold_cell(Rect2(pr.position.x + 16 + c * 24, pr.position.y + 9, 20, 12))
 		txt("bonus on power-ups", Vector2(pr.position.x + 24 + fb * 24, pr.get_center().y), 17, 5, Color(1.0, 0.93, 0.75), "l", false)
 		y += 34
-	# D143 owner: why it is worth it, in short lines with a symbol
-	var perks = []
-	if sf == 1:
-		perks = [["gold", "Magnet, Double and Auto Hole last longer"], ["coin", "The magnet pulls from further away"]]
-	elif sf == 2:
-		perks = []                                   # D161 owner: Gaplord's powers
-		for ln in Tuning.FORM_POWER_LINES.get(2, []):
-			perks.append(["star", ln])
-	elif id != "normal":
-		perks = [["skin", "A new look for Gappi, everywhere"]]
-	# D161 owner: every skin brings its own perk (the first lines: what makes it worth it)
-	var sk_lines = []
-	for ln in Tuning.SKIN_PERK_LINES.get(id, []):
-		sk_lines.append(["star", ln])
-	if not sk_lines.is_empty():
-		perks = sk_lines + (perks if sf == 0 else perks.slice(0, 1))
+	var lx = dr.position.x + 58
+	var lw = dr.size.x - 80
+	var line_fs = line_fs0
 	for pk in perks:
 		perk_icon(String(pk[0]), Vector2(dr.position.x + 40, y), 22)
-		txt_fit(String(pk[1]), Vector2(dr.position.x + 58, y), dr.size.x - 80, 14, 6, Color(0.92, 0.9, 1.0), "l")
-		y += 22
+		if String(pk[1]) != "":
+			txt_fit(String(pk[1]), Vector2(lx, y), lw, 16, 7, GOLD, "l")
+			y += 19
+			for ln in wrap_lines(String(pk[2]), lw, line_fs, 5):
+				txt(ln, Vector2(lx, y), line_fs, 5, Color(0.92, 0.9, 1.0), "l", false)
+				y += line_fs + 3
+			y += 4
+		else:
+			txt_fit(String(pk[2]), Vector2(lx, y), lw, 14, 6, Color(0.92, 0.9, 1.0), "l")
+			y += 22
 	y += 6
 	var ar = btn("rd_act")
 	if not m.form_unlocked(sf):

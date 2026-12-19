@@ -61,9 +61,13 @@ def main():
     scale = int(sys.argv[4]) if len(sys.argv) > 4 else 2
     model = ModelLoader().load_from_file(mp).model.eval()
     os.makedirs(dst, exist_ok=True)
+    done = {}      # the same picture is used by several frames: upscale it once
     for f in sorted(os.listdir(src)):
         if f.endswith(".png"):
-            upscale(model, Image.open(os.path.join(src, f)), scale).save(os.path.join(dst, f))
+            raw = open(os.path.join(src, f), "rb").read()
+            if raw not in done:
+                done[raw] = upscale(model, Image.open(os.path.join(src, f)), scale)
+            done[raw].save(os.path.join(dst, f))
             print(f, flush=True)
     jp = os.path.join(src, "sprites.json")
     if os.path.exists(jp):

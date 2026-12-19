@@ -564,11 +564,11 @@ const FORM_ORB_GOOD_P := {2: 0.7}         # ORB LUCK: good orb effects 20% more 
 const FORM_ORB_BAD_CUT := {2: 0.2}        # CROWN AURA: bad orb effects 20% shorter (15 s -> 12 s)
 const FORM_SHIELD_SCALE := {2: 1.22}      # ROYAL SHIELD: a wider bubble, ears and back fully inside
 const FORM_SHIELD_ALPHA := {2: 1.0}       # ...and brighter (others 0.8)
-const FORM_POWER_LINES := {               # what the Gappi screen says (owner: worth-it words, percentages)
-	2: ["Royal Shield: bigger, brighter, guards your whole body",
-		"Gap Sense: every hole stays open longer",
-		"Orb Luck: 20% more good Mystery Orbs",
-		"Crown Aura: bad orb effects 20% shorter"],
+const FORM_POWER_LINES := {               # what the Gappi screen says (owner D161 words): [heading, line]
+	2: [["Royal Shield", "Full-body protection with a bigger shield."],
+		["Gap Sense", "Every gap stays open longer. More time to make your move!"],
+		["Orb Luck", "Get 20% more good Mystery Orbs!"],
+		["Crown Aura", "Bad Mystery Orb effects wear off 20% faster!"]],
 }
 # D161 owner: skins are not just a look: each one brings its own perk (only the skin you wear counts).
 # Coin skins one perk, crystal skins two. Numbers here; the words the player sees in SKIN_PERK_LINES.
@@ -577,7 +577,7 @@ const SKIN_PERKS := {
 	"lilac": {"first_orb_good": true},
 	"cream": {"coin_x2_m": 300.0},
 	"peach": {"combo_keep": 1, "perfect_coin": 1},
-	"gold": {"lucky_every": 10, "lucky_value": 5, "start_magnet_s": 15.0, "coin_trail": true},
+	"gold": {"coin_mult": 1.5, "start_magnet_s": 15.0, "coin_trail": true},   # owner: no lucky big coin (lucky_every / lucky_value still work if wanted)
 	"gapster_coral": {"time_mult": {"magnet": 1.10}},
 	"gapster_lime": {"time_mult": {"double": 1.10}},
 	"gapster_berry": {"power_often": 0.74},   # spacing x0.74 = ~20% more power-ups (some spots get skipped)
@@ -586,19 +586,20 @@ const SKIN_PERKS := {
 	"gapster_shadow": {"time_mult": {"auto": 1.20}, "start_auto_s": 30.0},
 }
 const ORB_WORST := "swapped"              # the orb effect Plum never gets
-const SKIN_PERK_LINES := {
-	"pink": ["Every run starts with Auto Hole on"],
-	"lilac": ["Your first Mystery Orb is always a good one"],
-	"cream": ["x2 coins for the first 300 m of every run"],
-	"peach": ["Combo Guard: one slip won't break your combo", "+1 coin for every Perfect"],
-	"gold": ["Lucky Coins: every 10th coin is worth x5", "Every run starts with Magnet on"],
-	"gapster_coral": ["Magnet lasts 10% longer"],
-	"gapster_lime": ["Double Score lasts 10% longer"],
-	"gapster_berry": ["Power Drop: power-ups come 20% more often"],
-	"gapster_plum": ["Orb Master: 2 of 3 orbs are good, never the worst", "Bad orb effects 10% shorter"],
-	"gapster_snow": ["Ice Save: your first 2 power-ups are Shields"],
-	"gapster_shadow": ["Auto Hole lasts 20% longer", "Every run starts with a long Auto Hole"],
+const SKIN_PERK_LINES := {                # owner D161 words: [heading, line]
+	"pink": [["Auto Hole Activation", "Every run starts with Auto Hole activated. Get an advantage from the very beginning!"]],
+	"lilac": [["Lucky First Pick", "Your first Mystery Orb is always a good one. Start every run with a lucky surprise!"]],
+	"cream": [["Coin Rush", "Earn 2x coins for the first 300 m of every run!"]],
+	"peach": [["Combo Protector", "One slip won't break your combo. Earn +1 coin for every Perfect!"]],
+	"gold": [["Golden Fortune", "Start every run with Magnet activated! Earn 1.5x coins every run!"]],
+	"gapster_coral": [["Magnet Boost", "Keep collecting coins for 10% longer with Magnet!"]],
+	"gapster_lime": [["Score Surge", "Keep Double Score active for 10% longer!"]],
+	"gapster_berry": [["Power-Up Rush", "Get power-ups 20% more often. More boosts, more opportunities!"]],
+	"gapster_plum": [["Orb Master", "Each Mystery Orb has a 2 in 3 chance to be good. Bad effects wear off 10% faster!"]],
+	"gapster_snow": [["Shield Advantage", "Your first 2 power-ups are guaranteed to be Shields. Start protected!"]],
+	"gapster_shadow": [["Auto Hole Overdrive", "Auto Hole lasts 20% longer. Start every run with a long Auto Hole!"]],
 }
+
 # D154 owner: a surprise, once: the first run past CLUB_M. A card with one statement as its header, and a
 # gift: CLUB_GIFT_CELLS gold cells (1 cell = 1 s) on every timed power-up (Magnet, Double Score, Auto Hole), for good
 const CLUB_M := 1500.0

@@ -129,6 +129,7 @@ var coins_run := 0
 var perk_orbs := 0               # D161: Mystery Orbs taken this run (Lilac: the first is good)
 var perk_combo_saves := 0        # D161: Peach: slips forgiven this run
 var perk_powers := 0             # D161: power-ups placed this run (Snow: the first 2 are Shields)
+var perk_coin_frac := 0.0          # D161 Gold: the half coins carried to the next coin
 var perk_coin_n := 0             # D161: coins placed this run (Gold: every 10th is a lucky coin)
 var run_ad_bonus := 0           # D113: Extra Life coins in this run (no Lucky Coins on them)
 var coins_total := 0
@@ -303,9 +304,6 @@ var skin := "normal"             # D89: "normal" or "gold" (saved)
 var spr_meta := {}               # sprites.json: art_ppm, belly_y_m, per sprite size + anchor
 var form_spr := {}               # D135: Gapster's own run pictures: skin id ("gapster", "gapster_coral"..) -> {frame: tex}
 var form_meta := {}              # D135: art/gappi/gapster/sprites.json
-var gapster_new := false         # D160 dev test: V = the new Gapster (art/gappi/gapster_v2) instead of the old one
-var form_v2 := {}                # D160 test: new Gapster frames
-var form_v2_meta := {}
 var lord_spr := {}               # D161: Gaplord's own pictures (one look, no skins yet)
 var lord_meta := {}              # D161: art/gappi/gaplord/sprites.json
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
@@ -771,24 +769,10 @@ func load_sprites() -> void:
 					var lt = load(lp)
 					if lt is Texture2D:
 						lord_spr[n] = smooth_tex(lt)
-	# D160 test: the new Gapster (teal only) to compare with the old one (dev key V)
-	var gf2 := FileAccess.open("res://art/gappi/gapster_v2/sprites.json", FileAccess.READ)
-	if gf2 != null:
-		var gj2 = JSON.parse_string(gf2.get_as_text())
-		if typeof(gj2) == TYPE_DICTIONARY:
-			form_v2_meta = gj2
-			for n in (form_v2_meta["sprites"] as Dictionary):
-				var p2 := "res://art/gappi/gapster_v2/%s.png" % n
-				if ResourceLoader.exists(p2):
-					var t2 = load(p2)
-					if t2 is Texture2D:
-						form_v2[n] = smooth_tex(t2)
 
 
 func runner_art(fr: String) -> Dictionary:
 	## D135: the picture + its size data for a frame: Gapster's own when playing Gapster, else Gappi's
-	if gappi_form() == 1 and gapster_new and form_v2.has(fr):
-		return {"tex": form_v2[fr], "m": form_v2_meta["sprites"][fr], "ppm": float(form_v2_meta["art_ppm"]), "belly": float(form_v2_meta["belly_y_m"])}
 	if gappi_form() == 2 and lord_spr.has(fr):
 		return {"tex": lord_spr[fr], "m": lord_meta["sprites"][fr], "ppm": float(lord_meta["art_ppm"]), "belly": float(lord_meta["belly_y_m"])}
 	if gappi_form() == 1 and not form_meta.is_empty():
@@ -1056,6 +1040,7 @@ func reset_world() -> void:
 	perk_combo_saves = 0
 	perk_powers = 0
 	perk_coin_n = 0
+	perk_coin_frac = 0.0
 	shield_held = false
 	shield_on = false
 	invuln_t = 0.0
@@ -1646,9 +1631,6 @@ func _input(event: InputEvent) -> void:
 			# D150 dev: U = start at 560 m: the first orb (600 m) comes in a few seconds
 			start_at_m(Tuning.ORB_INTRO_M - 40.0)
 			say("ORB TEST: first orb at %d m" % int(Tuning.ORB_INTRO_M), Color(0.75, 0.6, 1.0))
-		elif code == KEY_V and k.pressed:
-			gapster_new = not gapster_new    # D160 dev: compare the new Gapster pictures with the old ones
-			say("GAPSTER: " + ("NEW" if gapster_new else "OLD") + ("" if gappi_form() == 1 else "  (become Gapster first: F3, then G x5)"), Color(0.6, 1.0, 0.8))
 		elif code == KEY_I and k.pressed:
 			music_fresh = not music_fresh    # D146 dev: compare music modes
 			say("MUSIC: " + ("FRESH EACH RUN" if music_fresh else "GOES ON"), Color(0.6, 1.0, 0.8))
@@ -4433,6 +4415,11 @@ func collide() -> void:
 					popup(o["x"], o["y"] + 0.5, "+%d" % cv, Color(1.0, 0.82, 0.3), 26, true)
 				if run_m() < float(perk().get("coin_x2_m", 0.0)):
 					cv *= 2                                               # D161 Cream: x2 coins early
+				var cmul := float(perk().get("coin_mult", 1.0))
+				if cmul != 1.0:                                           # D161 Gold: x1.5 coins (halves carried over)
+					perk_coin_frac += cv * cmul
+					cv = int(perk_coin_frac)
+					perk_coin_frac -= cv
 				coins_run += cv
 				play("coin", (1.25 if o.get("big", false) else 1.0) + randf() * 0.08)
 				pass   # D145 owner: no square particles around Gappi (was: burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5))

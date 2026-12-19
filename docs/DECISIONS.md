@@ -856,3 +856,12 @@ Master    from  7000 m  [29, 53, 77, 94]
   the game). Model `RealESRGAN_x4plus` keeps the fur; the anime model looked painted. Preview sets in
   `art_source/hd_preview/` (Gapster 2K, Gaplord 4K). Not in the game until the owner says OK.
 
+- **D161 part 2 (owner yes):** Gapster white-spot fix in the game, all 7 colours (`tools/apply_white_fix.py`; before:
+  `art_source/gapster_before_white_fix/`). Then HD: Gapster 2K, every colour (art_ppm 256, `tools/hd_upscale.py`,
+  small set kept in `art_source/gapster_small_d161/`); Gaplord 4K (art_ppm 512; 256 set in `art_source/gaplord_256/`).
+  Upscaler leaves a pale rim: the tool pulls the edge in 1 px. Test Gapster v2 deleted from the game with its dev key V.
+- Gold (owner): no big lucky coin. Now 1.5x coins on every coin (half coins carried to the next) + Magnet at the start
+  + the gold coin trail. (`lucky_every` code still works if wanted later.)
+- Perk words (owner's own headings and lines): `SKIN_PERK_LINES` / `FORM_POWER_LINES` are [heading, line]; the store
+  card shows a gold heading and the line under it; the picture gets smaller when the lines need the room (Gaplord 4).
+  One word fix: Plum "2 out of every 3" -> "a 2 in 3 chance" (it is a chance per orb, not a fixed count).

@@ -59,3 +59,22 @@ Nothing here has been moved or deleted yet (owner, 2026-12-01). Each line says w
 1. Move the ARCHIVE files to `archive/` in one commit (no game change).
 2. Fix the links in `FILE_INDEX.md`, `README.md` and `DECISIONS.md`.
 3. Open the game in Godot once and check that nothing is missing.
+
+## D161 additions (2026-12-19): not needed for the game; zip or move out of git before release
+
+| What | Size | Note |
+|---|---|---|
+| `art_source/gapster_v1_backup/`, `gapster_before_white_fix/`, `gapster_small_d161/` | ~21 MB | old Gapster copies (before HD / white fix): zip as one backup |
+| `art_source/gapster_hd_v2/` | 8 MB | the dropped HD Gapster test (owner said no; game copy + V key already deleted) |
+| `art_source/gappi_before_crown/` | 5 MB | Gappi before the crystal crown |
+| `art_source/hd_preview/` | 16 MB | HD previews; the game has its own copies now |
+| `art_source/gaplord_256/` | 4 MB | Gaplord before 4K (keep the tool `make_gaplord_frames.py`; it can make it again) |
+| `art_source/music_original/` | 17 MB | music masters: keep outside git (zip) |
+| `docs/art_refs/` | 58 MB | review pictures for the owner |
+| `docs/clarity_demo.mp4`, `docs/*_options*.png`, `docs/clarity_*.png`, `docs/water_*` | ~30 MB | old previews |
+| `game/sound_lab/` | 3 MB | sound test. Only the Android export skips it: add `sound_lab/*` to the 3 web exports' exclude filter too (or delete it) |
+| `game/scenes/coin_lab.tscn` + `game/scripts/coin_lab.gd` | small | test lab (keep `placement.gd`) |
+| `.git` history | 340 MB | fine as is; only if it gets too big: a fresh repo from the release commit |
+
+Keep: `game/art/forms/gaplord_*_ruby / emerald / sapphire` (hidden Gaplord skins, after live).
+Dev keys (F3, Z, O, U, P, I, G...) only work in dev mode (`dev_ok()`): players never see them, nothing to remove.
