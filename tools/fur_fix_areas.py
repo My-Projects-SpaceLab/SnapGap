@@ -16,9 +16,12 @@ AREAS = json.load(open(os.path.join(HERE, "fur_fix_areas.json")))
 
 
 def ellipse(shape, e, soft=1.5):
-    cx, cy, rx, ry = e
+    cx, cy, rx, ry = e[:4]
+    t = np.radians(e[4]) if len(e) > 4 else 0.0     # tilt in degrees (for long ears)
     yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
-    d = np.sqrt(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)
+    u = (xx - cx) * np.cos(t) + (yy - cy) * np.sin(t)
+    w = -(xx - cx) * np.sin(t) + (yy - cy) * np.cos(t)
+    d = np.sqrt((u / rx) ** 2 + (w / ry) ** 2)
     return np.clip((1.0 - d) * max(rx, ry) / soft + 0.5, 0, 1)
 
 
@@ -27,7 +30,10 @@ def fix(pose, teal, skin, dst, strength=0.8):
     im = np.array(Image.open(skin).convert('RGBA')).astype(float) / 255
     if not cfg:
         Image.open(skin).save(dst); return
-    fur, core, blush, crown = fur_even_skin.masks(teal)
+    fur, core, blush, _ = fur_even_skin.masks(teal)
+    import crown_mask
+    cm, glow = crown_mask.crown_mask(teal)
+    crown = ndimage.binary_dilation(cm | glow, iterations=3)      # only the crown and just around it
     t = np.array(Image.open(teal).convert('RGB')).astype(float) / 255
     th, ts, tv = np.moveaxis(rgb_to_hsv(t), -1, 0)
     rgb, a = im[..., :3], im[..., 3]
@@ -44,14 +50,15 @@ def fix(pose, teal, skin, dst, strength=0.8):
         galaxy = np.isin(lab, [i + 1 for i in range(n) if sz[i] >= 150])
     galaxy = ndimage.binary_dilation(galaxy, iterations=1)
     nose = ((th < 0.08) | (th > 0.9)) & (ts > 0.3)
-    protect = crown | galaxy | nose | (tv < 0.35) | (a < 0.5)
+    pinkish = ndimage.binary_dilation(((th < 0.1) | (th > 0.8)) & (ts > 0.1), iterations=1)   # inner ears, pads, nose
+    protect = crown | galaxy | nose | pinkish | (tv < 0.35) | (a < 0.5)
     keep = np.zeros(a.shape)
     for e in cfg.get("keep", []):
         keep = np.maximum(keep, ellipse(a.shape, e))
     ok = (~protect) * (1 - keep)
     nh, ns, nv = h.copy(), s.copy(), v.copy()
     for ar in cfg["areas"]:
-        m = ellipse(a.shape, ar["e"]) * ok
+        m = ellipse(a.shape, ar["e"], ar.get("soft", 1.5)) * ok
         # how pale this pixel is (on the skin): lighter and greyer than normal fur
         pale = np.clip((v - mv) / 0.15, 0, 1) * np.clip((ms - s) / max(ms * 0.6, 0.05), 0, 1)
         st = ar.get("strength", strength)
@@ -59,9 +66,9 @@ def fix(pose, teal, skin, dst, strength=0.8):
         if ar["kind"] == "cover":
             # owner: no blush / white / odd colour here: plain fur in the colour of the fur right around it;
             # the fur texture (small light / dark changes) stays
-            cx, cy, rx, ry = ar["e"]
+            cx, cy, rx, ry = ar["e"][:4]
             free = ~(crown | galaxy | (tv < 0.35) | (a < 0.5))
-            ringm = (ellipse(a.shape, [cx, cy, rx * 1.8, ry * 1.8], 1.0) > 0.5) & (ellipse(a.shape, ar["e"], 1.0) < 0.5) & free
+            ringm = (ellipse(a.shape, [cx, cy, rx * 1.8, ry * 1.8] + list(ar["e"][4:]), 1.0) > 0.5) & (ellipse(a.shape, ar["e"], 1.0) < 0.5) & free
             ringm &= (np.abs(((h - mh + 0.5) % 1.0) - 0.5) < 0.06) | (ms < 0.12)
             if ringm.sum() < 8:
                 continue
@@ -77,6 +84,22 @@ def fix(pose, teal, skin, dst, strength=0.8):
             nh = (nh + (((rh - nh + 0.5) % 1.0) - 0.5) * wc) % 1.0
             nh = np.where((wc > 0.01) & (s < 0.08), rh, nh)
             ns = ns + (rs - ns) * wc
+            # owner: no smooth painted look: the fur strands are copied from real fur next to the spot
+            yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
+            furlike = free & (np.abs(((h - mh + 0.5) % 1.0) - 0.5) < 0.06) | (free & (ms < 0.12))
+            best, bo = -1, None
+            for ang_d in range(0, 360, 30):
+                for k in (1.4, 1.8, 2.3):
+                    dx = int(round(np.cos(np.radians(ang_d)) * rx * k)); dy = int(round(np.sin(np.radians(ang_d)) * ry * k))
+                    sy, sx = np.clip(yy + dy, 0, a.shape[0] - 1), np.clip(xx + dx, 0, a.shape[1] - 1)
+                    score = furlike[sy, sx][inside].mean() if inside.any() else 0
+                    if score > best:
+                        best, bo = score, (sy, sx)
+            if bo is not None and best > 0.6:
+                sy, sx = bo
+                hp = v - ndimage.gaussian_filter(v, 1.5)            # fine fur detail of the whole picture
+                tex = hp[sy, sx] * ar.get("fur", 1.0)
+                target_v = ndimage.gaussian_filter(target_v, 1.5) + tex
             nv = nv + (np.clip(target_v, 0, 1) - nv) * wc
             continue
         if ar["kind"] == "blush":
@@ -89,7 +112,7 @@ def fix(pose, teal, skin, dst, strength=0.8):
                 bh = (np.arctan2(np.sin(ang2).mean(), np.cos(ang2).mean()) / (2 * np.pi)) % 1.0
             else:
                 bh = 0.97
-            cx, cy, rx, ry = ar["e"]
+            cx, cy, rx, ry = ar["e"][:4]
             yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]
             fall = np.clip(1.0 - np.sqrt(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2), 0, 1) ** 0.8
             wb = fall * ok * st * np.clip((v - mv + 0.05) / 0.12, 0, 1)
