@@ -14,7 +14,9 @@ const SPEED_START := 9.0
 # at 15 and 16 m/s with tools/human_test.py; only s147 fails at 16, so it is kept out above 15.6).
 # D148 owner: start at 7, quickly 8, then up smoothly to the old curve (was [0, 9], [60, 10.5])
 const SPEED_KNOTS_OLD := [[0.0, 9.0], [60.0, 10.5], [250.0, 11.5], [450.0, 12.5], [700.0, 13.5], [1000.0, 14.0], [1600.0, 14.5], [2400.0, 15.0], [3400.0, 15.5], [4500.0, 16.0]]
-const SPEED_KNOTS := [[0.0, 7.0], [15.0, 8.0], [90.0, 10.5], [250.0, 11.5], [450.0, 12.5], [700.0, 13.5], [1000.0, 14.0], [1600.0, 14.5], [2400.0, 15.0], [3400.0, 15.5], [4500.0, 16.0]]
+const SPEED_KNOTS_D148 := [[0.0, 7.0], [15.0, 8.0], [90.0, 10.5], [250.0, 11.5], [450.0, 12.5], [700.0, 13.5], [1000.0, 14.0], [1600.0, 14.5], [2400.0, 15.0], [3400.0, 15.5], [4500.0, 16.0]]
+# D160 owner: 12 at 450 m, 13 at 800, 14 at 1,500, 15 at 3,000, 16 at 5,000 (the start is the same as D148)
+const SPEED_KNOTS := [[0.0, 7.0], [15.0, 8.0], [90.0, 10.5], [250.0, 11.5], [450.0, 12.0], [800.0, 13.0], [1500.0, 14.0], [3000.0, 15.0], [5000.0, 16.0]]
 const RUN_START_SPEED := 5.5          # a run starts already moving (was 0: standing), then eases up to the curve
 const SPEED_GAIN := 7.0               # top speed = start + gain (16 with start 9); the curve itself is SPEED_KNOTS
 const SPEED_SCALE := 2200.0
@@ -727,9 +729,9 @@ const MUSIC := {
 }
 const MUSIC_BY_LAND := {"frost": "midnight", "purple": "glass_bell", "tile": "meridian"}
 const MUSIC_DB := -4.0          # the music sits under the sound effects (files at -18 LUFS)
-const MUSIC_FADE_S := 1.4       # crossfade between two pieces
-const MUSIC_FADE_QUICK_S := 0.3  # D159 owner: Play again / Home: the new music comes in fast
+const MUSIC_FADE_S := 3.5       # D160 owner: a slow, soft crossfade between two pieces (was 1.4)
+const MUSIC_FADE_QUICK_S := 3.5  # D160 owner: Play again / Home: the same slow fade too (D159 was 0.3: too fast)
 # D146 owner: every run starts its music fresh from "run_start" (where the full beat comes in),
 # like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
-const MUSIC_FRESH_RUN := true
+const MUSIC_FRESH_RUN := false   # D160 owner: song 1 just goes on looping (no restart each Play again)
 

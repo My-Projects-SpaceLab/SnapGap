@@ -31,10 +31,22 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
+### 0. Owner tests (D160)
+- Music: every change is a slow 3.5 s fade (song to song in a run, Play again, Home, back to song 1).
+  Song 1 just goes on looping between runs (no restart each Play again). Dev key I: old restart mode.
+- Speed: 12 at 450 m, 13 at 800, 14 at 1,500, 15 at 3,000, 16 at 5,000 (bot runs in D160).
+- New HD Gapster set: owner says the old one is better: dropped. Still in the game for now as a test
+  (`game/art/gappi/gapster_v2/`, dev key V). Owner: delete it, or keep? (ask before deleting)
+- Old Gapster colour fix (all 7 colours, every pose): no white / pale fur, every frame as bright as the
+  home picture, a little sharper. Preview only: `docs/art_refs/gapster/old_colour_fix_*`. Build after owner OK.
+- Gapster HD for 2K / 4K: the old pictures are small (about 160 px tall). Ways: (a) an AI upscaler x2/x4
+  on the owner's PC (keeps the same art, crown, pixels), (b) the owner makes each old pose again big,
+  (c) leave it (phones look good). Owner to pick.
+
 ### 0. Owner tests (D159)
 - Perfect: no copies behind Gappi; small sparkle + short gold orbit only at 10 Perfects in a row. Keep the trail off for release? (dev F3 shows it)
-- Land change at 1,800 / 3,600 / 5,000 m: the music changes right there. Play again / Home: quick music change.
-- Speed curve: owner to pick (see the reply of 2026-12-18); then bot runs again.
+- Land change at 1,800 / 3,600 / 5,000 m: the music changes right there. (Play again / Home fade: changed in D160)
+- [x] Speed curve: owner picked (D160).
 - Next: Gapster + Gaplord pictures (owner art) and Gaplord's power advantage.
 
 ### 0. Owner tests (D154)

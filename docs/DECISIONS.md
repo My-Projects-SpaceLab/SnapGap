@@ -810,3 +810,15 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Perfect sparkle: only at 10, 20, 30... Perfects in a row, 0.3 s (`PERFECT_SPARKLE_EVERY`, `PERFECT_SPARKLE_S`), plus a short gold orbit (1.2 s, `PERFECT_ORBIT_S`). The full 2.5 s gold orbit stays for a new best and other crystals; the 5-Perfects crystal has no orbit now.
 - 22 owner-picked game-over lines added to `lines.gd` (marked "D159 owner picks").
 - Music: the new land's music now starts right at the land border, even during a Gauntlet / Madness (before, their music held on until they ended: 200-400 m late). Play again / Home: the music change takes 0.3 s (`MUSIC_FADE_QUICK_S`), in a run the smooth 1.4 s blend stays. Checked with a test script: purple music at 1,800 m during a Gauntlet; restart blend 0.3 s.
+
+## D160 (2026-12-19): music fades, speed curve, Gapster colours
+- Music (owner): no fast changes. Every change is a slow 3.5 s crossfade (`MUSIC_FADE_S`, `MUSIC_FADE_QUICK_S`):
+  song 1 -> 2 -> 3 in a run, Play again, Home, and back to song 1. Song 1 is not restarted each run: it goes on
+  looping (`MUSIC_FRESH_RUN = false`; dev key I still switches). Checked with a test script.
+- Speed (owner): 12 m/s at 450 m, 13 at 800, 14 at 1,500, 15 at 3,000, 16 at 5,000; the start (7 -> 8 -> 10.5 at 90 m)
+  is the same. Old curve kept as `SPEED_KNOTS_D148`.
+- New HD Gapster from the owner's 13 pictures: tested in the game (`gapster_v2`, dev key V, `tools/make_gapster_test.py`).
+  Owner: the old one is better. Dropped (files still there until the owner says delete).
+- Old Gapster colour fix, preview only: `tools/fur_even_skin.py` finds the fur on the teal frame and moves every
+  skin's fur to the colour of its home picture (no pale / white fur, jump_1 was paler than the run in every skin).
+  Crown, eyes, belly, pink ears / nose / paws untouched.
