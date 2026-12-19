@@ -521,7 +521,7 @@ const LAND_LOOP_M := 7000.0
 const GOLD_SKIN_ITEMS := 10          # D130 owner: 10 crystals in total unlock gold Gappi (a surprise)
 # D94 menus
 const LOADING_S := 1.8               # the loading picture shows at least this long (tap skips)
-const SKINS := [                     # D98: look only (no power). Gold: 5 crystals; the others cost coins
+const SKINS := [                     # D98: look only (D161: + a perk each, SKIN_PERKS). Gold: 5 crystals; the others cost coins
 	{"id": "normal", "name": "Gappi", "accent": Color(0.45, 0.85, 0.8)},
 	{"id": "gold", "name": "Gold", "unlock": 10, "accent": Color(1.0, 0.78, 0.35)},
 	{"id": "pink", "name": "Pink", "coins": 1000, "accent": Color(1.0, 0.6, 0.75)},
@@ -556,8 +556,49 @@ const UPGRADE_BASE_S := 7.0
 const AUTO_MAX_S := 14.0               # D136: Auto Hole full = 14 s (its 12 cells give 7 s more, not 12)
 # D136 owner: evolution advantage (Gapster only for now; Gaplord later): extra gold cells on the timed
 # power-ups (1 cell = 1 s), shown in the store and as gold at the end of the ring in a run
-const FORM_BONUS_CELLS := {1: 2, 2: 0}
+const FORM_BONUS_CELLS := {1: 2, 2: 2}   # D161 owner: Gaplord +2 too
 const FORM_MAGNET_R := {1: 0.6, 2: 0.0}   # extra magnet reach (metres)
+# D161 owner: Gaplord's powers
+const FORM_HOLE_EXTRA_S := {2: 0.3}       # GAP SENSE: every snapped hole stays open 0.3 s longer
+const FORM_ORB_GOOD_P := {2: 0.7}         # ORB LUCK: good orb effects 20% more likely (50% -> 70%)
+const FORM_ORB_BAD_CUT := {2: 0.2}        # CROWN AURA: bad orb effects 20% shorter (15 s -> 12 s)
+const FORM_SHIELD_SCALE := {2: 1.22}      # ROYAL SHIELD: a wider bubble, ears and back fully inside
+const FORM_SHIELD_ALPHA := {2: 1.0}       # ...and brighter (others 0.8)
+const FORM_POWER_LINES := {               # what the Gappi screen says (owner: worth-it words, percentages)
+	2: ["Royal Shield: bigger, brighter, guards your whole body",
+		"Gap Sense: every hole stays open longer",
+		"Orb Luck: 20% more good Mystery Orbs",
+		"Crown Aura: bad orb effects 20% shorter"],
+}
+# D161 owner: skins are not just a look: each one brings its own perk (only the skin you wear counts).
+# Coin skins one perk, crystal skins two. Numbers here; the words the player sees in SKIN_PERK_LINES.
+const SKIN_PERKS := {
+	"pink": {"start_auto_s": 15.0},
+	"lilac": {"first_orb_good": true},
+	"cream": {"coin_x2_m": 300.0},
+	"peach": {"combo_keep": 1, "perfect_coin": 1},
+	"gold": {"lucky_every": 10, "lucky_value": 5, "start_magnet_s": 15.0, "coin_trail": true},
+	"gapster_coral": {"time_mult": {"magnet": 1.10}},
+	"gapster_lime": {"time_mult": {"double": 1.10}},
+	"gapster_berry": {"power_often": 0.74},   # spacing x0.74 = ~20% more power-ups (some spots get skipped)
+	"gapster_plum": {"orb_good_p": 0.67, "no_worst": true, "bad_cut": 0.1},
+	"gapster_snow": {"first_shields": 2},
+	"gapster_shadow": {"time_mult": {"auto": 1.20}, "start_auto_s": 30.0},
+}
+const ORB_WORST := "swapped"              # the orb effect Plum never gets
+const SKIN_PERK_LINES := {
+	"pink": ["Every run starts with Auto Hole on"],
+	"lilac": ["Your first Mystery Orb is always a good one"],
+	"cream": ["x2 coins for the first 300 m of every run"],
+	"peach": ["Combo Guard: one slip won't break your combo", "+1 coin for every Perfect"],
+	"gold": ["Lucky Coins: every 10th coin is worth x5", "Every run starts with Magnet on"],
+	"gapster_coral": ["Magnet lasts 10% longer"],
+	"gapster_lime": ["Double Score lasts 10% longer"],
+	"gapster_berry": ["Power Drop: power-ups come 20% more often"],
+	"gapster_plum": ["Orb Master: 2 of 3 orbs are good, never the worst", "Bad orb effects 10% shorter"],
+	"gapster_snow": ["Ice Save: your first 2 power-ups are Shields"],
+	"gapster_shadow": ["Auto Hole lasts 20% longer", "Every run starts with a long Auto Hole"],
+}
 # D154 owner: a surprise, once: the first run past CLUB_M. A card with one statement as its header, and a
 # gift: CLUB_GIFT_CELLS gold cells (1 cell = 1 s) on every timed power-up (Magnet, Double Score, Auto Hole), for good
 const CLUB_M := 1500.0

@@ -2267,9 +2267,17 @@ func draw_skin_detail(dr: Rect2) -> void:
 	if sf == 1:
 		perks = [["gold", "Magnet, Double and Auto Hole last longer"], ["coin", "The magnet pulls from further away"]]
 	elif sf == 2:
-		perks = [["star", "Gaplord's powers are coming soon"]]
+		perks = []                                   # D161 owner: Gaplord's powers
+		for ln in Tuning.FORM_POWER_LINES.get(2, []):
+			perks.append(["star", ln])
 	elif id != "normal":
 		perks = [["skin", "A new look for Gappi, everywhere"]]
+	# D161 owner: every skin brings its own perk (the first lines: what makes it worth it)
+	var sk_lines = []
+	for ln in Tuning.SKIN_PERK_LINES.get(id, []):
+		sk_lines.append(["star", ln])
+	if not sk_lines.is_empty():
+		perks = sk_lines + (perks if sf == 0 else perks.slice(0, 1))
 	for pk in perks:
 		perk_icon(String(pk[0]), Vector2(dr.position.x + 40, y), 22)
 		txt_fit(String(pk[1]), Vector2(dr.position.x + 58, y), dr.size.x - 80, 14, 6, Color(0.92, 0.9, 1.0), "l")

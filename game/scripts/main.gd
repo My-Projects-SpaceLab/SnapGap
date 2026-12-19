@@ -126,6 +126,10 @@ var replay_logo_tex: Texture2D
 var replay_face_tex: Texture2D
 var replay_gap := 0.0            # metres short of the record (0 = not a near miss)
 var coins_run := 0
+var perk_orbs := 0               # D161: Mystery Orbs taken this run (Lilac: the first is good)
+var perk_combo_saves := 0        # D161: Peach: slips forgiven this run
+var perk_powers := 0             # D161: power-ups placed this run (Snow: the first 2 are Shields)
+var perk_coin_n := 0             # D161: coins placed this run (Gold: every 10th is a lucky coin)
 var run_ad_bonus := 0           # D113: Extra Life coins in this run (no Lucky Coins on them)
 var coins_total := 0
 var air_learned := 0             # air holes passed ever; coach shows until 3
@@ -302,6 +306,8 @@ var form_meta := {}              # D135: art/gappi/gapster/sprites.json
 var gapster_new := false         # D160 dev test: V = the new Gapster (art/gappi/gapster_v2) instead of the old one
 var form_v2 := {}                # D160 test: new Gapster frames
 var form_v2_meta := {}
+var lord_spr := {}               # D161: Gaplord's own pictures (one look, no skins yet)
+var lord_meta := {}              # D161: art/gappi/gaplord/sprites.json
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
 var view_h := Tuning.ZOOM_NEAR_H  # D86: metres visible top to bottom (smart zoom)
 var sky_fx: Array = []           # D87: shooting stars / comets / meteors / sparkles on screen
@@ -426,6 +432,11 @@ func _ready() -> void:
 				batch_only = int(b.substr(8))
 			elif b.begins_with("--cap="):
 				batch_cap = float(b.substr(6))
+			elif b.begins_with("--wear="):          # D161 checking tool: play as this skin / form (gaplord, gapster_plum, pink...)
+				var wid := b.substr(7)
+				form_sel = skin_form(wid)
+				crystals_ever = maxi(crystals_ever, 200)
+				wear_skin(wid)
 		start_batch()
 		for b in OS.get_cmdline_user_args():
 			if b.begins_with("--ts="):
@@ -748,6 +759,18 @@ func load_sprites() -> void:
 							if not form_spr.has(sid):
 								form_spr[sid] = {}
 							form_spr[sid][n] = smooth_tex(t)
+	# D161: Gaplord's own pictures (tools/make_gaplord_frames.py)
+	var lf := FileAccess.open("res://art/gappi/gaplord/sprites.json", FileAccess.READ)
+	if lf != null:
+		var lj = JSON.parse_string(lf.get_as_text())
+		if typeof(lj) == TYPE_DICTIONARY:
+			lord_meta = lj
+			for n in (lord_meta["sprites"] as Dictionary):
+				var lp := "res://art/gappi/gaplord/%s.png" % n
+				if ResourceLoader.exists(lp):
+					var lt = load(lp)
+					if lt is Texture2D:
+						lord_spr[n] = smooth_tex(lt)
 	# D160 test: the new Gapster (teal only) to compare with the old one (dev key V)
 	var gf2 := FileAccess.open("res://art/gappi/gapster_v2/sprites.json", FileAccess.READ)
 	if gf2 != null:
@@ -766,6 +789,8 @@ func runner_art(fr: String) -> Dictionary:
 	## D135: the picture + its size data for a frame: Gapster's own when playing Gapster, else Gappi's
 	if gappi_form() == 1 and gapster_new and form_v2.has(fr):
 		return {"tex": form_v2[fr], "m": form_v2_meta["sprites"][fr], "ppm": float(form_v2_meta["art_ppm"]), "belly": float(form_v2_meta["belly_y_m"])}
+	if gappi_form() == 2 and lord_spr.has(fr):
+		return {"tex": lord_spr[fr], "m": lord_meta["sprites"][fr], "ppm": float(lord_meta["art_ppm"]), "belly": float(lord_meta["belly_y_m"])}
 	if gappi_form() == 1 and not form_meta.is_empty():
 		var sid := current_skin()
 		var set: Dictionary = form_spr.get(sid, form_spr.get("gapster", {}))
@@ -1027,6 +1052,10 @@ func reset_world() -> void:
 	replay_buf.clear()
 	replay_auto = false
 	power_t = {}
+	perk_orbs = 0
+	perk_combo_saves = 0
+	perk_powers = 0
+	perk_coin_n = 0
 	shield_held = false
 	shield_on = false
 	invuln_t = 0.0
@@ -1060,6 +1089,7 @@ func start_run() -> void:
 	tip_t = 0.0 if test_tpl.is_empty() and not batch_on else -1.0
 	tip_text = String(Tuning.TIPS[randi() % Tuning.TIPS.size()])
 	form_chip_t = 0.0 if form_bonus_cells() > 0 else -1.0
+	perk_run_start()                   # D161: skin perks that start a run with a power-up on
 	assist = assist_level()
 	lives_used = 0
 	life_ads_left = 0
@@ -1266,6 +1296,7 @@ func spawn_loop() -> void:
 				last_kinds.pop_front()
 		maybe_power(pat_first, next_spawn_x - origin, "")
 		maybe_orb(pat_first, next_spawn_x - origin)
+		mark_lucky(pat_first)
 		# never less than physics needs, plus up to 50% random extra
 		x += last_need * rng.randf_range(0.0, Tuning.GAP_RANDOM)
 		# rest between patterns alternates short / long: tension, release, tension...
@@ -1498,6 +1529,7 @@ func place_section(t: Dictionary, x0: float, st: Dictionary, v: float) -> float:
 	sec_spans.append([x0, x_end, t["name"]])
 	maybe_power(sec_first, x0 - origin, t["name"])
 	maybe_orb(sec_first, x0 - origin)
+	mark_lucky(sec_first)
 	return x_end
 
 
@@ -3891,6 +3923,39 @@ func form_bonus_cells() -> int:
 	return int(Tuning.FORM_BONUS_CELLS.get(gappi_form(), 0))
 
 
+func perk() -> Dictionary:
+	## D161 owner: the perks of the skin being worn ({} = none)
+	return Tuning.SKIN_PERKS.get(current_skin(), {})
+
+
+func form_val(table: Dictionary, dflt: float) -> float:
+	## D161: Gaplord's powers (and any later form): the value for the form being played
+	return float(table.get(gappi_form(), dflt))
+
+
+func perk_run_start() -> void:
+	## D161: skins that start every run with a power-up already on
+	var pk := perk()
+	if pk.has("start_auto_s"):
+		power_t["auto"] = maxf(float(power_t.get("auto", 0.0)), float(pk["start_auto_s"]))
+	if pk.has("start_magnet_s"):
+		power_t["magnet"] = maxf(float(power_t.get("magnet", 0.0)), float(pk["start_magnet_s"]))
+
+
+func mark_lucky(from_i: int) -> void:
+	## D161 Gold skin: every 10th coin of the run is a lucky coin (bigger, worth x5)
+	var every := int(perk().get("lucky_every", 0))
+	if every <= 0:
+		return
+	for i in range(from_i, objs.size()):
+		var c: Dictionary = objs[i]
+		if c["t"] != "coin":
+			continue
+		perk_coin_n += 1
+		if perk_coin_n % every == 0:
+			c["lucky"] = true
+
+
 func bonus_cells() -> int:
 	## gold cells on the timed power-ups: the evolution bonus (D136) + the 1,500 m gift (D154)
 	return form_bonus_cells() + (Tuning.CLUB_GIFT_CELLS if club_gift else 0)
@@ -3903,7 +3968,7 @@ func power_time(k: String) -> float:
 		var bought := Tuning.UPGRADE_BASE_S + cells
 		if k == "auto":                     # D136: Auto Hole is strong: its 12 cells reach 14 s, not 19 s
 			bought = Tuning.UPGRADE_BASE_S + cells * (Tuning.AUTO_MAX_S - Tuning.UPGRADE_BASE_S) / float(Tuning.UPGRADE_CELLS)
-		return bought + float(bonus_cells())
+		return (bought + float(bonus_cells())) * float(perk().get("time_mult", {}).get(k, 1.0))   # D161 skin perks
 	return float(Tuning.POWERS[k]["time"])
 
 
@@ -3994,15 +4059,18 @@ func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 			kind = "shield"
 		if rng.randf() < Tuning.SHIELD_MORE_PER_CELL * int(upgrades.get("shield", 0)):
 			kind = "shield"                  # D104: a little more often with the upgrade (+1% per cell)
+		if perk_powers < int(perk().get("first_shields", 0)):
+			kind = "shield"                  # D161 Snow: Ice Save
+	perk_powers += 1
 
 	c2["t"] = "power"
 	c2["k"] = kind
 	c2["taken"] = false
 	last_power_m = m
 	if m >= Tuning.HARD_FROM_M:
-		next_power_m = m + Tuning.HARD_POWER_M
+		next_power_m = m + Tuning.HARD_POWER_M * float(perk().get("power_often", 1.0))   # D161 Berry
 	else:
-		next_power_m = m + float(Tuning.POWER_SPACING[rng.randi() % Tuning.POWER_SPACING.size()])
+		next_power_m = m + float(Tuning.POWER_SPACING[rng.randi() % Tuning.POWER_SPACING.size()]) * float(perk().get("power_often", 1.0))   # D161 Berry
 
 
 func section_here() -> String:
@@ -4070,6 +4138,8 @@ func do_throw() -> void:
 		om = maxf(om, (float(Tuning.HOLE_FLOOR_S[o["mat"]]) + Tuning.HOLE_OPEN_S) * sp + thick + crush)
 	if om > 0.0 and assist > 0.0:
 		om *= 1.0 + Tuning.ASSIST_OPEN * assist       # step 1b: holes stay open longer for strugglers
+	if om > 0.0:
+		om += form_val(Tuning.FORM_HOLE_EXTRA_S, 0.0) * sp   # D161 Gaplord: GAP SENSE (+0.3 s open)
 	var hole := {"ran": 0.0, "age": 0.0, "open_m": om,
 		"shrink_m": Tuning.SNAP_SHRINK_S * sp,
 		"ready_m": maxf(ttc * sp - 0.01, 0.0) if saved else Tuning.HOLE_OPEN_S * sp,
@@ -4124,8 +4194,9 @@ func do_throw() -> void:
 			bad_throws += 1
 			od_perfects = 0
 			points += 1 * mult
-			combo_break()
-			combo = 1
+			if not combo_guard():
+				combo_break()
+				combo = 1
 			if show_debug:
 				popup(o["x"], py, "EARLY", Color(0.75, 0.8, 0.9))
 			play("throw")
@@ -4162,14 +4233,16 @@ func do_throw() -> void:
 			if orb_on("goldrush"):
 				coins_run += Tuning.ORB_GOLD_PERFECT_COINS              # D149: GOLD RUSH: every Perfect pays
 				popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 2.6, "+%d" % Tuning.ORB_GOLD_PERFECT_COINS, Color(1.0, 0.82, 0.3), 30, true)
+			coins_run += int(perk().get("perfect_coin", 0))            # D161 Peach
 			combo = mini(combo + 1, st["max_combo"])
 			combo_t = run_time
 			flash_t = 0.12
 		"late":
 			bad_throws += 1
 			od_perfects = 0
-			combo_break()
-			combo = 1
+			if not combo_guard():
+				combo_break()
+				combo = 1
 			if show_debug:
 				popup(o["x"], py, "JUST IN TIME" if saved else "TOO LATE", Color(1, 0.6, 0.3) if saved else Color(1, 0.4, 0.4))
 			play("throw")
@@ -4355,6 +4428,11 @@ func collide() -> void:
 							prog.add("greed_arcs")                     # D132: the whole arc
 				if orb_on("goldrush"):
 					cv *= Tuning.ORB_GOLD_COIN_MULT                       # D149: GOLD RUSH
+				if o.get("lucky", false):
+					cv *= int(perk().get("lucky_value", 1))              # D161 Gold: Lucky Coin
+					popup(o["x"], o["y"] + 0.5, "+%d" % cv, Color(1.0, 0.82, 0.3), 26, true)
+				if run_m() < float(perk().get("coin_x2_m", 0.0)):
+					cv *= 2                                               # D161 Cream: x2 coins early
 				coins_run += cv
 				play("coin", (1.25 if o.get("big", false) else 1.0) + randf() * 0.08)
 				pass   # D145 owner: no square particles around Gappi (was: burst(o["x"], o["y"], Color(1.0, 0.85, 0.2), 4, 1.5))
@@ -4407,12 +4485,14 @@ func draw_shield(v: Dictionary) -> void:
 	# owner: a wider bubble, centred on Gappi's picture, with room around him
 	var c := w2s(v, px + Tuning.HITBOX_W * 0.5 - 0.04, ry + 0.52)
 	var r := 0.92 * float(v["ppm"]) * (1.0 + 0.03 * sin(Time.get_ticks_msec() / 160.0))
+	r *= form_val(Tuning.FORM_SHIELD_SCALE, 1.0)          # D161 Gaplord: Royal Shield (wider)
+	c += Vector2(-0.10, -0.12) * float(v["ppm"]) * (form_val(Tuning.FORM_SHIELD_SCALE, 1.0) - 1.0) / 0.22   # room for the ears behind
 	if spr.has("shield"):
 		# D78: the owner's portal shield, Gappi runs inside it
 		var sm: Dictionary = spr_meta["sprites"]["shield"]
 		var hh := r * 2.3
 		var ww := hh * float(sm["w"]) / float(sm["h"])
-		draw_texture_rect(spr["shield"], Rect2(c - Vector2(ww, hh) * 0.5, Vector2(ww, hh)), false, Color(1, 1, 1, 0.8))
+		draw_texture_rect(spr["shield"], Rect2(c - Vector2(ww, hh) * 0.5, Vector2(ww, hh)), false, Color(1, 1, 1, form_val(Tuning.FORM_SHIELD_ALPHA, 0.8)))
 		return
 	draw_circle(c, r, Color(col.r, col.g, col.b, 0.12))
 	draw_arc(c, r, 0.0, TAU, 48, Color(col.r, col.g, col.b, 0.8), 3.0)
@@ -4718,6 +4798,20 @@ func orb_pick() -> String:
 	for k in Tuning.ORB_POOL:
 		if k != orb_last or Tuning.ORB_POOL.size() == 1:
 			pool.append(k)
+	# D161: Lilac (first orb good), Plum (2 of 3 good, never the worst), Gaplord (Orb Luck 70% good)
+	var pk := perk()
+	var good_p := maxf(form_val(Tuning.FORM_ORB_GOOD_P, -1.0), float(pk.get("orb_good_p", -1.0)))
+	if pk.get("first_orb_good", false) and perk_orbs == 0:
+		good_p = 1.0
+	if pk.get("no_worst", false) and pool.size() > 1:
+		pool.erase(Tuning.ORB_WORST)
+	if good_p >= 0.0:
+		var want_good := rng.randf() < good_p
+		var side: Array = pool.filter(func(k): return bool(Tuning.ORB_EFFECTS[k]["good"]) == want_good)
+		if side.is_empty():
+			side = Tuning.ORB_POOL.filter(func(k): return bool(Tuning.ORB_EFFECTS[k]["good"]) == want_good and not (pk.get("no_worst", false) and k == Tuning.ORB_WORST))
+		if not side.is_empty():
+			pool = side
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--orb="):
 			pool = [a.substr(6)]           # checking tool: always this effect
@@ -4728,14 +4822,23 @@ func take_orb(forced := "") -> void:
 	## D150: 3 (the "?" spins: good or bad?), 2 (it shows what you got), 1, GO: then the effect starts.
 	## Good and bad both get the same count, so nobody is caught by surprise.
 	var k: String = forced if forced != "" else orb_pick()
+	perk_orbs += 1
 	orb_last = k
 	orb_fx = k
 	orb_t = 0.0
 	run_used_power = true
-	var e: Dictionary = Tuning.ORB_EFFECTS[k]
-	orb_calm_end_m = (px - origin) + maxf(speed, 1.0) * (Tuning.ORB_WARN_S + float(e["time"]))
+	orb_calm_end_m = (px - origin) + maxf(speed, 1.0) * (Tuning.ORB_WARN_S + orb_time(k))
 	play("hole_warn" if sfx.has("hole_warn") else "throw", 1.4)
 	haptic(Tuning.HAPTIC_POWER)
+
+
+func orb_time(k: String) -> float:
+	## D161: how long the effect lasts; bad ones shorter with Gaplord's Crown Aura (20%) or Plum (10%)
+	var e: Dictionary = Tuning.ORB_EFFECTS[k]
+	if bool(e["good"]):
+		return float(e["time"])
+	var cut := maxf(form_val(Tuning.FORM_ORB_BAD_CUT, 0.0), float(perk().get("bad_cut", 0.0)))
+	return float(e["time"]) * (1.0 - cut)
 
 
 func orb_clear() -> void:
@@ -4770,8 +4873,8 @@ func update_orb(dt: float) -> void:
 		play("speed_up" if sfx.has("speed_up") else "snap", 1.0)
 		haptic(Tuning.HAPTIC_POWER)
 		if orb_fx == "auto":
-			power_t["auto"] = maxf(float(power_t.get("auto", 0.0)), float(e["time"]))
-	if orb_t >= w + float(e["time"]):
+			power_t["auto"] = maxf(float(power_t.get("auto", 0.0)), orb_time(orb_fx))
+	if orb_t >= w + orb_time(orb_fx):
 		var was := orb_fx
 		orb_clear()
 		if not bool(Tuning.ORB_EFFECTS[was]["good"]):
@@ -4791,7 +4894,7 @@ func orb_strength(k: String) -> float:
 	var t := orb_t - orb_warn_s(k)
 	if t < 0.0:
 		return 0.0
-	var left := float(e["time"]) - t
+	var left := orb_time(k) - t
 	var a := clampf(minf(t / maxf(float(e["in"]), 0.01), left / maxf(float(e["out"]), 0.01)), 0.0, 1.0)
 	return a * a * (3.0 - 2.0 * a)
 
@@ -4955,7 +5058,7 @@ func draw_orb_chip(c2: Vector2) -> void:
 		frac = orb_t / w
 		warn = fmod(Time.get_ticks_msec() / 120.0, 2.0) < 1.0
 	else:
-		frac = clampf(1.0 - (orb_t - w) / float(e["time"]), 0.0, 1.0)
+		frac = clampf(1.0 - (orb_t - w) / orb_time(orb_fx), 0.0, 1.0)
 		warn = frac < 0.25 and fmod(Time.get_ticks_msec() / 150.0, 2.0) < 1.0
 	if orb_t < Tuning.ORB_REVEAL_S:
 		col = Color(1.0, 0.38, 0.3)              # D151: the Mystery Orb's red
@@ -5408,6 +5511,15 @@ func popup(x: float, y: float, s: String, col: Color, sz := 26, punch := false) 
 	popups.append({"dx": 0.45, "y": base_y, "text": s, "t": 0.0, "col": col, "sz": sz, "punch": punch})
 
 
+func combo_guard() -> bool:
+	## D161 Peach: Combo Guard: one slip per run does not break the combo
+	if combo < 2 or perk_combo_saves >= int(perk().get("combo_keep", 0)):
+		return false
+	perk_combo_saves += 1
+	popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 1.9, "COMBO GUARD", Color(1.0, 0.75, 0.6), 30, true)
+	return true
+
+
 func combo_break() -> void:
 	## A5: a combo of 3+ that breaks: the gold chip shatters into pieces (with a glass sound)
 	if combo < 3 or tutorial:
@@ -5816,6 +5928,22 @@ func pit_at(x: float) -> Dictionary:
 	return {}
 
 
+func draw_coin_trail(v: Dictionary) -> void:
+	## D161 owner: Gold skin: small spinning gold coins fall behind Gappi while he runs
+	if state != "play" or tutorial or not perk().get("coin_trail", false) or not wtex.has("coin_0"):
+		return
+	var ppm := float(v["ppm"])
+	for i in 6:
+		var age := fmod(run_time * 1.6 + float(i) / 6.0, 1.0)          # 0 new .. 1 gone
+		var x := px + Tuning.HITBOX_W * 0.3 - age * 1.6
+		var y := ry + 0.55 + sin(float(i) * 2.3) * 0.18 - age * 0.25
+		var cf: Texture2D = wtex["coin_%d" % ((int(run_time * 12.0) + i) % coin_frames())]
+		var hh := Tuning.COIN_R * ppm * 1.1 * (1.0 - age * 0.5)
+		var ww := hh * cf.get_size().x / cf.get_size().y
+		var cp := w2s(v, x, y)
+		draw_texture_rect(cf, Rect2(cp - Vector2(ww, hh) * 0.5, Vector2(ww, hh)), false, Color(1, 1, 1, 0.55 * (1.0 - age)))
+
+
 func draw_combo_trail(v: Dictionary) -> void:
 	## A5: at combo x3+ soft copies of Gappi's own picture follow him; at x5 (overdrive) they turn purple
 	## and a purple glow surrounds him. Nothing during the tutorial or after a crash.
@@ -6216,13 +6344,23 @@ func draw_world_and_hud() -> void:
 			var cp := w2s(v, o["x"], o["y"])
 			var big: bool = o.get("big", false)
 			var bk := 1.12 if big else 1.0     # D148 owner: coins nearly one size (greed coins were 1.45x)
+			var lucky: bool = o.get("lucky", false)
+			if lucky:
+				bk = 1.4                         # D161 Gold skin: the lucky coin (x5) is clearly bigger
 			# (owner: no glow on coins: it was tiring to look at; greed coins are simply bigger)
 			if wtex.has("coin_0"):
 				# D81: the coin turns all the way round (8 pictures)
 				var cf: Texture2D = wtex["coin_%d" % (int(run_time * 10.0 + float(o["x"]) * 0.7) % coin_frames())]
 				var chh := Tuning.COIN_R * ppm * 2.5 * bk
 				var cww := chh * cf.get_size().x / cf.get_size().y
-				draw_texture_rect(cf, Rect2(cp - Vector2(cww, chh) * 0.5, Vector2(cww, chh)), false)
+				var lmod := Color(1.25, 1.1, 0.75) if lucky else Color.WHITE
+				draw_texture_rect(cf, Rect2(cp - Vector2(cww, chh) * 0.5, Vector2(cww, chh)), false, lmod)
+				if lucky:                        # a small star twinkle on the lucky coin
+					var tw := 0.5 + 0.5 * sin(run_time * 6.0 + float(o["x"]))
+					var sp2 := cp + Vector2(cww * 0.3, -chh * 0.32)
+					var sr := chh * 0.16 * (0.6 + 0.4 * tw)
+					draw_line(sp2 - Vector2(sr, 0), sp2 + Vector2(sr, 0), Color(1, 1, 0.85, 0.9 * tw), 2.0)
+					draw_line(sp2 - Vector2(0, sr), sp2 + Vector2(0, sr), Color(1, 1, 0.85, 0.9 * tw), 2.0)
 			else:
 				draw_circle(cp, Tuning.COIN_R * ppm, Color(1.0, 0.82, 0.2))
 				draw_circle(cp + Vector2(-3, -3), Tuning.COIN_R * ppm * 0.35, Color(1.0, 0.95, 0.7))
@@ -6238,6 +6376,7 @@ func draw_world_and_hud() -> void:
 		draw_rect(Rect2(fp + Vector2(0, -2.5 * ppm), Vector2(0.8, 0.5) * ppm), Color(0.3, 1, 0.5))
 
 	# (owner: no death ghost: the track is random, so "you died here" does not mean the same obstacle)
+	draw_coin_trail(v)             # D161 Gold skin: a trail of little gold coins behind Gappi
 	draw_combo_trail(v)            # A5: combo x3+ leaves a light trail; x5 = overdrive (purple)
 	draw_shield(v)                 # behind: Gappi runs inside the portal
 	draw_celebrate(v, false)       # D147: back half of the celebration ring
@@ -7290,6 +7429,8 @@ func crystal(c: Vector2, w: float, h: float, tilt: float, col: Color) -> void:
 
 
 const RUN_ORDER := ["run_1", "run_2", "run_4", "run_6", "run_5", "run_7", "run_8", "run_2"]
+# D161: Gaplord's run sheet: long step -> mid -> tucked -> mid, twice (frames 1,3,5,8 long; 2,6 tucked; 4,7 mid)
+const RUN_ORDER_LORD := ["run_1", "run_4", "run_2", "run_7", "run_5", "run_8", "run_6", "run_3"]
 const RUN_STEP_M := 0.5           # metres of running per run picture (owner: a little calmer)
 
 
@@ -7323,7 +7464,8 @@ func runner_frame() -> String:
 		return "jump_1"                                  # landing: crouched
 	if state != "play":
 		return "run_1"
-	return RUN_ORDER[int(leg_t / RUN_STEP_M) % RUN_ORDER.size()]
+	var ro: Array = RUN_ORDER_LORD if (gappi_form() == 2 and lord_spr.has("run_1")) else RUN_ORDER
+	return ro[int(leg_t / RUN_STEP_M) % ro.size()]
 
 
 func draw_runner(v: Dictionary) -> void:
@@ -7397,7 +7539,8 @@ func draw_runner_art(v: Dictionary) -> void:
 	draw_texture_rect(tex, Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"]))), false, mod)
 	wxf(shake_off)
 	# D79: dizzy stars spinning over the head after a hit
-	if state == "dead" and dead_t > 0.1 and (fr.begins_with("dazed") or fr.ends_with("hit")):
+	var own_stars := gappi_form() == 2 and lord_spr.has(fr) and fr.begins_with("dazed")   # D161: drawn in his pictures
+	if state == "dead" and dead_t > 0.1 and not own_stars and (fr.begins_with("dazed") or fr.ends_with("hit")):
 		var hy := 0.35 if fr == "dazed_flat" else 1.0
 		var hc := w2s(v, cx, ry + hy)
 		var now2 := Time.get_ticks_msec() / 1000.0

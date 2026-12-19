@@ -836,3 +836,23 @@ Master    from  7000 m  [29, 53, 77, 94]
   from the fur around: run_8 arm, jump_1 behind the head, win pose ear). All 16 different Gapster pictures have their
   areas now (ear top, back arm / shoulder, front hand, belly side, foot, cheeks, muzzle). Checked at 2x and 6-8x in
   every colour. Bug found and fixed on the way: a second cheek undid the first cheek's colour.
+
+## D161 (2026-12-19): skin perks, Gaplord powers + his own pictures, HD upscaler
+- Skin perks (owner list, `Tuning.SKIN_PERKS` + `SKIN_PERK_LINES`, shown first on the skin card):
+  Pink: run starts with Auto Hole (15 s). Lilac: first Mystery Orb of a run is always good. Cream: x2 coins for the
+  first 300 m. Peach: Combo Guard (one slip won't break the combo) + 1 coin per Perfect. Gold: every 10th coin is a
+  gold coin worth 5, gold coin trail, run starts with Magnet (15 s). Berry: power-ups about 20% more often.
+  Plum: 2 of 3 orbs good, never the worst one, bad effects 10% shorter. Snow: first 2 power-ups are Shields (you still
+  grab them). Shadow: Auto Hole 20% longer + every run starts with 30 s Auto Hole. Coral: Magnet 10% longer.
+  Lime: Double Score 10% longer. Words sell the perk in % (no seconds, nothing that sounds weak).
+- Gaplord powers (`FORM_*` in tuning): Royal Shield (bigger, brighter, covers ears and back), Gap Sense (+0.3 s on
+  every hole), +2 power-up cells, Orb Luck (70% good orbs = 20% more), Crown Aura (bad orb effects 20% shorter).
+  Bot, GOOD skill, 100 runs, cap 8,000 m: Gaplord median 862 m / avg 856, normal Gappi 721 / 784.
+- Gaplord's own run pictures (no Gaplord skins yet): `tools/make_gaplord_frames.py` cuts the owner's sheets
+  (`art_source/gaplord_hd/orig/`) into `game/art/gappi/gaplord/` (ART_PPM 256, same eye size as Gapster).
+  Run order of his sheet: `RUN_ORDER_LORD` (long step, mid, tucked, mid). Stuck cut inside the walls; hit without
+  wall / burst; dizzy pictures keep their own stars (the game's spinning stars are off for those).
+- HD for 2K / 4K: `tools/hd_upscale.py` (Real-ESRGAN, open source, run in the cloud; needs torch + spandrel, not in
+  the game). Model `RealESRGAN_x4plus` keeps the fur; the anime model looked painted. Preview sets in
+  `art_source/hd_preview/` (Gapster 2K, Gaplord 4K). Not in the game until the owner says OK.
+

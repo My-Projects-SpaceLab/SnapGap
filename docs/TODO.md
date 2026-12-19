@@ -31,6 +31,12 @@ tutorial gaps and rewind.
 a time, premium NEXT pill + news bar, MADNESS Mystery Orb (from 1,000 m, 7 effects + Mirror spare), smooth
 movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay button. See D149.
 
+### 0. Owner tests (D161)
+- Skin perks: wear each skin and play (store card shows the perk lines first). Gold: are the gold coin + trail OK?
+- Gaplord: his own pictures in the run (run, jump, landing, take-off, fly out, hit, stuck, splash, dizzy, win).
+  Royal Shield bigger and brighter. Play him next to Gappi: feel the same or better?
+- HD: compare `docs/art_refs/hd/hd_compare.png`. OK to put the HD sets into the game?
+
 ### 0. Owner tests (D160)
 - Music: every change is a slow 3.5 s fade (song to song in a run, Play again, Home, back to song 1).
   Song 1 just goes on looping between runs (no restart each Play again). Dev key I: old restart mode.
