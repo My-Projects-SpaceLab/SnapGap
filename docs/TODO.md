@@ -43,7 +43,7 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 4. [ ] Gapster white-spot fix into the game (`docs/art_refs/gapster/white_fix_*.png`).
 5. [ ] Delete the dropped test Gapster (`game/art/gappi/gapster_v2/` + dev key V)?
 6. [ ] Gold skin: lucky gold coin + gold coin trail look OK?
-7. [ ] Edge sections s200-s215 end most good runs: make them rarer / softer?
+7. [x] Edge sections s200-s215: fixed in D155 (jump starts right at the edge; bot 0% -> 67-100% clean).
 8. [ ] New chunks s300-s317: which to keep, which to change?
 9. [ ] Perfect trail: keep it off for release? (dev F3 shows it)
 
