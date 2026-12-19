@@ -1,0 +1,87 @@
+{
+ "_help": "D160 owner: white / pale spots fixed one area at a time, per picture. Pixels of the TEAL frame (x, y, rx, ry). kind fur = pale fur -> normal fur colour (soft, natural), blush = white cheek -> soft pink. keep = never touched (eyes).",
+ "dazed": {
+  "areas": [
+   {
+    "name": "cheek left",
+    "kind": "blush",
+    "e": [
+     56,
+     61,
+     5.5,
+     3.5
+    ]
+   },
+   {
+    "name": "cheek right",
+    "kind": "blush",
+    "e": [
+     98,
+     61,
+     5.5,
+     3.5
+    ]
+   },
+   {
+    "name": "muzzle",
+    "kind": "fur",
+    "e": [
+     76,
+     62,
+     8,
+     6
+    ],
+    "strength": 0.55,
+    "light": 0.09
+   },
+   {
+    "name": "forehead",
+    "kind": "fur",
+    "e": [
+     76,
+     50,
+     7,
+     4
+    ],
+    "strength": 0.55,
+    "light": 0.09
+   },
+   {
+    "name": "hand left",
+    "kind": "fur",
+    "e": [
+     55,
+     81,
+     10,
+     8
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "hand right",
+    "kind": "fur",
+    "e": [
+     88,
+     92,
+     12,
+     8
+    ],
+    "strength": 0.5
+   }
+  ],
+  "keep": [
+   [
+    62,
+    51,
+    7,
+    7
+   ],
+   [
+    91,
+    51,
+    7,
+    7
+   ]
+  ]
+ }
+}

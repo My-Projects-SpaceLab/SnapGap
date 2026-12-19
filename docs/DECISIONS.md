@@ -822,3 +822,12 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Old Gapster colour fix, preview only: `tools/fur_even_skin.py` finds the fur on the teal frame and moves every
   skin's fur to the colour of its home picture (no pale / white fur, jump_1 was paler than the run in every skin).
   Crown, eyes, belly, pink ears / nose / paws untouched.
+- The fur_even_skin preview was checked at 4-6x zoom: it made hard white specks (head, muzzle, hands) and tinted the
+  galaxy centre on lime / coral. Not used. New way, owner: one area at a time per picture, natural, no sharpening:
+  `tools/fur_fix_areas.py` + `tools/fur_fix_areas.json` (areas in teal-frame pixels; kinds: fur, blush; keep areas).
+  Done so far: dizzy (dazed / crush_2 / crush_3 share it): cheeks soft blush in each skin's own blush colour,
+  muzzle + forehead a little less white (still a bit lighter, like real fur), hands softer. Snow keeps white fur.
+  Preview: `docs/art_refs/gapster/dizzy_white_fix.png`. Not in the game yet.
+- **Bot runs after the D160 speed** (30 full games per level, cap 8,000 m; median / best / past 2,000 m; D155 median before):
+  BEGINNER 208 / 729 / 0 (146), AVERAGE 290 / 1,365 / 0 (236), GOOD 1,027 / 2,220 / 1 (569), PRO 2,203 / 4,602 / 19 (1,460),
+  ACE 4,014 / 8,000 / 25 (4,989), MACHINE 4,173 / 6,953 / 25 (4,618). Slower middle = longer runs for normal players.

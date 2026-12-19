@@ -34,11 +34,13 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 ### 0. Owner tests (D160)
 - Music: every change is a slow 3.5 s fade (song to song in a run, Play again, Home, back to song 1).
   Song 1 just goes on looping between runs (no restart each Play again). Dev key I: old restart mode.
-- Speed: 12 at 450 m, 13 at 800, 14 at 1,500, 15 at 3,000, 16 at 5,000 (bot runs in D160).
+- Speed: 12 at 450 m, 13 at 800, 14 at 1,500, 15 at 3,000, 16 at 5,000. Bot runs done (D160): all levels go further.
 - New HD Gapster set: owner says the old one is better: dropped. Still in the game for now as a test
   (`game/art/gappi/gapster_v2/`, dev key V). Owner: delete it, or keep? (ask before deleting)
-- Old Gapster colour fix (all 7 colours, every pose): no white / pale fur, every frame as bright as the
-  home picture, a little sharper. Preview only: `docs/art_refs/gapster/old_colour_fix_*`. Build after owner OK.
+- Old Gapster white spots: fixed one area at a time per picture (`tools/fur_fix_areas.json`), natural, no sharpening.
+  Done: dizzy (`docs/art_refs/gapster/dizzy_white_fix.png`). Next: the other 15 pictures (run 1-8, jump, landing,
+  win, blow, stuck, hit, splash), each zoomed 2-6x. Then build into the game after owner OK.
+  (The first try `old_colour_fix_*` is not used: specks + tinted galaxy at 4x zoom.)
 - Gapster HD for 2K / 4K: the old pictures are small (about 160 px tall). Ways: (a) an AI upscaler x2/x4
   on the owner's PC (keeps the same art, crown, pixels), (b) the owner makes each old pose again big,
   (c) leave it (phones look good). Owner to pick.
