@@ -831,3 +831,8 @@ Master    from  7000 m  [29, 53, 77, 94]
 - **Bot runs after the D160 speed** (30 full games per level, cap 8,000 m; median / best / past 2,000 m; D155 median before):
   BEGINNER 208 / 729 / 0 (146), AVERAGE 290 / 1,365 / 0 (236), GOOD 1,027 / 2,220 / 1 (569), PRO 2,203 / 4,602 / 19 (1,460),
   ACE 4,014 / 8,000 / 25 (4,989), MACHINE 4,173 / 6,953 / 25 (4,618). Slower middle = longer runs for normal players.
+- Owner (D160): no pink / white blush on the cheeks: plain fur. New area kinds: `cover` (cheek -> the colour of the
+  fur right around it, its own light and shade kept, only part of the way darker) and `mark` (white cut marks filled in
+  from the fur around: run_8 arm, jump_1 behind the head, win pose ear). All 16 different Gapster pictures have their
+  areas now (ear top, back arm / shoulder, front hand, belly side, foot, cheeks, muzzle). Checked at 2x and 6-8x in
+  every colour. Bug found and fixed on the way: a second cheek undid the first cheek's colour.

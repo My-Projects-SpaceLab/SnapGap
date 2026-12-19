@@ -1,25 +1,25 @@
 {
- "_help": "D160 owner: white / pale spots fixed one area at a time, per picture. Pixels of the TEAL frame (x, y, rx, ry). kind fur = pale fur -> normal fur colour (soft, natural), blush = white cheek -> soft pink. keep = never touched (eyes).",
+ "_help": "D160 owner: white / pale spots fixed one area at a time, per picture. Pixels of the TEAL frame (x, y, rx, ry). kind fur = pale fur -> normal fur colour (soft, natural), blush = white cheek -> soft pink, cover = plain fur (owner D160: no blush on cheeks). keep = never touched (eyes). mark = white cut mark, filled in from the fur around it.",
  "dazed": {
   "areas": [
    {
     "name": "cheek left",
-    "kind": "blush",
+    "kind": "cover",
     "e": [
      56,
      61,
-     5.5,
-     3.5
+     6.5,
+     4.5
     ]
    },
    {
     "name": "cheek right",
-    "kind": "blush",
+    "kind": "cover",
     "e": [
      98,
      61,
-     5.5,
-     3.5
+     6.5,
+     4.5
     ]
    },
    {
@@ -81,6 +81,919 @@
     51,
     7,
     7
+   ]
+  ]
+ },
+ "blow": {
+  "areas": [
+   {
+    "name": "cheek left",
+    "kind": "cover",
+    "e": [
+     87,
+     57,
+     12,
+     7
+    ]
+   },
+   {
+    "name": "muzzle",
+    "kind": "fur",
+    "e": [
+     113,
+     53,
+     10,
+     6
+    ],
+    "strength": 0.6,
+    "light": 0.09
+   },
+   {
+    "name": "ear spot",
+    "kind": "fur",
+    "e": [
+     52,
+     42,
+     4,
+     3
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "hand spot",
+    "kind": "fur",
+    "e": [
+     54,
+     76,
+     5,
+     3
+    ],
+    "strength": 0.6
+   }
+  ],
+  "keep": [
+   [
+    108,
+    55,
+    3,
+    3
+   ]
+  ]
+ },
+ "run_1": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     42,
+     22,
+     15,
+     5
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     40,
+     73,
+     10,
+     5
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     121,
+     87,
+     7,
+     5
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "belly side",
+    "kind": "fur",
+    "e": [
+     54,
+     111,
+     6,
+     8
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     113,
+     137,
+     5,
+     3
+    ],
+    "strength": 0.6
+   }
+  ]
+ },
+ "run_2": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     40,
+     40,
+     12,
+     4
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     45,
+     72,
+     10,
+     6
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     113,
+     98,
+     5,
+     4
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     80,
+     128,
+     5,
+     3
+    ],
+    "strength": 0.6
+   }
+  ]
+ },
+ "run_3": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     45,
+     30,
+     10,
+     4
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     43,
+     77,
+     12,
+     6
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     121,
+     86,
+     7,
+     4
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "belly side",
+    "kind": "fur",
+    "e": [
+     52,
+     109,
+     6,
+     6
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     117,
+     126,
+     4,
+     3
+    ],
+    "strength": 0.6
+   }
+  ]
+ },
+ "run_4": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     45,
+     25,
+     10,
+     4
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     45,
+     80,
+     11,
+     6
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     121,
+     92,
+     7,
+     4
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "belly side",
+    "kind": "fur",
+    "e": [
+     52,
+     108,
+     6,
+     7
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     113,
+     131,
+     4,
+     3
+    ],
+    "strength": 0.6
+   }
+  ]
+ },
+ "run_5": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     45,
+     26,
+     13,
+     4
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     52,
+     73,
+     12,
+     5
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     127,
+     87,
+     7,
+     5
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "belly side",
+    "kind": "fur",
+    "e": [
+     62,
+     108,
+     5,
+     7
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     117,
+     136,
+     6,
+     3
+    ],
+    "strength": 0.6
+   }
+  ]
+ },
+ "run_6": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     45,
+     40,
+     10,
+     5
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     42,
+     76,
+     6,
+     8
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     103,
+     90,
+     4,
+     4
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "belly side",
+    "kind": "fur",
+    "e": [
+     58,
+     108,
+     5,
+     4
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     78,
+     128,
+     5,
+     3
+    ],
+    "strength": 0.6
+   }
+  ]
+ },
+ "run_7": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     42,
+     37,
+     10,
+     3
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     42,
+     72,
+     10,
+     4
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     109,
+     88,
+     6,
+     3
+    ],
+    "strength": 0.7
+   }
+  ]
+ },
+ "run_8": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     45,
+     24,
+     12,
+     4
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     50,
+     77,
+     11,
+     5
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     125,
+     91,
+     7,
+     4
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "belly side",
+    "kind": "fur",
+    "e": [
+     56,
+     102,
+     4,
+     4
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     100,
+     123,
+     6,
+     7
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "white streak",
+    "kind": "mark",
+    "e": [
+     44,
+     89,
+     7,
+     4
+    ]
+   }
+  ]
+ },
+ "jump_1": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     30,
+     35,
+     12,
+     4
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "white cut mark",
+    "kind": "mark",
+    "e": [
+     54,
+     55,
+     5,
+     5
+    ]
+   },
+   {
+    "name": "back arm",
+    "kind": "fur",
+    "e": [
+     55,
+     69,
+     12,
+     6
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front hand",
+    "kind": "fur",
+    "e": [
+     113,
+     93,
+     5,
+     6
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "foot",
+    "kind": "fur",
+    "e": [
+     85,
+     121,
+     5,
+     3
+    ],
+    "strength": 0.6
+   }
+  ]
+ },
+ "jump_2": {
+  "areas": [
+   {
+    "name": "ear top",
+    "kind": "fur",
+    "e": [
+     100,
+     15,
+     12,
+     3
+    ],
+    "strength": 0.5
+   },
+   {
+    "name": "back hand",
+    "kind": "fur",
+    "e": [
+     55,
+     46,
+     4,
+     2
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "cheek",
+    "kind": "cover",
+    "e": [
+     125,
+     44,
+     6,
+     3
+    ]
+   },
+   {
+    "name": "shoulder",
+    "kind": "fur",
+    "e": [
+     115,
+     62,
+     5,
+     3
+    ],
+    "strength": 0.8
+   },
+   {
+    "name": "front paw 1",
+    "kind": "fur",
+    "e": [
+     142,
+     62,
+     8,
+     3
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "front paw 2",
+    "kind": "fur",
+    "e": [
+     175,
+     63,
+     6,
+     3
+    ],
+    "strength": 0.6
+   }
+  ],
+  "keep": [
+   [
+    131,
+    38,
+    5,
+    5
+   ],
+   [
+    152,
+    40,
+    4,
+    4
+   ],
+   [
+    140,
+    47,
+    6,
+    4
+   ]
+  ]
+ },
+ "victory_1": {
+  "areas": [
+   {
+    "name": "ear edge",
+    "kind": "fur",
+    "e": [
+     36,
+     46,
+     6,
+     8
+    ],
+    "strength": 0.6
+   },
+   {
+    "name": "cheek left",
+    "kind": "cover",
+    "e": [
+     71,
+     55,
+     6,
+     3.5
+    ]
+   },
+   {
+    "name": "cheek right",
+    "kind": "cover",
+    "e": [
+     95,
+     55,
+     6,
+     3.5
+    ]
+   },
+   {
+    "name": "white cut mark",
+    "kind": "mark",
+    "e": [
+     46,
+     68,
+     4,
+     4
+    ]
+   }
+  ],
+  "keep": [
+   [
+    77,
+    53,
+    2.5,
+    2
+   ],
+   [
+    66,
+    43,
+    6,
+    6
+   ],
+   [
+    89,
+    43,
+    6,
+    6
+   ]
+  ]
+ },
+ "stuck": {
+  "areas": [
+   {
+    "name": "cheek",
+    "kind": "cover",
+    "e": [
+     17,
+     56,
+     15,
+     8
+    ],
+    "dark": 0.25
+   },
+   {
+    "name": "muzzle",
+    "kind": "fur",
+    "e": [
+     43,
+     51,
+     6,
+     5
+    ],
+    "strength": 0.6,
+    "light": 0.09
+   },
+   {
+    "name": "back hand",
+    "kind": "fur",
+    "e": [
+     12,
+     80,
+     3,
+     3
+    ],
+    "strength": 0.7
+   }
+  ],
+  "keep": [
+   [
+    22,
+    40,
+    10,
+    8
+   ],
+   [
+    52,
+    40,
+    7,
+    6
+   ],
+   [
+    38,
+    48,
+    2.5,
+    2
+   ]
+  ]
+ },
+ "bodyhit": {
+  "areas": [
+   {
+    "name": "cheek left",
+    "kind": "cover",
+    "e": [
+     45,
+     65,
+     6,
+     4
+    ]
+   },
+   {
+    "name": "cheek right",
+    "kind": "cover",
+    "e": [
+     86,
+     66,
+     7,
+     4
+    ]
+   },
+   {
+    "name": "hand left",
+    "kind": "fur",
+    "e": [
+     24,
+     63,
+     5,
+     5
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "hand right",
+    "kind": "fur",
+    "e": [
+     100,
+     64,
+     4,
+     5
+    ],
+    "strength": 0.7
+   }
+  ],
+  "keep": [
+   [
+    57,
+    58,
+    6,
+    6
+   ],
+   [
+    80,
+    57,
+    5,
+    6
+   ],
+   [
+    68,
+    74,
+    4,
+    3
+   ],
+   [
+    68,
+    66,
+    2.5,
+    2
+   ]
+  ]
+ },
+ "splash": {
+  "areas": [
+   {
+    "name": "cheek left",
+    "kind": "cover",
+    "e": [
+     50,
+     58,
+     7,
+     4
+    ]
+   },
+   {
+    "name": "cheek right",
+    "kind": "cover",
+    "e": [
+     95,
+     58,
+     7,
+     4
+    ]
+   },
+   {
+    "name": "arm left",
+    "kind": "fur",
+    "e": [
+     28,
+     70,
+     7,
+     4
+    ],
+    "strength": 0.7
+   },
+   {
+    "name": "arm right",
+    "kind": "fur",
+    "e": [
+     105,
+     72,
+     6,
+     5
+    ],
+    "strength": 0.7
+   }
+  ],
+  "keep": [
+   [
+    60,
+    45,
+    6,
+    6
+   ],
+   [
+    92,
+    45,
+    6,
+    6
+   ],
+   [
+    75,
+    55,
+    3,
+    3
    ]
   ]
  }

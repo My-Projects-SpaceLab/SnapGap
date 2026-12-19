@@ -38,8 +38,9 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 - New HD Gapster set: owner says the old one is better: dropped. Still in the game for now as a test
   (`game/art/gappi/gapster_v2/`, dev key V). Owner: delete it, or keep? (ask before deleting)
 - Old Gapster white spots: fixed one area at a time per picture (`tools/fur_fix_areas.json`), natural, no sharpening.
-  Done: dizzy (`docs/art_refs/gapster/dizzy_white_fix.png`). Next: the other 15 pictures (run 1-8, jump, landing,
-  win, blow, stuck, hit, splash), each zoomed 2-6x. Then build into the game after owner OK.
+  Owner: no blush on cheeks (plain fur). All 16 pictures done, every colour: `docs/art_refs/gapster/white_fix_run.png`,
+  `white_fix_other.png`, `white_fix_zoom_*.png`. White cut marks filled (run_8 arm, jump_1 head, win ear).
+  Build into the game after owner OK (keep the originals).
   (The first try `old_colour_fix_*` is not used: specks + tinted galaxy at 4x zoom.)
 - Gapster HD for 2K / 4K: the old pictures are small (about 160 px tall). Ways: (a) an AI upscaler x2/x4
   on the owner's PC (keeps the same art, crown, pixels), (b) the owner makes each old pose again big,

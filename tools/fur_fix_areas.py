@@ -37,7 +37,12 @@ def fix(pose, teal, skin, dst, strength=0.8):
     ms, mv = np.median(s[core]), np.median(v[core])
     v70 = np.percentile(v[core], 70)
     # never touched: crown, galaxy (on the teal frame), nose / pads (strong pink), dark lines, keep areas
-    galaxy = ndimage.binary_dilation((th > 0.58) & (th < 0.86) & (ts > 0.3), iterations=1)
+    galaxy = (th > 0.58) & (th < 0.86) & (ts > 0.3)
+    lab, n = ndimage.label(galaxy)
+    if n:      # only the big galaxy belly (and the blow's swirl), not small lavender blush spots
+        sz = ndimage.sum(galaxy, lab, range(1, n + 1))
+        galaxy = np.isin(lab, [i + 1 for i in range(n) if sz[i] >= 150])
+    galaxy = ndimage.binary_dilation(galaxy, iterations=1)
     nose = ((th < 0.08) | (th > 0.9)) & (ts > 0.3)
     protect = crown | galaxy | nose | (tv < 0.35) | (a < 0.5)
     keep = np.zeros(a.shape)
@@ -51,6 +56,29 @@ def fix(pose, teal, skin, dst, strength=0.8):
         pale = np.clip((v - mv) / 0.15, 0, 1) * np.clip((ms - s) / max(ms * 0.6, 0.05), 0, 1)
         st = ar.get("strength", strength)
         w = np.clip(pale, 0, 1) * m * st
+        if ar["kind"] == "cover":
+            # owner: no blush / white / odd colour here: plain fur in the colour of the fur right around it;
+            # the fur texture (small light / dark changes) stays
+            cx, cy, rx, ry = ar["e"]
+            free = ~(crown | galaxy | (tv < 0.35) | (a < 0.5))
+            ringm = (ellipse(a.shape, [cx, cy, rx * 1.8, ry * 1.8], 1.0) > 0.5) & (ellipse(a.shape, ar["e"], 1.0) < 0.5) & free
+            ringm &= (np.abs(((h - mh + 0.5) % 1.0) - 0.5) < 0.06) | (ms < 0.12)
+            if ringm.sum() < 8:
+                continue
+            ang2 = h[ringm] * 2 * np.pi
+            rh = (np.arctan2(np.sin(ang2).mean(), np.cos(ang2).mean()) / (2 * np.pi)) % 1.0
+            rs, rv = np.median(s[ringm]), np.median(v[ringm])
+            mc = ellipse(a.shape, ar["e"], ar.get("soft", 4.0)) * free * (1 - keep)
+            inside = mc > 0.5
+            vin = np.median(v[inside]) if inside.any() else rv
+            # its own light and shade stay; the whole spot moves only part of the way to the fur around it
+            target_v = v - (vin - rv) * ar.get("dark", 0.5)
+            wc = mc * ar.get("strength", 1.0)
+            nh = (nh + (((rh - nh + 0.5) % 1.0) - 0.5) * wc) % 1.0
+            nh = np.where((wc > 0.01) & (s < 0.08), rh, nh)
+            ns = ns + (rs - ns) * wc
+            nv = nv + (np.clip(target_v, 0, 1) - nv) * wc
+            continue
         if ar["kind"] == "blush":
             # white cheek -> soft natural blush in the skin's own blush colour (the most coloured cheek pixels),
             # strongest in the middle, fading out to the edge (no blotches)
@@ -72,13 +100,26 @@ def fix(pose, teal, skin, dst, strength=0.8):
         else:
             if ms < 0.12:
                 continue                     # Snow: white fur is its colour
-            dh = ((mh - h + 0.5) % 1.0) - 0.5
+            dh = ((mh - nh + 0.5) % 1.0) - 0.5
             nh = (nh + dh * w) % 1.0
             nh = np.where((w > 0.01) & (s < 0.08), mh, nh)   # pure white has no hue: give it the fur hue
             lt = ar.get("light", 0.04)       # how much lighter than normal fur this area may stay (muzzle: a bit)
             ns = ns + (ms * (0.85 - lt) - ns) * w
             nv = nv + (np.minimum(v, v70 + lt) - nv) * w
     out = hsv_to_rgb(np.stack([nh, ns, nv], -1))
+    # white cut marks: filled in from the fur around them (no colour guess)
+    marks = [ar for ar in cfg["areas"] if ar["kind"] == "mark"]
+    if marks:
+        import cv2
+        _, (iy, ix) = ndimage.distance_transform_edt(a < 0.5, return_indices=True)
+        base = out[iy, ix]                                    # transparent pixels take the nearest fur colour
+        mk = np.zeros(a.shape, bool)
+        for ar in marks:
+            mk |= (ellipse(a.shape, ar["e"], 1.0) > 0.5) & (v > 0.75) & (s < 0.3) & (a > 0.3) & (keep < 0.5)
+        mk = ndimage.binary_dilation(mk, iterations=1) & (a > 0.3)
+        u8 = (np.clip(base, 0, 1) * 255 + 0.5).astype(np.uint8)
+        fill = cv2.inpaint(u8, mk.astype(np.uint8) * 255, 3, cv2.INPAINT_TELEA).astype(float) / 255
+        out = np.where(mk[..., None], fill, out)
     Image.fromarray((np.concatenate([np.clip(out, 0, 1), a[..., None]], -1) * 255 + 0.5).astype(np.uint8)).save(dst)
 
 
