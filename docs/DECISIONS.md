@@ -1077,3 +1077,11 @@ Master    from  7000 m  [29, 53, 77, 94]
   if new players get stuck there.
 - Tested: one hand, two buttons, wrong side, missed pieces; about 25 s in all. New itch zip (D183 + D184).
 - Open: the 6 small brown dots when Gappi lands look like dirt on the ice: remove? (asked)
+
+## D185 (2026-12-25): tutorial: no light on the sides, jump + hold + snap in the air added
+- Owner: no glow / dark on the two halves: removed; the words say "anywhere on the right / left".
+- New last part, twice: egg + wall like in the real game. Stop 1 at the take-off: TOUCH + HOLD!; stop 2 in the air: KEEP HOLDING on the left, TOUCH NOW! snap in the air on the
+  right. 2nd time only slower. In these two the jump counts as held even if the finger lifts too soon. Measured windows: take-off 0.25 before .. 0.05 s after the spot, snap 0.30 ..
+  0.08 s before the wall. The whole tutorial: ~35 s. Tested: all right, every 2nd piece missed, two buttons with the air snap missed. New itch zip.
+- Zoom history (owner asked): D86 (2026-12-01, "everything looks small") made things bigger AND added an automatic zoom out with speed, against the owner's own "no camera zoom"
+  rule. It is in every build since. D183 took the in and out away; left: a very slow widening (8.0 to ~9.6 m of view over a run). Waiting: lock it completely?

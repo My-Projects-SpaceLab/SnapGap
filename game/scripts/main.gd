@@ -1211,6 +1211,23 @@ func start_tutorial() -> void:
 		objs.append({"t": "hurdle", "x": x, "w": Tuning.HURDLE_W, "tut": true, "passed": false, "seg": seg})
 		seg = x + Tuning.HURDLE_W + Tuning.LAND_FRAC * Tuning.jump_len(v)
 		x = seg + runup
+	if Tuning.TOUCH_TUTORIAL:
+		# D185 owner: jump, hold, snap in the air is taught here too (twice), not with arrows in the real run
+		for i in 2:
+			var from := objs.size()
+			Placement.place(objs, "hurdle_wall", x - v * 0.3, Tuning.stage_at(0.0), v, rng)
+			for q in objs.slice(from):
+				q["tut"] = true
+				q["seg"] = seg
+				q["passed"] = false
+				if q["t"] == "hurdle":
+					q["lesson"] = 9              # (its jump belongs to the wall's lesson)
+				if q["t"] == "wall":
+					q["open_m"] = Tuning.TUT_WALL_OPEN_M
+					q["air_lesson"] = true
+					q["lesson"] = i
+					seg = q["x"] + q["w"] + Tuning.RECHARGE_M + 1.0
+			x = seg + runup
 	tut_finish_x = seg + 2.0
 	tut_jump_told = false
 	if Tuning.TOUCH_TUTORIAL:
@@ -1218,8 +1235,9 @@ func start_tutorial() -> void:
 		touch_tut.m = self
 		var n := {"wall": 0, "hurdle": 0}
 		for o in objs:
-			o["lesson"] = n[o["t"]]              # 1st, 2nd, 3rd of its kind
-			n[o["t"]] += 1
+			if n.has(o["t"]) and not o.has("lesson"):
+				o["lesson"] = n[o["t"]]          # 1st, 2nd, 3rd of its kind
+				n[o["t"]] += 1
 		return
 	show_banner("TAP RIGHT SIDE TO SNAP A HOLE" if control_mode == "split" else "TAP THE HOLE BUTTON TO SNAP A HOLE")
 
@@ -1822,6 +1840,8 @@ func begin() -> void:
 
 
 func jump_held() -> bool:
+	if tutorial and touch_tut != null and touch_tut.holding:
+		return true                      # D185: the first air snaps: a finger lifted too soon does not spoil it
 	return key_jump_held or bot_hold or not jump_fingers.is_empty()
 
 
@@ -4682,6 +4702,11 @@ func die(cause: String, o) -> void:
 		if ds != "splash":
 			voice("hit", 0.07, -8.0)
 		voice("dizzy", 0.40, -4.0)          # as he changes to the dizzy picture; done before the game-over line lands
+	if tutorial and touch_tut != null and (o == null or o.get("wall_combo", false)):
+		for q in objs:                          # D185: tripped on the egg of an air lesson: egg and wall come again together
+			if q["t"] == "wall" and q.get("air_lesson", false) and not q["passed"]:
+				o = q
+				break
 	if tutorial and o != null:
 		# rewind to the start of the failed piece's own segment
 		if show_debug:
@@ -4696,7 +4721,7 @@ func die(cause: String, o) -> void:
 		# so only the one you failed comes again
 		rewind_to = o["x"] - Tuning.TUT_REWIND_S * speed
 		for q in objs.duplicate():
-			if q.get("tut", false) and not is_same(q, o) and q["x"] < o["x"]:
+			if q.get("tut", false) and not is_same(q, o) and q["x"] < o["x"] and (not o.get("air_lesson", false) or q["seg"] != o["seg"]):
 				objs.erase(q)
 		rewind_t = 0.0
 		ry = 0.0
