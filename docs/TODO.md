@@ -22,7 +22,7 @@ change stay old. Do not make new sounds unless the owner asks. Everything not us
 **Speed / blur, answered:** the pictures are sharp; the blur is walls moving ~25 px a frame on a 60 Hz screen. Top speed is 16 m/s
 (15 at 3,000 m). The background stays slow (the owner slowed it on purpose).
 
-**Next work:** share the replay as a real video with sound + link (Android first, needs the owner's phone); more glass looks
+**Next work:** owner tests the share video on the phone (D179); more glass looks
 (must look clearly different); uneven coin rows (7%, where two pieces meet); clean-up into `archive/`; then "BEFORE LIVE" below.
 
 ## START HERE (new chat, 2026-12-17; updated end of chat D149)
@@ -60,7 +60,9 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 
 **New (D163, 2026-12-25):**
 - [x] D163: new sounds: done (D177). Calm ground: off (D164).
-- [ ] Share the replay as a real VIDEO file (mp4 with sound + link), not a text. Android: the phone's own video encoder, saved to the gallery, then the share menu (needs the owner's phone to test). Web: the browser's recorder (itch; check what CrazyGames / Poki allow). iPhone: with the iPhone build. Template stays as it is for now (owner changes it later).
+- [ ] **Share video (D179): built, tested on the PC; owner tests on the phone:** export as always, install, crash, press Share, send to WhatsApp and
+  Instagram. Check: how long "Making your video" takes, picture, sound, text with the link. The link opens only when the game is live on Play.
+- [ ] Share video on the web (itch; check what CrazyGames / Poki allow) and iPhone (with the iPhone build).
 - [ ] 120 Hz on phones that have it (needs the owner's phone to test).
 
 1. [ ] **Sound pass:** every sound checked, balanced with the music.

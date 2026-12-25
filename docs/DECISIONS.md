@@ -1016,3 +1016,16 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Owner: put everything that is off in the archive. Moved to `archive/sounds/` (list in its README): the 5 unused game sounds, the key 2 set, all
   sound previews, preview videos (D172-D176) and their tools. Older notes name the old places (`docs/sound_previews/`, `docs/previews_d17x/`).
 - The test keys V and 2 are out of the game (code kept as a patch there); key 2 = stage 2 again. What players hear is the same as D177.
+
+## D179 (2026-12-25): Share sends the replay as a real video (the owner's card as the template)
+- Before: Share sent only a text + link. Now: the Instant Replay card (owner's frame, unchanged) with the replay in its window, 720 x 1280 (9:16: WhatsApp
+  status, Instagram stories / reels), 30 pictures a second, ~10 s, with the sounds and the run's own song (also when the player has the sound off).
+  Both Share buttons (replay card + Game Over) do it. "Making your video..." with a bar and Cancel.
+- In the video the three button pictures cannot be pressed, so they say CAN YOU / BEAT ME? / PLAY FREE; the bottom line says "SnapGap: Galaxy Bunny Run ·
+  Google Play". The dare + the real link go along as the message text, and are copied (some apps, like Instagram, drop the text: paste it).
+- `scripts/share_video.gd` draws the card again in its own view, frame by frame (not a screen recording: always the same size and smooth), and mixes the sound.
+  Android: `addons/snapgap_video` (our own small add-on; source + `build.sh` in `tools/android_video`): the phone's own encoder makes the mp4, then the
+  phone's share menu. No new permission; the file stays in the app's own folder (one file, replaced each time). If a phone cannot: the text as before.
+- PC in the Godot editor: Share makes the same video as an .avi and opens its folder (test only). Web builds: still the text (next step).
+- Replay window: never shows below the drawn world (a grey strip showed when Gappi fell).
+- Test: `-- --videotest=FOLDER [--start-m=1850]`. Example: `docs/previews_d179/`. NOT yet tested on a real phone.

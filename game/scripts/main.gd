@@ -331,6 +331,9 @@ func _ready() -> void:
 	reset_world()
 	setup_ads()
 	setup_menu_layer()
+	video = load("res://scripts/share_video.gd").new()      # D179: the replay as a video to share
+	video.m = self
+	add_child(video)
 	state = "loading"                  # D94: loading picture, then the home screen
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot-state="):
@@ -404,6 +407,10 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--musictest"):
 		music_test.call_deferred()
 		return
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--videotest="):
+			video_test.call_deferred(a.substr(12))
+			return
 	if OS.get_cmdline_user_args().has("--uitest"):
 		ui_test.call_deferred()
 		return
@@ -444,6 +451,50 @@ func _ready() -> void:
 	if test_tpl.is_empty():
 		prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges (D142: the coins come from the daily calendar)
 		write_save()
+
+
+func video_test(dir: String) -> void:
+	## D179 checking tool: godot -- --videotest=FOLDER [--start-m=1500] [--skill=2]  the autopilot plays until it crashes, then Share is
+	## pressed: the exact pictures and sound the phone's encoder gets are written to the folder (FOLDER = avi: the PC test file)
+	tutorial_done = true
+	daily_day = Time.get_date_string_from_system()
+	best_m = 5000.0
+	bot_skill = 2
+	var at := 300.0
+	for b in OS.get_cmdline_user_args():
+		if b.begins_with("--start-m="):
+			at = float(b.substr(10))
+		elif b.begins_with("--skill="):
+			bot_skill = int(b.substr(8))
+	video.raw_dir = "" if dir == "avi" else dir
+	while state == "loading":
+		await get_tree().process_frame
+	start_at_m(at)
+	bot_on = true
+	var t := 0.0
+	while state == "play" and t < 14.0:
+		await get_tree().process_frame
+		t += get_process_delta_time()
+	bot_on = false
+	while state == "play":                          # (a shield saves him first)
+		invuln_t = 0.0
+		die("BONK", null)
+		await get_tree().process_frame
+	replay_auto = false
+	for i in 120:
+		await get_tree().process_frame
+	prog.queue.clear()
+	print("VIDEO replay %.2f s, crash at %.2f s, video %.2f s, %d m, song %s, state %s" % [replay_len_s(), replay_crash_s, replay_duration(), int(run_m()), replay_song, state])
+	var t0 := Time.get_ticks_msec()
+	share_score()
+	var n := 0
+	while video.busy:
+		await get_tree().process_frame
+		n += 1
+		if n == 40:
+			get_viewport().get_texture().get_image().save_png(("user:/" if dir == "avi" else dir) + "/screen.png")
+	print("VIDEO made in %.1f s, back in state %s, open views %d" % [(Time.get_ticks_msec() - t0) / 1000.0, state, video.get_child_count()])
+	get_tree().quit()
 
 
 func music_test() -> void:
@@ -1036,6 +1087,7 @@ func reset_world() -> void:
 	orb_calm_end_m = 0.0
 	orb_clear()
 	replay_buf.clear()
+	replay_song = []
 	replay_snd = []
 	replay_auto = false
 	power_t = {}
@@ -1124,6 +1176,7 @@ func continue_into_run() -> void:
 	orb_calm_end_m = 0.0
 	orb_clear()
 	replay_buf.clear()
+	replay_song = []
 	replay_snd = []
 	replay_auto = false
 	next_spawn_x = px + 20.0
@@ -1552,6 +1605,10 @@ func pick_pattern(st: Dictionary, v: float) -> String:
 
 # ================= input =================
 func _input(event: InputEvent) -> void:
+	if video.busy:                                  # D179: the share video is being made: only Cancel works
+		if event is InputEventScreenTouch and event.pressed and video.on_cancel(event.position) or event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			video.stop = true
+		return
 	if event is InputEventScreenTouch:
 		var st := event as InputEventScreenTouch
 		if st.pressed:
@@ -2857,6 +2914,17 @@ func share_score() -> void:
 	if m >= int(best_m) and m > 0:
 		line = "New best: %s m in SnapGap. You can't touch this." % str(m)
 	var text := "%s\n%s" % [line, Tuning.STORE_URL]
+	if video.share(text):                    # D179: the replay card as a real video, with the text and the link
+		return
+	share_text(text)
+
+
+func clock_ms() -> int:
+	## the time for everything that twinkles; while the share video is made: the video's own time
+	return video.clock_ms if video != null and video.busy else Time.get_ticks_msec()
+
+
+func share_text(text: String) -> void:
 	if _android_share(text):
 		return
 	DisplayServer.clipboard_set(text)        # PC / web: copied, paste it anywhere
@@ -4498,13 +4566,13 @@ func draw_shield(v: Dictionary) -> void:
 	## D74: a bubble around the runner while the shield is on; it flickers while it is saving you
 	if state == "dead":
 		return
-	var on := shield_on or (invuln_t > 0.0 and fmod(Time.get_ticks_msec() / 80.0, 2.0) < 1.0)
+	var on := shield_on or (invuln_t > 0.0 and fmod(clock_ms() / 80.0, 2.0) < 1.0)
 	if not on:
 		return
 	var col: Color = Tuning.POWERS["shield"]["color"]
 	# owner: a wider bubble, centred on Gappi's picture, with room around him
 	var c := w2s(v, px + Tuning.HITBOX_W * 0.5 - 0.04, ry + 0.52)
-	var r := 0.92 * float(v["ppm"]) * (1.0 + 0.03 * sin(Time.get_ticks_msec() / 160.0))
+	var r := 0.92 * float(v["ppm"]) * (1.0 + 0.03 * sin(clock_ms() / 160.0))
 	r *= form_val(Tuning.FORM_SHIELD_SCALE, 1.0)          # D161 Gaplord: Royal Shield (wider)
 	c += Vector2(-0.10, -0.12) * float(v["ppm"]) * (form_val(Tuning.FORM_SHIELD_SCALE, 1.0) - 1.0) / 0.22   # room for the ears behind
 	if spr.has("shield"):
@@ -5084,10 +5152,10 @@ func draw_orb_chip(c2: Vector2) -> void:
 	var warn := false
 	if orb_t < w:
 		frac = orb_t / w
-		warn = fmod(Time.get_ticks_msec() / 120.0, 2.0) < 1.0
+		warn = fmod(clock_ms() / 120.0, 2.0) < 1.0
 	else:
 		frac = clampf(1.0 - (orb_t - w) / orb_time(orb_fx), 0.0, 1.0)
-		warn = frac < 0.25 and fmod(Time.get_ticks_msec() / 150.0, 2.0) < 1.0
+		warn = frac < 0.25 and fmod(clock_ms() / 150.0, 2.0) < 1.0
 	if orb_t < Tuning.ORB_REVEAL_S:
 		col = Color(1.0, 0.38, 0.3)              # D151: the Mystery Orb's red
 	draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
@@ -5158,6 +5226,8 @@ const REPLAY_VARS := ["px", "ry", "vy", "on_ground", "leg_t", "squash", "run_tim
 	"orb_fx", "orb_t", "flash_t", "shake", "kick", "speed", "power_t"]
 
 
+var video                        # D179: scripts/share_video.gd: makes the video to share
+var replay_song: Array = []      # D179: [song, where it was at the crash]: the video plays the run's own song
 var replay_snd: Array = []       # D163: [sound, pitch, db] played since the last snapshot
 var replay_heard := -1           # the last snapshot whose sounds the replay has played
 
@@ -5193,6 +5263,9 @@ func replay_record() -> void:
 	snap["popups"] = popups.duplicate(true)
 	snap["fx"] = fx.duplicate(true)
 	snap["st"] = state
+	if state == "dead" and replay_song.is_empty() and not mus_players.is_empty():
+		var id := land_music(run_m()) if mus_ids[mus_front] in ["", "_restart"] else String(mus_ids[mus_front])
+		replay_song = [id, (mus_players[mus_front] as AudioStreamPlayer).get_playback_position() if (mus_players[mus_front] as AudioStreamPlayer).playing else 20.0]
 	snap["dead_t"] = dead_t
 	snap["death_cause"] = death_cause
 	snap["death_wall"] = death_wall.duplicate(true)
@@ -5331,7 +5404,7 @@ func draw_replay_overlay(size: Vector2) -> void:
 	var ba := clampf(replay_t / 0.3, 0.0, 1.0)
 	draw_rect(Rect2(0, 0, size.x, bar * ba), Color(0, 0, 0, 0.92))
 	draw_rect(Rect2(0, size.y - bar * ba, size.x, bar * ba), Color(0, 0, 0, 0.92))
-	var blink := fmod(float(Time.get_ticks_msec()) / 500.0, 2.0) < 1.0
+	var blink := fmod(float(clock_ms()) / 500.0, 2.0) < 1.0
 	if blink:
 		draw_circle(Vector2(36, bar * 0.5), 7, Color(1.0, 0.25, 0.3))
 	text_l("REPLAY", Vector2(52, bar * 0.5 + 7), 20, Color(1, 1, 1, 0.9))
@@ -5380,6 +5453,7 @@ func replay_video_xf(v: Dictionary) -> Transform2D:
 		fa = Vector2(clampf(fa.x, 0.25, 0.6), clampf(fa.y, 0.35, 0.7))
 		var sz := src.size * lerpf(1.0, 0.62, z)
 		src = Rect2(a - fa * sz, sz)
+	src.position.y = minf(src.position.y, size.y - src.size.y)     # D179: never below the drawn world (a grey strip showed in a fall)
 	var k := hole.size.x / src.size.x
 	return Transform2D(0.0, Vector2(k, k), 0.0, hole.position - src.position * k)
 
@@ -5428,7 +5502,7 @@ func draw_replay_card(size: Vector2) -> void:
 	draw_rect(Rect2(hole.end.x, hole.position.y, size.x - hole.end.x, hole.size.y), dark)
 	# in the window: the logo (bottom right), SLOW MOTION, the time bar
 	var slow := replay_is_slow()                       # D151: slow around the crash only
-	var done := replay_t >= replay_duration() - 0.01
+	var done: bool = replay_t >= replay_duration() - 0.01 and not video.busy
 	if replay_logo_tex != null:
 		var lw := hole.size.x * 0.30
 		var lh := lw * float(replay_logo_tex.get_height()) / float(replay_logo_tex.get_width())
@@ -5461,7 +5535,7 @@ func draw_replay_card(size: Vector2) -> void:
 	var sub := "SO CLOSE!" if close else "THE MOMENT"
 	replay_txt(sub, cr.position + Vector2(378, 208) * k, replay_fit(sub, int(22 * k), 300 * k), soft, 4)
 	# REC tab (blinks while it plays) and the right tab: SNAPGAP + the distance
-	var on := not done and fmod(float(Time.get_ticks_msec()) / 500.0, 2.0) < 1.0
+	var on := not done and fmod(float(clock_ms()) / 500.0, 2.0) < 1.0
 	draw_circle(cr.position + Vector2(108, 271) * k, 9.0 * k, Color(0.15, 0.05, 0.1) if not on else Color(1.0, 0.25, 0.3))
 	replay_txt("REC" if not done else "CLIP", cr.position + Vector2(146, 271) * k, int(24 * k), Color(1.0, 0.45, 0.5) if not done else soft, 3)
 	var tag := "SNAPGAP  ·  %s m" % str(mm)
@@ -5482,13 +5556,14 @@ func draw_replay_card(size: Vector2) -> void:
 	draw_string(font, Vector2(tx, cr.position.y + 1030.0 * k), line1, HORIZONTAL_ALIGNMENT_LEFT, -1, l1, Color.WHITE)
 	var line2 := "Best %s m  ·  Coins %d" % [str(int(best_m)), coins_run]
 	draw_string(font, Vector2(tx, cr.position.y + 1068.0 * k), line2, HORIZONTAL_ALIGNMENT_LEFT, -1, replay_fit(line2, int(24 * k), tw), Color(0.82, 0.78, 0.95))
-	# the three buttons (pictures in the frame; words here)
-	replay_txt("BACK", cr.position + Vector2(166, 1163) * k, replay_fit("BACK", int(30 * k), 150 * k), Color.WHITE, 4)
-	replay_txt("PLAY AGAIN", cr.position + Vector2(377, 1163) * k, replay_fit("PLAY AGAIN", int(30 * k), 165 * k), Color.WHITE, 4)
-	replay_txt("SHARE", cr.position + Vector2(592, 1163) * k, replay_fit("SHARE", int(30 * k), 150 * k), Color.WHITE, 4)
+	# the three buttons (pictures in the frame; words here). In the shared video they cannot be pressed: they say the dare
+	var words := ["BACK", "PLAY AGAIN", "SHARE"] if not video.busy else ["CAN YOU", "BEAT ME?", "PLAY FREE"]
+	replay_txt(words[0], cr.position + Vector2(166, 1163) * k, replay_fit(words[0], int(30 * k), 150 * k), Color.WHITE, 4)
+	replay_txt(words[1], cr.position + Vector2(377, 1163) * k, replay_fit(words[1], int(30 * k), 165 * k), Color.WHITE, 4)
+	replay_txt(words[2], cr.position + Vector2(592, 1163) * k, replay_fit(words[2], int(30 * k), 150 * k), Color.WHITE, 4)
 	# D150 owner: premium life, not more words: the gems twinkle in turn, a light runs around the
 	# video window, gold dust drifts up the sides
-	var now := float(Time.get_ticks_msec()) / 1000.0
+	var now := float(clock_ms()) / 1000.0
 	var gems := [Vector2(62, 68), Vector2(378, 45), Vector2(692, 68), Vector2(714, 670), Vector2(692, 1275), Vector2(378, 1297), Vector2(62, 1275), Vector2(40, 670)]
 	for gi in gems.size():
 		var ph := fmod(now * 0.6 + float(gi) / float(gems.size()), 1.0)
@@ -5516,6 +5591,8 @@ func draw_replay_card(size: Vector2) -> void:
 		draw_circle(Vector2(fx, cr.end.y - fy), 1.8, Color(1.0, 0.85, 0.45, fa2))
 	# the fire bar at the bottom
 	var foot := "Tap the video to watch again" if done else "Tap outside the card to skip"
+	if video.busy:
+		foot = "SnapGap: Galaxy Bunny Run  ·  Google Play"
 	replay_txt(foot, cr.position + Vector2(390, 1248) * k, replay_fit(foot, int(22 * k), 420 * k), Color(1, 1, 1, 0.75), 3)
 
 
@@ -5921,7 +5998,7 @@ func _process(delta: float) -> void:
 	update_even_steps(delta)
 	if frame_ms.size() > 180:
 		frame_ms.pop_front()
-	if state == "replay":
+	if state == "replay" and not video.busy:
 		replay_t += delta
 		replay_play_sounds()
 		if replay_t >= replay_duration():
@@ -6050,7 +6127,7 @@ func draw_death_marks(v: Dictionary) -> void:
 		# owner's choice (option C): a dark shadow of the dizzy Gappi with a red glow, "YOU DIED HERE  66 m"
 		var al := 1.0 if newest else 0.6
 		var rect := Rect2(Vector2(-float(a["x"]), -float(a["y"])), Vector2(float(m["w"]), float(m["h"])))
-		var pulse := 0.75 + 0.25 * sin(float(Time.get_ticks_msec()) / 260.0 + i)
+		var pulse := 0.75 + 0.25 * sin(float(clock_ms()) / 260.0 + i)
 		for gs in [1.16, 1.1, 1.05]:
 			wxf(shake_off + at, 0.0, Vector2(k, k) * gs)
 			draw_texture_rect(spr[fr], rect, false, Color(1.0, 0.25, 0.3, 0.4 * al * pulse))   # D148: stronger (was 0.22)
@@ -6369,7 +6446,7 @@ func draw_world_and_hud() -> void:
 	update_world_xf(size)
 	if shake > 0.0 or kick != Vector2.ZERO:
 		# step 2: smooth trauma shake (grows with its square) + a directional punch
-		var tt := float(Time.get_ticks_msec()) / 1000.0
+		var tt := float(clock_ms()) / 1000.0
 		var tr := minf(shake, 1.0)
 		shake_off = Vector2(sin(tt * 53.0) + 0.5 * sin(tt * 31.0), cos(tt * 47.0) + 0.5 * cos(tt * 29.0)) * 0.67 * tr * tr * 22.0 + kick
 	wxf(shake_off)
@@ -6419,7 +6496,7 @@ func draw_world_and_hud() -> void:
 				if o.get("gold", false):
 					# A9: a gold wall: warm gold over the wall, a thick pulsing gold edge
 					ec = Color(1.0, 0.8, 0.3)
-					var pul := 0.7 + 0.3 * sin(float(Time.get_ticks_msec()) / 140.0)
+					var pul := 0.7 + 0.3 * sin(float(clock_ms()) / 140.0)
 					draw_rect(wrect(v, o["x"], wb, o["w"], Tuning.WALL_H), Color(1.0, 0.75, 0.2, 0.22 * pul))
 					draw_line(p0, p1, Color(1.0, 0.8, 0.3, 0.3 * pul), 16.0)
 				draw_line(p0, p1, Color(ec.r, ec.g, ec.b, 0.16), 8.0)
@@ -6782,7 +6859,7 @@ func draw_background(v: Dictionary) -> void:
 	draw_tiled_layer(v, wtex["bg_sky"], 0.03, 0.0, size.y)
 	draw_fx(size, false)
 	# floating islands
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := clock_ms() / 1000.0
 	var spacing := size.x * 0.42
 	var off := fposmod(bg_px * 0.18, spacing)          # owner: background slower (was 0.3)
 	var base_i := int(floorf(bg_px * 0.18 / spacing))
@@ -6934,7 +7011,7 @@ func draw_pit(v: Dictionary, p: Dictionary) -> void:
 			var deep := w2s(v, 0.0, Tuning.WATER_Y + 0.55 - sh)
 			draw_rect(Rect2(x0, deep.y - 1.0, x1 - x0, size.y - deep.y + 1.0), sea_deep)
 			return                      # D90 owner: no extra line on the night-glow sea
-		var t := Time.get_ticks_msec() / 1000.0
+		var t := clock_ms() / 1000.0
 		var pts := PackedVector2Array()
 		var xx := x0
 		while xx <= x1 + 8.0:
@@ -7488,7 +7565,7 @@ func draw_hole_cut(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mo
 		var x := lerpf(xl, xr, f)
 		top.append(Vector2(x, yt - arch * u * u * absf(u) + rough))
 		bot.append(Vector2(x, yb))        # D171 owner: always a straight floor (air holes too): he runs on it inside the wall
-	var t := Time.get_ticks_msec() / 1000.0
+	var t := clock_ms() / 1000.0
 	var mid := (yb + yt) * 0.5
 	var vio := Color(0.62, 0.36, 1.0) * mod
 	var blu := Color(0.36, 0.45, 1.0) * mod
@@ -7862,7 +7939,7 @@ func draw_runner_art(v: Dictionary) -> void:
 	# evolution: Gapster / Gaplord get crystals circling them (until they have their own pictures)
 	var form := gappi_form() if show_debug else 0   # D103 owner: the turning crystals only in dev mode
 	if form > 0:
-		var now := Time.get_ticks_msec() / 1000.0
+		var now := clock_ms() / 1000.0
 		var c0 := w2s(v, cx, ry + 0.75)
 		for i in 3 * form:
 			var ang := now * (1.2 + 0.3 * form) + i * TAU / (3 * form)
@@ -7878,7 +7955,7 @@ func draw_runner_art(v: Dictionary) -> void:
 	if state == "dead" and dead_t > 0.1 and not own_stars and (fr.begins_with("dazed") or fr.ends_with("hit")):
 		var hy := 0.35 if fr == "dazed_flat" else 1.0
 		var hc := w2s(v, cx, ry + hy)
-		var now2 := Time.get_ticks_msec() / 1000.0
+		var now2 := clock_ms() / 1000.0
 		for i in 3:
 			var ang2 := now2 * 4.0 + i * TAU / 3.0
 			var sp2 := hc + Vector2(cos(ang2) * 0.32, sin(ang2) * 0.09) * float(v["ppm"])
@@ -7902,7 +7979,7 @@ func draw_runner_drawn(v: Dictionary) -> void:
 		sy *= 0.5
 	wxf(shake_off + w2s(v, px + Tuning.HITBOX_W * 0.5, ry), 0.0, Vector2(sx, -sy))
 	var form := gappi_form()
-	var now := Time.get_ticks_msec() / 1000.0
+	var now := clock_ms() / 1000.0
 	var fur := Color(0.56, 0.86, 0.80)
 	if form == 1:
 		fur = Color(0.42, 0.80, 0.74)
@@ -8109,7 +8186,7 @@ func draw_hud(v: Dictionary) -> void:
 			frac = clampf(power_t[k] / power_time(k), 0.0, 1.0)
 		elif k == "shield" and revive_shield and not shield_on:
 			frac = clampf(invuln_t / Tuning.REVIVE_SHIELD_S, 0.0, 1.0)   # D148: the extra life's shield drains
-		var warn := frac < 0.25 and power_t.has(k) and fmod(Time.get_ticks_msec() / 150.0, 2.0) < 1.0
+		var warn := frac < 0.25 and power_t.has(k) and fmod(clock_ms() / 150.0, 2.0) < 1.0
 		draw_circle(c2, 19, Color(0.04, 0.03, 0.12, 0.55))
 		draw_arc(c2, 19, 0, TAU, 32, Color(1, 1, 1, 0.12), 3, true)
 		draw_arc(c2, 19, -PI / 2, -PI / 2 + TAU * frac, 32, Color.WHITE if warn else col, 3, true)
