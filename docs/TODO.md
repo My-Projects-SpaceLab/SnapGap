@@ -19,8 +19,8 @@ sounds and song.
 sound is wrong and why, and for one example of a sound the owner likes. Claude can measure sound but not hear it.
 Known: Perfect + New Best together go over the limit (peak 1.22, small crackle): a limiter on the master bus fixes it (not asked yet).
 
-**D173, 5th try (2026-12-25), waiting for the owner: editor key 2 = old / new** (whole sound set + the slow / rise song change). Off for players.
-After a yes: copy `game/sound/test/` over `game/sound/sfx/`, make `dj_update` the normal way. After a no: ask which sounds stay.
+**D173, 5th try (editor key 2): owner said NO, worse. The OLD sounds stay. Do not make new sound sets unless the owner asks.**
+Gappi has no sound of his own for players (his voice sounds are only in the tests: key V and key 2). Files not deleted yet: ask first.
 
 **Waiting for the owner's yes / no:** camera way (editor key F9: now / smooth / even; even suggested), zoom out +5% at 1,500 m and
 +5% at 2,500 m (`ZOOM_STEPS`, off), Perfect trail on / off for release.
