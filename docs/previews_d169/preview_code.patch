@@ -1,0 +1,186 @@
+--- a/game/scripts/main.gd
++++ b/game/scripts/main.gd
+@@ -659,7 +659,7 @@
+ 			"ground_mid_frost", "ground_end_right_frost", "ground_end_left_frost",
+ 			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
+ 			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea", "sea_clean",
+-			"ground_calm_frost", "ground_calm_purple", "ground_calm_tile",
++			"ground_calm_frost", "ground_calm_purple", "ground_calm_tile", "glass_frost", "glass_prism", "glass_foot_1", "glass_foot_2",
+ 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
+ 			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate",
+ 			"pillar_vine", "pillar_lava_dark", "pillar_wood_gold", "pillar_brick_lava", "pillar_slime", "pillar_sand_blue", "pillar_fire_chain", "pillar_vine_bloom"]:
+@@ -6702,7 +6702,19 @@
+ 			w2s(v, x0 + w + d + g * 1.4, y0 + d * 0.6), w2s(v, x0 + d * 0.6 - g, y0 + d * 0.6)]), Color(0, 0, 0, a))
+ 
+ 
+-func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1) -> void:
++func grass_front_soft(v: Dictionary, xa: float, xb: float, top_m: float) -> void:
++	## preview: the fringe over the whole foot, fading out softly at both ends (no box edges)
++	var f := 0.18
++	grass_front(v, xa + f, xb - f, top_m)
++	for k in 6:
++		var a := (k + 0.5) / 6.0
++		var s0 := f * k / 6.0
++		var s1 := f * (k + 1) / 6.0
++		grass_front(v, xa + s0, xa + s1, top_m, a)
++		grass_front(v, xb - s1, xb - s0, top_m, a)
++
++
++func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1, amul := 1.0) -> void:
+ 	## D87: the front of the grass drawn again over a wall's bottom, so the wall stands in the grass.
+ 	## Same picture rows and the same world position as the land below (it matches exactly); the top
+ 	## fades in over 4 thin slices so there is no hard line.
+@@ -6725,7 +6737,7 @@
+ 			var yb: float = sl[1]
+ 			var al: float = sl[2]
+ 			var src := Rect2(ts.x * (a0 - xx) / tw, (GROUND_TOP_M - ya) / mpp, ts.x * (a1 - a0) / tw, (ya - yb) / mpp)
+-			draw_texture_rect_region(tex, wrect(v, a0, yb, a1 - a0, ya - yb), src, Color(1, 1, 1, al))
++			draw_texture_rect_region(tex, wrect(v, a0, yb, a1 - a0, ya - yb), src, Color(1, 1, 1, al * amul))
+ 			var ck := calm_k()
+ 			if ck > 0.01 and wtex.has("ground_calm_" + land):       # D163: the same calm copy, so it still matches the land
+ 				var ct: Texture2D = wtex["ground_calm_" + land]
+@@ -6735,6 +6747,9 @@
+ 		xx += tw
+ 
+ 
++var pv_fringe := 0
++var pv_glass := 0
++var pv_wide := 0
+ var calm_on := false             # D163: calmer ground at speed + steady zoom (dev key X: off / on, to compare)
+ 
+ 
+@@ -7202,9 +7217,15 @@
+ 		if tex != null:
+ 			if mat == "glass":
+ 				# D147 owner: glass 90% solid (was about 47%): a cool glass body under the picture
+-				draw_rect(wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), Color(0.42, 0.66, 0.86, 0.80))
+-				draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false)
++				var gb: Color = [Color(0.42, 0.66, 0.86, 0.80), Color(0.62, 0.80, 0.94, 0.86), Color(0.40, 0.58, 0.86, 0.72)][pv_glass]
++				draw_rect(wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), gb)
++				var gt: Texture2D = wtex.get(["wall_glass", "glass_frost", "glass_prism"][pv_glass], tex)
++				draw_texture_rect(gt, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false)
+ 				glass_glint(v, x0 - 0.05, x0 + w + 0.05, y0, top)
++				if pv_glass > 0 and wtex.has("glass_foot_%d" % pv_glass):
++					var ftx: Texture2D = wtex["glass_foot_%d" % pv_glass]
++					var fw := w + 0.1 + WALL_DEPTH_M + 0.36
++					draw_texture_rect(ftx, wrect(v, x0 - 0.23, y0 - 0.03, fw, fw * ftx.get_size().y / ftx.get_size().x), false)
+ 			else:
+ 				tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
+ 	if dy > 0.0:
+@@ -7219,7 +7240,11 @@
+ 	else:
+ 		draw_hole(v, o, w, base)
+ 	if on_grass:
+-		grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1, y0 + 0.1)   # D146: only a thin fringe over the foot
++		if pv_fringe == 0:
++			grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1, y0 + 0.1)   # D146: only a thin fringe over the foot
++		elif pv_fringe == 1:
++			var ft: Array = o.get("_foot", [x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1]) if pil else [x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1]
++			grass_front_soft(v, float(ft[0]), float(ft[1]), y0 + (0.04 if pil else 0.1))
+ 	if is_target:
+ 		var tp := w2s(v, x0 + w * 0.5, Tuning.HOLE_H + 0.3)
+ 		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
+@@ -7341,6 +7366,7 @@
+ 		# D152 owner: a wide wall is ONE wider pillar: its left and right sides keep their shape, the
+ 		# middle of the stone repeats (mirrored each time, so no join shows) as far as the wall needs
+ 		mpp = 0.75 / (sr - sl)
++		o["_foot"] = [x0 - sl * mpp * 0.62, x0 + full_w + (ts.x - sr) * mpp * 0.62]
+ 		cap_m = cap_px * mpp
+ 		base_m = base_px * mpp
+ 		mid_m = maxf(top_m - y0 - cap_m - base_m, 0.1)
+@@ -7376,6 +7402,7 @@
+ 				mx += cw
+ 				flip = not flip
+ 		return true
++	o["_foot"] = [x0 - sl * mpp * 0.62, x0 + full_w + (ts.x - sr) * mpp * 0.62]
+ 	for i in n:
+ 		var px0 := x0 + pw * float(i) - sl * mpp     # where the picture's left edge goes
+ 		var img_w := ts.x * mpp
+@@ -7429,6 +7456,62 @@
+ 			Rect2(0, wtex["hole_ring"].get_size().y * 0.68, wtex["hole_ring"].get_size().x, wtex["hole_ring"].get_size().y * 0.32))
+ 
+ 
++func draw_hole_wide(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mod: Color, dark: Color) -> void:
++	## preview: a wide wall = ONE opening: Gappi = the soft portal rim from end to end, Gapster = snapped open;
++	## a soft light glow on the stone around it and small sparkles drifting inside the dark
++	var t := Time.get_ticks_msec() / 1000.0
++	var ppm: float = v["ppm"]
++	var c := Vector2((xl + xr) * 0.5, (yb + yt) * 0.5)
++	for k in 6:                                   # glow on the stone, kept inside the wall
++		var g := 0.045 * (k + 1)
++		var gl := PackedVector2Array()
++		for i in 48:
++			var q := hole_edge(c, (xr - xl) * 0.5, (yt - yb) * 0.5 + g, i, 48, 0.32)
++			gl.append(w2s(v, clampf(q.x, xl, xr), q.y))
++		draw_colored_polygon(gl, Color(0.62, 0.40, 1.0, 0.055) * Color(mod.r, mod.g, mod.b, 1))
++	if hole_look() == 2:
++		draw_hole_cut(v, xl, xr, yb, yt, mod, dark)
++	else:
++		var n := 96
++		var a := (xr - xl) * 0.5
++		var b := (yt - yb) * 0.5
++		var th := minf(0.13, b * 0.4)
++		var body := PackedVector2Array()
++		var P := PackedVector2Array([w2s(v, c.x, c.y)])
++		var U := PackedVector2Array([Vector2(0.5, 0.5)])
++		var C := PackedColorArray([mod])
++		var I := PackedInt32Array()
++		for i in n:
++			var an := TAU * i / float(n)
++			var o := hole_edge(c, a, b, i, n, 0.32)
++			var q := hole_edge(c, a - th, b - th * 1.1, i, n, 0.36)
++			# the ring picture is used along the rim (its colour band), so the border is the same all the way round
++			var u := Vector2(0.5 + 0.5 * cos(an), 0.5 - 0.5 * sin(an))
++			var dir := (u - Vector2(0.5, 0.5)).normalized() * 0.5
++			P.append(w2s(v, q.x, q.y)); U.append(Vector2(0.5, 0.5) + dir * 0.72); C.append(mod)
++			P.append(w2s(v, o.x, o.y)); U.append(Vector2(0.5, 0.5) + dir * 0.96); C.append(mod)
++			body.append(w2s(v, o.x, o.y))
++			var j := (i + 1) % n
++			I.append_array([0, 1 + i * 2, 1 + j * 2, 1 + i * 2, 2 + i * 2, 2 + j * 2, 1 + i * 2, 2 + j * 2, 1 + j * 2])
++		draw_colored_polygon(body, Color(0.20, 0.10, 0.45) * mod)
++		fan(P, C, U, I, wtex["hole_ring"])
++		var inner := PackedVector2Array()
++		for i in n:
++			var q2 := hole_edge(c, a - th, b - th * 1.1, i, n, 0.36)
++			inner.append(w2s(v, q2.x, q2.y))
++		draw_colored_polygon(inner, dark.lerp(Color(0.06, 0.03, 0.14), 0.5))
++	# sparkles drifting through the tunnel (light in the dark)
++	for i in 22:
++		var fx2 := fposmod(sin(float(i) * 12.9898) * 43758.5 + t * (0.05 + 0.04 * fposmod(float(i) * 0.37, 1.0)), 1.0)
++		var fy := fposmod(sin(float(i) * 78.233) * 15731.7, 1.0)
++		var p := Vector2(lerpf(xl + 0.2, xr - 0.2, fx2), lerpf(yb + 0.2, yt - 0.25, fy))
++		var tw := 0.35 + 0.65 * absf(sin(t * (1.5 + fposmod(float(i) * 0.61, 1.0) * 2.0) + i))
++		var sp := w2s(v, p.x, p.y)
++		var rr := (0.012 + 0.012 * fposmod(float(i) * 0.53, 1.0)) * ppm
++		draw_circle(sp, rr * 2.6, Color(0.70, 0.55, 1.0, 0.16 * tw))
++		draw_circle(sp, rr, Color(0.95, 0.92, 1.0, 0.85 * tw))
++
++
+ func hole_look() -> int:
+ 	## D163 owner: Gappi = the soft portal, Gapster (and Gaplord) = the wall snapped open. Both as wide as the wall.
+ 	return 1 if gappi_form() == 0 else 2
+@@ -7582,7 +7665,10 @@
+ 	var d := WALL_DEPTH_M
+ 	# D88 owner: no square: thin walls get a dark oval inside the ring, wide walls only the round tunnel
+ 	var dark := Color(0.03, 0.02, 0.07).lerp(Color(0.25, 0.06, 0.02), heat)
+-	if wtex.has("hole_ring") and (w <= 1.0 or hole_look() == 2):
++	if pv_wide == 1 and w > 1.0 and wtex.has("hole_ring"):
++		draw_hole_wide(v, x0, x0 + w + d, band.x, band.y, mod, dark)
++		return
++	if wtex.has("hole_ring") and (w <= 1.0 or (hole_look() == 2 and pv_wide == 0)):
+ 		draw_hole_fit(v, x0 - (0.05 if o["mat"] == "glass" else 0.0), x0 + w + d, band.x, band.y, mod, dark, h, w)
+ 		return
+ 	if w <= 1.0 or not wtex.has("hole_tunnel"):
+@@ -7612,7 +7698,11 @@
+ 			pts.append(w2s(v, p.x, p.y))
+ 			uvs.append(Vector2((p.x - (lc - rx)) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
+ 		draw_polygon(pts, PackedColorArray([mod]), uvs, wtex["hole_tunnel"])
+-		if wtex.has("hole_ring"):
++		if wtex.has("hole_ring") and pv_wide == 2:
++			# preview: the old way (entry ring, hollow tunnel, exit ring), the two rings fitted to the wall's ends
++			draw_hole_fit(v, lc - rx, lc + rx, band.x, band.y, mod, dark, h, 0.5)
++			draw_hole_fit(v, rc - rx, rc + rx, band.x, band.y, mod, dark, h, 0.5)
++		elif wtex.has("hole_ring"):
+ 			draw_texture_rect(wtex["hole_ring"], wrect(v, lc - rx, band.x, rw, hb), false, mod)
+ 			draw_texture_rect(wtex["hole_ring"], wrect(v, rc - rx, band.x, rw, hb), false, mod)
+ 	elif wtex.has("hole_ring"):
