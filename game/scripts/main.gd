@@ -1611,7 +1611,7 @@ func _input(event: InputEvent) -> void:
 					retry()
 			else:
 				begin()
-		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_V, KEY_X]:
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_V, KEY_X, KEY_F10]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
@@ -1677,6 +1677,15 @@ func _input(event: InputEvent) -> void:
 			skin = skins_owned[(skins_owned.find(skin) + 1) % skins_owned.size()]
 			write_save()
 			say("SKIN: " + skin.to_upper(), Color(1.0, 0.82, 0.4))
+		elif code == KEY_F11 and k.pressed:
+			# D165: real full screen (on Windows the picture timing is often more even than in a window)
+			var fs := DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		elif code == KEY_F10 and k.pressed:
+			# D165 dev: try each vsync way on this device (watch the late frames in the F3 graph)
+			var nv := (DisplayServer.window_get_vsync_mode() + 1) % 4
+			DisplayServer.window_set_vsync_mode(nv)
+			say("VSYNC: " + ["OFF", "ON", "ADAPTIVE", "MAILBOX"][nv], Color(0.6, 1.0, 0.8))
 		elif code == KEY_F3 and k.pressed:
 			show_debug = not show_debug
 			write_save()
@@ -5851,7 +5860,37 @@ func play(id: String, pitch := 1.0, db := 0.0) -> void:
 
 
 # ================= drawing =================
+var frame_ms: Array = []         # D165: the last 3 s of frame times (dev F3 graph)
+
+
+func draw_frame_graph(size: Vector2) -> void:
+	## D165: is the movement even on this device? One bar per frame (3 s). Green = on time, red = a late frame
+	## (a jerk the eye sees). Also the screen's Hz, vsync, window mode and the graphics driver.
+	var hz := maxf(DisplayServer.screen_get_refresh_rate(), 30.0)
+	var want := 1000.0 / hz
+	var x0 := size.x - 380.0
+	var y0 := size.y - 70.0
+	draw_rect(Rect2(x0 - 6, y0 - 62, 370, 74), Color(0, 0, 0, 0.45))
+	draw_line(Vector2(x0, y0 - want * 1.5), Vector2(x0 + 360, y0 - want * 1.5), Color(1, 1, 1, 0.25), 1.0)
+	var late := 0
+	for i in frame_ms.size():
+		var ms: float = frame_ms[i]
+		var bad := ms > want * 1.5
+		if bad:
+			late += 1
+		draw_line(Vector2(x0 + i * 2, y0), Vector2(x0 + i * 2, y0 - minf(ms * 1.5, 60.0)), Color(1, 0.3, 0.3) if bad else Color(0.4, 1, 0.5, 0.8), 2.0)
+	var vs: int = DisplayServer.window_get_vsync_mode()
+	var mode: int = DisplayServer.window_get_mode()
+	var drv := RenderingServer.get_current_rendering_driver_name() if RenderingServer.has_method("get_current_rendering_driver_name") else "?"
+	text_l("screen %d Hz  late frames %d / 3 s  vsync %s  %s  %s" % [int(hz), late, ["off", "on", "adaptive", "mailbox"][clampi(vs, 0, 3)],
+		"FULL" if mode >= DisplayServer.WINDOW_MODE_FULLSCREEN else "window", drv], Vector2(x0, y0 - 50), 13, Color(1, 1, 1, 0.85))
+	text_l("F10 vsync   F11 full screen", Vector2(x0, y0 + 2), 12, Color(1, 1, 1, 0.5))
+
+
 func _process(delta: float) -> void:
+	frame_ms.append(delta * 1000.0)
+	if frame_ms.size() > 180:
+		frame_ms.pop_front()
 	if state == "replay":
 		replay_t += delta
 		replay_play_sounds()
@@ -8087,6 +8126,7 @@ func draw_hud(v: Dictionary) -> void:
 		if dip_mul < 0.999:
 			dbg += "  BREATHER"
 		text_l(dbg, Vector2(20, size.y - 18), 15, Color(1, 1, 1, 0.55))
+		draw_frame_graph(size)
 
 	# D94: the menus (home, pause, game over, settings, skins) are drawn by scripts/menu.gd
 	if state == "edit":

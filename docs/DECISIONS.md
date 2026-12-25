@@ -911,3 +911,9 @@ Master    from  7000 m  [29, 53, 77, 94]
   frames, and a big screen fills more of the eye. Owner to check F3 (fps) on laptop vs phone.
 - Power-ups: never in or within 1 m after a wall (`near_wall`). Test, 12 long tracks: before 1 of 29 at a wall, now 0 of 29.
 - Coin rows: 138 checked, 10 uneven (7%): where two track pieces meet, or a 3-coin row ending at a wall. Not changed yet.
+
+## D165 (2026-12-25): laptop smoothness test tools (dev only)
+- F3 now also shows a frame graph (3 s, one bar a frame: red = a late frame = a jerk), the screen's Hz, vsync, window / full
+  screen and the graphics driver. F11 = real full screen, F10 = try each vsync way. Known Godot + Windows issue: in a window,
+  frame timing is often uneven; full screen or the ANGLE driver (Direct3D) is often smoother on laptop graphics.
+  Owner tests on the laptop; the setting that gives no red bars becomes the default.
