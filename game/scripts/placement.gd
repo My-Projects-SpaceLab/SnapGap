@@ -1,6 +1,6 @@
 extends RefCounted
 ## Where pieces, coins and power-up spots go.
-## Shared by the game (main.gd) and the coin lab (coin_lab.gd): what you tune in the lab
+## Used by the game (main.gd); the old coin lab is in archive/cleanup_d181/game/. What you tuned in the lab
 ## is exactly what the game builds. All numbers come from tuning.gd.
 
 const Tuning = preload("res://scripts/tuning.gd")

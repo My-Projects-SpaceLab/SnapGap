@@ -1,3 +1,5 @@
+> **Done on 2026-12-25 (D181):** moved to `archive/cleanup_d181/`. Still in place: the design papers, `before_d163`, `make_gapster_v2.py` (another tool uses it), hidden Gaplord skins.
+
 # Clean-up notes (do it in ONE go, when the whole game is done)
 
 Nothing here has been moved or deleted yet (owner, 2026-12-01). Each line says whether anything else uses the file, checked across the whole repository.

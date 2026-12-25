@@ -15,15 +15,16 @@ sounds and song.
 
 **SOUNDS: DONE (D177, owner's final pick, in the game):** Gappi's hit, dizzy, fall + the better badge sounds. All other sounds and the song
 change stay old. Do not make new sounds unless the owner asks. Everything not used is in `archive/sounds/` (D178).
-- [ ] Known: Perfect + New Best together go over the limit (peak 1.22, small crackle): a limiter on the master bus fixes it (asked, no answer yet).
+- [x] Perfect + New Best crackle: fixed (D181).
 
-**Waiting for the owner's yes / no:** camera way (editor key F9: now / smooth / even; even suggested), zoom out +5% at 1,500 m and
-+5% at 2,500 m (`ZOOM_STEPS`, off), Perfect trail on / off for release.
+**WEB SOUND, check first (D181):** the web build is silent in the test browser; owner: is there sound in a real browser? If not: set
+`audio/general/default_playback_type.web=0` and test on a phone browser.
+**Owner's picks done (D181):** camera even, view width unchanged, gold ring only at 10 / 30 Perfects + new best.
 **Speed / blur, answered:** the pictures are sharp; the blur is walls moving ~25 px a frame on a 60 Hz screen. Top speed is 16 m/s
 (15 at 3,000 m). The background stays slow (the owner slowed it on purpose).
 
 **Next work:** owner tests the share video on the phone (D179); more glass looks
-(must look clearly different); uneven coin rows (7%, where two pieces meet); clean-up into `archive/`; then "BEFORE LIVE" below.
+(must look clearly different); then "BEFORE LIVE" below.
 
 ## START HERE (new chat, 2026-12-17; updated end of chat D149)
 **How we work (owner rules):** simple short English. Change only what is asked; ask first when unsure.
@@ -69,10 +70,10 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 2. [ ] **Gaplord 2 jump pictures** (owner makes: going up + coming down; Gappi's as the guide in
    `docs/art_refs/gaplord/gappi_jumps_for_gaplord.png`), then I cut them in (`tools/make_gaplord_frames.py`,
    then `tools/hd_upscale.py` for 4K). Now his normal jump uses his long-leap picture.
-3. [ ] **Perfect trail:** keep it off for release, or on? (now off; F3 dev mode shows it; `COMBO_TRAIL` in tuning.gd)
-4. [ ] **Clean-up:** zip / move the files listed in `docs/CLEANUP_NOTES.md` ("D161 additions"); add `sound_lab/*`
+3. [x] (D181: ring only at 10 / 30 / new best; copies off) **Perfect trail:** keep it off for release, or on? (now off; F3 dev mode shows it; `COMBO_TRAIL` in tuning.gd)
+4. [x] (D181) **Clean-up:** zip / move the files listed in `docs/CLEANUP_NOTES.md` ("D161 additions"); add `sound_lab/*`
    to the web exports' exclude filter.
-5. [ ] **Web build check** (CrazyGames + Poki exports), on a phone browser too.
+5. [ ] (D181: builds and plays; SOUND to solve) **Web build check** (CrazyGames + Poki exports), on a phone browser too.
 6. [ ] **Store screenshots** (5-6 clean ones) + a 15-30 s gameplay video.
 7. [ ] **CrazyGames:** upload the new build as an update.
 8. [ ] **itch.io:** free test page (web zip).

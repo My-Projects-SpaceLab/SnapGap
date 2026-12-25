@@ -6,7 +6,7 @@ pictures tilted 8 degrees forward. Poses with no new picture (stuck, hit, splash
 use the old pictures with the light patches removed (fur_even), scaled 2x.
 Colour: matched to today's Gapster, then fur_even (no light belly ring / white cheeks).
 
-Use:  python3 tools/make_gapster_test.py   (needs art_source/gapster_hd_v2/raw/, made by make_gapster_v2.py)
+Use:  python3 tools/make_gapster_test.py   (needs archive/cleanup_d181/art_source/gapster_hd_v2/raw/, made by make_gapster_v2.py)
 """
 import json, os, sys
 import numpy as np
@@ -17,7 +17,7 @@ import paint_form_skin, fur_even
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
-RAW = os.path.join(ROOT, "art_source", "gapster_hd_v2", "raw")      # cut + scaled at EYE 0.187 m, 256 px/m
+RAW = os.path.join(ROOT, "archive", "cleanup_d181", "art_source", "gapster_hd_v2", "raw")      # cut + scaled at EYE 0.187 m, 256 px/m
 OLD = os.path.join(ROOT, "game", "art", "gappi", "gapster")
 OUT = os.path.join(ROOT, "game", "art", "gappi", "gapster_v2")
 FORMS = os.path.join(ROOT, "game", "art", "forms")

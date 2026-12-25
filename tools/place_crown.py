@@ -1,11 +1,11 @@
 # D148 owner: the new crystal crown (art_source/crown/crown_new.webp) on every Gappi frame of every
 # Gappi skin (not Gapster). It covers the old small crown, at the old crown's place and size.
-# Originals are copied once to art_source/gappi_before_crown/ (run again = starts from those).
+# Originals are copied once to archive/cleanup_d181/art_source/gappi_before_crown/ (run again = starts from those).
 import os, glob, shutil, sys
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
-G = 'game/art/gappi'; BK = 'art_source/gappi_before_crown'
+G = 'game/art/gappi'; BK = 'archive/cleanup_d181/art_source/gappi_before_crown'
 SKINS = ['', 'gold', 'cream', 'lilac', 'peach', 'pink']
 SKIP = {'shield', 'shield_clean', 'crush_1', 'crush_2', 'crush_3'}     # no crown to see there
 FIXED = {'jump_top': (132, 142, 12, 22), 'headhit': (129, 142, 37, 56), 'bodyhit': (129, 142, 38, 56),

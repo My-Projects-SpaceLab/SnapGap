@@ -259,9 +259,9 @@ const SHIELD_RECOVER_S := 15.0        # step 6: the safe slow time after a shiel
 
 # ============================ STREAK BONUS ============================
 # D159 owner: the soft copies of Gappi behind him at combo x3+ are off in real runs (dev mode still shows
-# them; decide before the closed test). The Perfect sparkle only at 10, 20, 30... Perfects in a row, shorter.
+# them; decide before the closed test). The Perfect sparkle is short and rare.
 const COMBO_TRAIL := false
-const PERFECT_SPARKLE_EVERY := 10
+const PERFECT_SPARKLE_AT := [10, 30]   # D181 owner: special moments only: 10 and 30 Perfects in a row (and a new best)
 const PERFECT_SPARKLE_S := 0.3
 const PERFECT_ORBIT_S := 1.2        # the gold orbit at 10 Perfects in a row (new best keeps the full 2.5 s)
 const FEVER_STREAK := 5               # Perfects in a row
@@ -778,7 +778,7 @@ const MUSIC_FADE_QUICK_S := 3.5  # D160 owner: Play again / Home: the same slow 
 # like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
 const GAPPI_SOUNDS := true       # D177 owner yes: Gappi's own hit, dizzy and fall sounds (Gapster / Gaplord: the deeper ones)
 # D166: camera: 0 whole pixels (D151), 1 smooth, 2 even steps. The owner picks after a test on laptop + phone (F9)
-const CAM_MODE := 0
+const CAM_MODE := 2               # D181 owner: even steps
 # D167 owner idea (preview, off): [from m, extra view] e.g. [[1500.0, 0.05], [2500.0, 0.05]] = +5% at 1,500 m, +5% more at 2,500 m
 const ZOOM_STEPS := []
 const ZOOM_STEP_M := 100.0

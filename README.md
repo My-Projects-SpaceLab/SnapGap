@@ -11,5 +11,5 @@ Start here:
 Check the timing math after any tuning change:
 
 ```bash
-python3 tools/chain_check.py
+python3 archive/cleanup_d181/tools/chain_check.py
 ```

@@ -4299,8 +4299,8 @@ func do_throw() -> void:
 			points += 5 * combo * mult
 			# step 2: the Perfect pops right at Gappi, big, with a gold ring and a tiny buzz
 			popup(px + Tuning.HITBOX_W * 0.5 + 0.3, ry + 1.9, "PERFECT x%d" % combo if combo > 1 else "PERFECT", Color(1.0, 0.85, 0.2), 38, true)
-			if perfect_streak > 0 and perfect_streak % Tuning.PERFECT_SPARKLE_EVERY == 0:
-				sparkle(px + Tuning.HITBOX_W * 0.5, ry + 0.9, 0.25, Tuning.PERFECT_SPARKLE_S)   # D159 owner: only at 10, 20... in a row, shorter
+			if perfect_streak in Tuning.PERFECT_SPARKLE_AT:
+				sparkle(px + Tuning.HITBOX_W * 0.5, ry + 0.9, 0.25, Tuning.PERFECT_SPARKLE_S)   # D181 owner: only at 10 and 30 in a row
 				celebrate(Tuning.PERFECT_ORBIT_S)
 			haptic(Tuning.HAPTIC_PERFECT)
 			if sfx.has("perfect_5"):
@@ -5775,6 +5775,9 @@ func setup_music() -> void:
 	mus_bus = AudioServer.bus_count - 1
 	AudioServer.set_bus_name(mus_bus, "Music")
 	AudioServer.set_bus_send(mus_bus, "Master")
+	var lim := AudioEffectHardLimiter.new()       # D181: loud moments together (Perfect + New Best) never crackle
+	lim.ceiling_db = -0.5
+	AudioServer.add_bus_effect(0, lim)
 	mus_lp = AudioEffectLowPassFilter.new()
 	mus_lp.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(mus_bus, mus_lp)

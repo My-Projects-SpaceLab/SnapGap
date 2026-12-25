@@ -34,4 +34,4 @@ for _ in range(34):
 for cx,cy,r in((34,330,20),(118,820,15),(46,1330,22),(112,1690,16)):
     d=np.abs(x-cx)*np.abs(y-cy);m=np.exp(-d/6.)*np.exp(-np.hypot(x-cx,y-cy)/r*1.6);add(m,(255,255,255),1.)
 im=np.dstack([np.clip(rgb,0,255),np.clip(al,0,1)*255]).astype(np.uint8)
-Image.fromarray(im,"RGBA").save(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', 'docs', 'art_refs', 'holes', 'wall_glass_new.png'))
+Image.fromarray(im,"RGBA").save(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), '..', 'archive', 'cleanup_d181', 'docs', 'art_refs', 'holes', 'wall_glass_new.png'))

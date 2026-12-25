@@ -1,6 +1,6 @@
 """D161 (owner yes): put the Gapster white-spot fix (tools/fur_fix_areas.py + .json) into the game.
 Every frame gets the areas of the pose picture it shares (same teal picture). Teal frame stays the guide.
-The pictures before the fix are kept in art_source/gapster_before_white_fix/.
+The pictures before the fix are kept in archive/cleanup_d181/art_source/gapster_before_white_fix/.
 Use:  python3 tools/apply_white_fix.py"""
 import hashlib
 import os
@@ -13,7 +13,7 @@ import fur_fix_areas  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
 GAP = os.path.join(ROOT, "game", "art", "gappi")
-KEEP = os.path.join(ROOT, "art_source", "gapster_before_white_fix")
+KEEP = os.path.join(ROOT, "archive", "cleanup_d181", "art_source", "gapster_before_white_fix")
 FOLDERS = ["gapster", "gapster_berry", "gapster_coral", "gapster_lime", "gapster_plum", "gapster_shadow", "gapster_snow"]
 
 

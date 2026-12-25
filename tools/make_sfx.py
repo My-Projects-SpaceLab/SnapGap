@@ -1,7 +1,7 @@
 """SnapGap sound effects, made from scratch in code (fully ours, no licences needed).
 
-Writes game/sound_lab/sfx/<name>.wav and game/sound_lab/sfx/list.json (name + what it is for).
-NOT used by the game yet: open game/sound_lab/sound_lab.tscn in Godot and press F6 to listen.
+Writes archive/cleanup_d181/game/sound_lab/sfx/<name>.wav and list.json there (name + what it is for).
+The game uses the copies in game/sound/sfx/ (some were changed later: see docs/DECISIONS.md).
 To change a sound: edit its function below (pitch in Hz, length in seconds, volume) and run
     python3 tools/make_sfx.py
 """
@@ -12,7 +12,7 @@ import wave
 import numpy as np
 
 SR = 44100
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "game", "sound_lab", "sfx")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "archive", "cleanup_d181", "game", "sound_lab", "sfx")
 rng = np.random.default_rng(7)
 
 

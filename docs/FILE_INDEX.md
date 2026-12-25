@@ -34,52 +34,52 @@ Every file in the repo and what it covers. Add a row when you add a file.
 | `docs/PACING.md` | Long-term run plan in phases; the live stage table is in `tuning.gd`. |
 | `docs/TUTORIAL.md` | First-run tutorial: 3 hole walls, 3 hurdles, rewind to the failed piece's own run-up. |
 | `docs/TIMING_CHAIN.md` | How speed drives hole time, crossing time, recharge, spacing and windows (early analysis; numbers since changed). |
-| `docs/analysis/sample_review.md` | Review of the owner's first 2D HTML prototype. |
-| `docs/analysis/air_hole_physics.md` | Air-hole pass / fail map: flight phase × throw timing × hole rule. |
-| `docs/analysis/jump_chain.md` | Jump in time AND metres for two jump models, tap vs hold, at each speed. |
-| `docs/analysis/jump_design.md` | Jumps designed by result: air time, height, distance, time between pieces, gap and air-hole numbers. |
-| `reference/hole-runner-sample/index.html` | Owner's first 2D canvas prototype, kept as a reference. |
+| `archive/cleanup_d181/docs/analysis/sample_review.md` | Review of the owner's first 2D HTML prototype. |
+| `archive/cleanup_d181/docs/analysis/air_hole_physics.md` | Air-hole pass / fail map: flight phase × throw timing × hole rule. |
+| `archive/cleanup_d181/docs/analysis/jump_chain.md` | Jump in time AND metres for two jump models, tap vs hold, at each speed. |
+| `archive/cleanup_d181/docs/analysis/jump_design.md` | Jumps designed by result: air time, height, distance, time between pieces, gap and air-hole numbers. |
+| `archive/cleanup_d181/reference/hole-runner-sample/index.html` | Owner's first 2D canvas prototype, kept as a reference. |
 
 ## Tools (Python 3, run from the repo folder)
 | Path | What it is |
 | --- | --- |
 | `tools/sim.py` | Playtest bot: reads `tuning.gd`, replays the game's exact 120 Hz rules. `python3 tools/sim.py` = every piece's timing windows; `--skills` = skill levels' pass rates and typical run length; `--blocks` = bricks and steps. Run after every tuning change. |
-| `tools/chain_check.py` | Speed-linked numbers and safety checks (hole time, recharge, spacing, air-hole tap window). |
-| `tools/air_matrix.py` | Air-hole pass / fail map (writes the table in `docs/analysis/air_hole_physics.md`). |
-| `tools/jump_table.py` | Jump chain in time and metres, two models (writes `docs/analysis/jump_chain.md`). |
-| `tools/jump_design.py` | Jump design by result (writes `docs/analysis/jump_design.md`). |
+| `archive/cleanup_d181/tools/chain_check.py` | Speed-linked numbers and safety checks (hole time, recharge, spacing, air-hole tap window). |
+| `archive/cleanup_d181/tools/air_matrix.py` | Air-hole pass / fail map (writes the table in `archive/cleanup_d181/docs/analysis/air_hole_physics.md`). |
+| `archive/cleanup_d181/tools/jump_table.py` | Jump chain in time and metres, two models (writes `archive/cleanup_d181/docs/analysis/jump_chain.md`). |
+| `archive/cleanup_d181/tools/jump_design.py` | Jump design by result (writes `archive/cleanup_d181/docs/analysis/jump_design.md`). |
 | `tools/make_sections.py` | Writes the 11 starter sections from the real jump physics and bot-checks each at 8 / 10 / 13 m/s. |
 | `.gitignore` | Keeps Godot's cache, exports and Python caches out of git. |
-| `tools/character_preview.py` | Renders `docs/character_preview.png`: the character from `main.gd` draw_runner with the same shapes, in run / jump / fall poses and all 3 forms. Lets us check the look without Godot. |
+| `archive/cleanup_d181/tools/character_preview.py` | Renders `docs/character_preview.png`: the character from `main.gd` draw_runner with the same shapes, in run / jump / fall poses and all 3 forms. Lets us check the look without Godot. |
 | `docs/character_preview.png` | That preview picture. |
 | `game/scenes/pieces/wood.tscn`, `red.tscn`, `dropwall.tscn`, `spring.tscn`, `crumble.tscn` | The new editor pieces (D68). Drag them into a section like the others: walls snap to the surface under them, the spring shows its launch arc, the crumbling brick shows green / red reachability. |
 | `tools/combos.py` | Builds combo sections from small hand-designed moves (land and sea), only with pieces unlocked at each stage; keeps only combos the bot passes at 8 / 10 / 13 m/s with every coin. Called by `make_sections.py`. |
-| `tools/human_test.py` | Beginner / average / good / pro players (timing errors from tuning.gd SKILLS) play every section 40 times at each speed 8–14 m/s. Writes `docs/analysis/section_pass_rates.md`. Takes about 1 minute. |
+| `tools/human_test.py` | Beginner / average / good / pro players (timing errors from tuning.gd SKILLS) play every section 40 times at each speed 8–14 m/s. Writes `archive/cleanup_d181/docs/analysis/section_pass_rates.md`. Takes about 1 minute. |
 | `tools/section_file.py` | Reads a section .tscn file back into a `make_sections.Section` for the checkers; run it to bot-check every section file. |
-| `docs/analysis/section_pass_rates.md` | The latest human-like pass rates per section, skill level and speed. |
+| `archive/cleanup_d181/docs/analysis/section_pass_rates.md` | The latest human-like pass rates per section, skill level and speed. |
 | `docs/TODO.md` | Things to remember and remind the owner about (difficulty review, more air walls, second life with an ad, art / sound / store / ads). |
-| `docs/analysis/persona_panel.md` | 32 imagined players / viewers / industry people reacting to the build of 2026-12-01 (not real data): patterns and what to test with real people first. |
+| `archive/cleanup_d181/docs/analysis/persona_panel.md` | 32 imagined players / viewers / industry people reacting to the build of 2026-12-01 (not real data): patterns and what to test with real people first. |
 | `art_source/` | The owner's character picture sheets (run, jump, flying jump, blow, stuck / falling / splash / hit, victory, crush, dazed, shield portal). Not used by the game directly. |
 | `tools/cutout.py` | Cuts characters out of a picture sheet: keeps the cool-coloured character, removes warm paper, labels, arrows; fills holes; soft edge. |
 | `tools/make_sprites.py` | Builds `game/art/gappi/*.png` and `sprites.json` from `art_source/` at one scale with anchors. Run after adding or changing pictures. |
-| `tools/sprite_lineup.py` | Draws all sprites side by side on one ground line with a 1 m mark (`docs/sprite_lineup.png`) to check sizes. |
+| `archive/cleanup_d181/tools/sprite_lineup.py` | Draws all sprites side by side on one ground line with a 1 m mark (`docs/sprite_lineup.png`) to check sizes. |
 | `game/art/gappi/` | The character pictures used by the game + `sprites.json`. |
 | `docs/ingame_mock.png` | A mock game screen with the real sizes (run, blow at a hole, jump, flying jump, falling). |
 | `tools/cut_objects.py` | Cuts objects of any colour (walls, lava, rings) off a plain light-grey background (removes only the background connected to the edges). |
 | `tools/make_world.py` | Builds `game/art/world/` (wall and hole pictures) from `art_source/`. |
-| `tools/walls_mock.py` | Mock screen of walls and holes (`docs/walls_mock.png`). |
+| `archive/cleanup_d181/tools/walls_mock.py` | Mock screen of walls and holes (`docs/walls_mock.png`). |
 | `game/art/world/` | Wall pictures (stone, wood, lava, glass, falling rock) and hole pictures (ring, swirl, tunnel). |
-| `tools/items_mock.py` | Mock screen of hurdles, spring, bricks, crumble and coins at game size (`docs/items_mock.png`). |
+| `archive/cleanup_d181/tools/items_mock.py` | Mock screen of hurdles, spring, bricks, crumble and coins at game size (`docs/items_mock.png`). |
 | `tools/tune_difficulty.py` | Per-section pass rate each skill level meets in each stage (weighted like the game picks sections, at that stage's speed). Use it after changing sections or stage settings. |
 | `tools/fix_late_walls.py` | Finds and moves walls a perfect player cannot pass when a section comes in a later stage. |
 
 - `art_source/hd/` — the owner's HD pictures (hurdles, crumble, power-ups, bricks, coins, land strips and ends, sea, sky, hills and islands, meteors). Built by `tools/make_world.py`.
-- `tools/scene_mock.py` — draws a full game screen with the world art (same sizes as the game) → `docs/scene_mock.png`.
+- `archive/cleanup_d181/tools/scene_mock.py` — draws a full game screen with the world art (same sizes as the game) → `docs/scene_mock.png`.
 - `tools/make_skins.py` — Gappi skins: gold copy of every Gappi picture → `game/art/gappi/gold/` (run after `make_sprites.py`).
 - `game/art/world/lands.json` — each land style's dark colour under the land (made by `make_world.py`).
 - `docs/CLEANUP_NOTES.md` — what can be archived / removed when the game is done (checked across files).
-- `tools/make_sfx.py` — makes all sound effects in code → `game/sound_lab/sfx/*.wav` (+ `list.json`). Change a sound there and run it again.
-- `game/sound_lab/` — TEST ONLY: `sound_lab.tscn` (F6: click to hear each sound), `all_sounds_in_order.mp3`. Not used by the game; delete later.
+- `tools/make_sfx.py` — makes all sound effects in code → `archive/cleanup_d181/game/sound_lab/sfx/*.wav` (+ `list.json`). Change a sound there and run it again.
+- `archive/cleanup_d181/game/sound_lab/` — TEST ONLY: `sound_lab.tscn` (F6: click to hear each sound), `all_sounds_in_order.mp3`. Not used by the game; delete later.
 - `docs/AUDIO_PROMPTS.md` — what to type into AI music and sound tools (music, jingles, every sound effect).
 - `tools/make_ui.py` — menu pictures from `art_source/ui/` → `game/art/ui/`.
 - `game/scripts/menu.gd` — draws loading, home, pause, game over, settings, skins over the game (D94).

@@ -1041,3 +1041,15 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Text style (owner: the round font looked bad): Cinzel in polished gold with a passing shine (heading, number), dark engraved letters on the gold plate,
   Montserrat in ivory for the lines. Both fonts OFL (`fonts/OFL.txt`).
 - The message sent along says the same dare, the distance and the Play link. Test: `--videotest=FOLDER [--cards] [--wear=gapster_plum]`. Previews: `docs/previews_d180/`.
+
+## D181 (2026-12-25): owner's picks, clean-up, web check
+- Gold ring + sparkle: only at 10 and 30 Perfects in a row (`PERFECT_SPARKLE_AT`) and at a new best (was every 10). The copies of Gappi (`COMBO_TRAIL`) stay off. Tested: a
+  streak of 61 showed it at 10 and 30 only. (The once-only gold skin unlock keeps its ring.)
+- Camera: even steps for everyone (`CAM_MODE` = 2; F9 still compares in the editor). View width stays (`ZOOM_STEPS` empty).
+- A limiter on the master (-0.5 dB): Perfect + New Best together no longer crackle.
+- Coin rows: over 400 rows checked, none uneven: the old "7%" note is out of date, nothing changed.
+- Clean-up: old studies, previews, backups, the sound lab and the coin lab moved to `archive/cleanup_d181/` (same folder names inside); tool paths follow. Kept: what the game
+  and its tools need, the design papers, Gaplord's guide pictures. Older notes name the old places.
+- Web check (CrazyGames + Poki builds, Chromium, computer + phone size): both build, start and play. **Sound: silent in the test browser** in Godot's default web sound mode
+  ("sample"), the build from before D163 too. With `audio/general/default_playback_type.web=0` ("stream") the sound comes out (also the muffle and the limiter then work on the web).
+  Risk of "stream": it can stutter on slow phones. Not changed yet: first the owner says if the live web version has sound.

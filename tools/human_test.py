@@ -2,7 +2,7 @@
 
 Beginner / average / good / pro (tuning.gd SKILLS) play every section in game/sections many times at
 8..14 m/s, with their own timing errors on every jump and throw (make_sections.check with a skill).
-Writes docs/analysis/section_pass_rates.md and prints a summary. Usage:
+Writes archive/cleanup_d181/docs/analysis/section_pass_rates.md and prints a summary. Usage:
     python3 tools/human_test.py [runs per speed, default 30]
 """
 import glob
@@ -51,7 +51,7 @@ def main():
     for name, stage, diff, zone, out in res:
         cells = [" ".join(f"{int(round(x * 100))}" for x in out[t["name"]]) for t in TIERS]
         lines.append(f"| {name} | {stage} | {diff} | " + " | ".join(cells) + " |")
-    md = os.path.join(HERE, "..", "docs", "analysis", "section_pass_rates%s.md" % ("" if not sys.argv[2:] else "_" + "_".join(n.lower() for n in NAMES)))
+    md = os.path.join(HERE, "..", "archive", "cleanup_d181", "docs", "analysis", "section_pass_rates%s.md" % ("" if not sys.argv[2:] else "_" + "_".join(n.lower() for n in NAMES)))
     os.makedirs(os.path.dirname(md), exist_ok=True)
     open(md, "w").write("\n".join(lines) + "\n")
     print("\n".join(lines))

@@ -1,8 +1,8 @@
 """D160: Gapster's new HD frames from the owner's single pictures (white background, one pose each).
 
-Source pictures: art_source/gapster_hd_v2/orig/ (kept as they came; full size for later 2K/4K use).
+Source pictures: archive/cleanup_d181/art_source/gapster_hd_v2/orig/ (kept as they came; full size for later 2K/4K use).
 Out: game/art/gappi/gapster/ (+ every skin folder gapster_<skin>/), sprites.json at ART_PPM 256.
-The old set is kept in art_source/gapster_v1_backup/ (copied before the first build).
+The old set is kept in archive/cleanup_d181/art_source/gapster_v1_backup/ (copied before the first build).
 Poses with no new picture (stuck, hit, splash, dizzy, crush, falling) keep their old pictures,
 scaled to the new pixels per metre.
 
@@ -28,10 +28,10 @@ import skin_match  # noqa: E402
 from make_form_sprites import SKINS  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
-SRC = os.path.join(ROOT, "art_source", "gapster_hd_v2", "orig")
-RAW = os.path.join(ROOT, "art_source", "gapster_hd_v2", "raw")       # cut, scaled, before colour work
+SRC = os.path.join(ROOT, "archive", "cleanup_d181", "art_source", "gapster_hd_v2", "orig")
+RAW = os.path.join(ROOT, "archive", "cleanup_d181", "art_source", "gapster_hd_v2", "raw")       # cut, scaled, before colour work
 OUT = os.path.join(ROOT, "game", "art", "gappi", "gapster")
-BACKUP = os.path.join(ROOT, "art_source", "gapster_v1_backup")
+BACKUP = os.path.join(ROOT, "archive", "cleanup_d181", "art_source", "gapster_v1_backup")
 FORMS = os.path.join(ROOT, "game", "art", "forms")
 ART_PPM = 256.0            # D160: 2x the old set: sharp on 2K / 4K (smaller screens use the Lanczos mipmaps)
 EYE_M = 0.187              # eye centre to eye centre in metres (old Gapster ran 1.12 m tall)

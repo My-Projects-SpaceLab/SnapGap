@@ -23,7 +23,7 @@ from make_gapster_v2 import finish  # noqa: E402
 ROOT = os.path.join(HERE, "..")
 SRC = os.path.join(ROOT, "art_source", "gaplord_hd", "orig")
 RAW = os.path.join(ROOT, "art_source", "gaplord_hd", "raw")
-OUT = os.path.join(ROOT, "art_source", "gaplord_256")   # D161: the game uses the 4K set made from these (tools/hd_upscale.py)
+OUT = os.path.join(ROOT, "archive", "cleanup_d181", "art_source", "gaplord_256")   # D161: the game uses the 4K set made from these (tools/hd_upscale.py)
 ART_PPM = 256.0
 EYE_M = 0.187
 
