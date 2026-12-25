@@ -917,3 +917,11 @@ Master    from  7000 m  [29, 53, 77, 94]
   screen and the graphics driver. F11 = real full screen, F10 = try each vsync way. Known Godot + Windows issue: in a window,
   frame timing is often uneven; full screen or the ANGLE driver (Direct3D) is often smoother on laptop graphics.
   Owner tests on the laptop; the setting that gives no red bars becomes the default.
+
+## D166 (2026-12-25): camera steps (dev key F9), research
+- Owner's laptop test: frame timing fine (red bars only 1-2 s at the start). So the blur is the screen: a 60 Hz screen holds
+  each picture 16.7 ms and the eye smears it (sample-and-hold; only more Hz or a smaller step per frame helps).
+- Found in our game: the camera rounds to whole pixels (D151), so at a true step of 17.4 px it moves 17, 18, 18, 17...: an
+  uneven rhythm on top of the blur. Measured (1080p, 60 fps): now 24 / 25 real px mixed; smooth = 26.4 every frame;
+  even steps = 27 every frame (the zoom breathes by at most 3.5%). F9 switches (`cam_mode`, default `Tuning.CAM_MODE` = 0).
+  Owner picks after testing on laptop and phone.

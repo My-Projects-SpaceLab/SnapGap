@@ -777,5 +777,7 @@ const MUSIC_FADE_QUICK_S := 3.5  # D160 owner: Play again / Home: the same slow 
 # like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
 # D163: the new short sounds + Gappi's voice. false until the owner has tried them in a run (editor key V)
 const NEW_SOUNDS := false
+# D166: camera: 0 whole pixels (D151), 1 smooth, 2 even steps. The owner picks after a test on laptop + phone (F9)
+const CAM_MODE := 0
 const MUSIC_FRESH_RUN := false   # D160 owner: song 1 just goes on looping (no restart each Play again)
 

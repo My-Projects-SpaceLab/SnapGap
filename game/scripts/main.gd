@@ -1611,7 +1611,7 @@ func _input(event: InputEvent) -> void:
 					retry()
 			else:
 				begin()
-		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_V, KEY_X, KEY_F10]:
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_V, KEY_X, KEY_F10, KEY_F9]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
@@ -1681,6 +1681,9 @@ func _input(event: InputEvent) -> void:
 			# D165: real full screen (on Windows the picture timing is often more even than in a window)
 			var fs := DisplayServer.window_get_mode() >= DisplayServer.WINDOW_MODE_FULLSCREEN
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if fs else DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		elif code == KEY_F9 and k.pressed:
+			cam_mode = (cam_mode + 1) % 3       # D166 dev: compare the 3 camera ways
+			say("CAMERA: " + ["WHOLE PIXELS (now)", "SMOOTH", "EVEN STEPS"][cam_mode], Color(0.6, 1.0, 0.8))
 		elif code == KEY_F10 and k.pressed:
 			# D165 dev: try each vsync way on this device (watch the late frames in the F3 graph)
 			var nv := (DisplayServer.window_get_vsync_mode() + 1) % 4
@@ -5860,13 +5863,42 @@ func play(id: String, pitch := 1.0, db := 0.0) -> void:
 
 
 # ================= drawing =================
+# D166: how the camera moves (dev key F9, to compare on each device):
+# 0 = whole pixels (since D151): steps like 17, 18, 18, 17 px (the true step is 17.4) = a small uneven rhythm
+# 1 = smooth: no rounding, every step exactly 17.4 px (pictures may look a hair softer)
+# 2 = even steps: the zoom breathes by at most 3% so every step is exactly whole pixels (17, 17, 17...)
+var cam_mode := Tuning.CAM_MODE
+var even_k := 1.0
+
+
+func screen_hz() -> float:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	return hz if (hz == hz and hz >= 30.0 and hz <= 500.0) else 60.0     # unknown (some browsers / test screens): 60
+
+
+func update_even_steps(delta: float) -> void:
+	if cam_mode != 2 or state != "play":
+		even_k = move_toward(even_k, 1.0, delta * 0.05)
+		return
+	var size := get_viewport_rect().size
+	var hz := screen_hz()
+	var step := speed * size.y / (view_h * (1.0 - zoom_kick)) * px_k / hz      # real screen pixels per frame
+	if step < 2.0:
+		even_k = move_toward(even_k, 1.0, delta * 0.05)
+		return
+	var target := maxf(round(step * even_k), 1.0) / step
+	if absf(target - 1.0) > 0.035:
+		target = maxf(round(step), 1.0) / step
+	even_k = move_toward(even_k, target, delta * 0.08)
+
+
 var frame_ms: Array = []         # D165: the last 3 s of frame times (dev F3 graph)
 
 
 func draw_frame_graph(size: Vector2) -> void:
 	## D165: is the movement even on this device? One bar per frame (3 s). Green = on time, red = a late frame
 	## (a jerk the eye sees). Also the screen's Hz, vsync, window mode and the graphics driver.
-	var hz := maxf(DisplayServer.screen_get_refresh_rate(), 30.0)
+	var hz := screen_hz()
 	var want := 1000.0 / hz
 	var x0 := size.x - 380.0
 	var y0 := size.y - 70.0
@@ -5884,11 +5916,12 @@ func draw_frame_graph(size: Vector2) -> void:
 	var drv := RenderingServer.get_current_rendering_driver_name() if RenderingServer.has_method("get_current_rendering_driver_name") else "?"
 	text_l("screen %d Hz  late frames %d / 3 s  vsync %s  %s  %s" % [int(hz), late, ["off", "on", "adaptive", "mailbox"][clampi(vs, 0, 3)],
 		"FULL" if mode >= DisplayServer.WINDOW_MODE_FULLSCREEN else "window", drv], Vector2(x0, y0 - 50), 13, Color(1, 1, 1, 0.85))
-	text_l("F10 vsync   F11 full screen", Vector2(x0, y0 + 2), 12, Color(1, 1, 1, 0.5))
+	text_l("F9 camera: %s   F10 vsync   F11 full screen" % ["whole px", "smooth", "even"][cam_mode], Vector2(x0, y0 + 2), 12, Color(1, 1, 1, 0.5))
 
 
 func _process(delta: float) -> void:
 	frame_ms.append(delta * 1000.0)
+	update_even_steps(delta)
 	if frame_ms.size() > 180:
 		frame_ms.pop_front()
 	if state == "replay":
@@ -6267,12 +6300,15 @@ func is_portrait() -> bool:
 func view() -> Dictionary:
 	var size := get_viewport_rect().size
 	var ppm := size.y / (view_h * (1.0 - zoom_kick))
+	if cam_mode == 2:
+		ppm *= even_k
 	# D151 owner "full clear at high speed": the camera moves in whole screen pixels (real pixels, after the
 	# window's stretch), so every picture sits on the same pixel grid each frame: no soft/sharp flicker
 	var k := absf(get_viewport().get_final_transform().y.y)
 	px_k = k if k > 0.01 else 1.0
 	var cam: float = px - Tuning.RUNNER_FRAC * size.x / ppm
-	cam = round(cam * ppm * px_k) / (ppm * px_k)
+	if cam_mode != 1:
+		cam = round(cam * ppm * px_k) / (ppm * px_k)
 	var gy: float = round((size.y - Tuning.VIEW_BELOW_M * ppm) * px_k) / px_k
 	return {"size": size, "ppm": ppm, "gy": gy, "cam": cam}
 
@@ -6283,6 +6319,9 @@ func w2s(v: Dictionary, x: float, y: float) -> Vector2:
 
 func wrect(v: Dictionary, x: float, y: float, w: float, h: float) -> Rect2:
 	## D151: pictures start and end on whole screen pixels (crisp edges; pieces side by side still meet)
+	if cam_mode == 1:
+		var p1 := w2s(v, x, y + h)
+		return Rect2(p1, w2s(v, x + w, y) - p1)
 	var p := (w2s(v, x, y + h) * px_k).round()
 	var e := (w2s(v, x + w, y) * px_k).round()
 	return Rect2(p / px_k, (e - p) / px_k)
