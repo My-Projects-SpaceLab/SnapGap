@@ -884,3 +884,21 @@ Master    from  7000 m  [29, 53, 77, 94]
   New: the old song keeps the muffle from the crash card and melts away (3.2 s, equal power), song 1 starts at its own
   quiet opening (0-12 s, no big drums). Songs 1 and 2 are in D minor, 3 in D. Same way for the land borders.
 - "Surprise" (owner): it is the badge reveal, not a Gappi sound.
+
+## D163 (2026-12-25): fitted holes, glass for speed, calm ground, soft song change, replay with sound
+- Holes (owner): Gappi = A soft portal, Gapster = B snapped open (Gaplord uses B too until the owner says otherwise). `hole_look()`,
+  `draw_hole_fit`, `draw_hole_cut`. Drawing only: hole size and hits are the same. A wide wall keeps Gappi's tunnel.
+- Why the eyes water (measured on recorded play): at 13 m/s everything jumps ~17 px per frame at 720p, ~25 px at 1080p. On a 60 Hz
+  screen the eye smears that much, so no picture size (HD, 2K, 4K) can look sharp in motion. Frame timing is even
+  (0.07 px error) and the ground does not flicker (0.08 of 255): not the cause. The rock strip had 10x the fine detail of the sky.
+  Done: calm ground copies (`tools/make_calm_ground.py`, `calm_k()`: fade in 8 -> 12 m/s), bright top 13% softer, the zoom rests
+  between steps (it crept every frame). Dev key X: off / on. Left: 120 Hz on phones that have it halves the smear (needs a phone test).
+- Glass: only big shapes (`tools/make_glass_v3.py`) + a band of light that slides down as you come close. Old: `art_source/before_d163/`.
+- Songs: another song starts at its own quiet opening and grows; the old one melts away (own low-pass per song, equal power).
+  Same at land borders, Play again and Home. After MADNESS the song goes on from where it was.
+- Replay video: plays its own sounds at the right moments (lower in slow motion) and keeps the run's song (it jumped to song 1).
+- New short sounds (`tools/make_sounds_d163.py`): measured 4-5 sounds a second, a hole is passed ~0.25 s after opening, the card
+  lands 0.65 s after a crash. Glass hole 0.17 s, voices 0.2-0.34 s, glass break 0.5 s, surprise badge 0.53 s (pulled into a hole
+  backwards, silence, POP as the badge lands, then its own sound). Gappi soft voice, Gapster / Gaplord with a crystal ring.
+  OFF for players until the owner says yes: dev key V, or `NEW_SOUNDS` in tuning.gd.
+- Next: share the replay as a real video file with sound + link (Android, web, iPhone each need their own way; see TODO).

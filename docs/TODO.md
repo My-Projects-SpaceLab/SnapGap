@@ -33,6 +33,11 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 
 ## BEFORE LIVE: the work, in order (D161, 2026-12-19). Older lists below are history.
 
+**New (D163, 2026-12-25):**
+- [ ] D163: owner tries the new sounds in a run (editor key V) and the calm ground (key X), then says yes / no for each.
+- [ ] Share the replay as a real VIDEO file (mp4 with sound + link), not a text. Android: the phone's own video encoder, saved to the gallery, then the share menu (needs the owner's phone to test). Web: the browser's recorder (itch; check what CrazyGames / Poki allow). iPhone: with the iPhone build. Template stays as it is for now (owner changes it later).
+- [ ] 120 Hz on phones that have it (needs the owner's phone to test).
+
 1. [ ] **Sound pass:** every sound checked, balanced with the music.
 2. [ ] **Gaplord 2 jump pictures** (owner makes: going up + coming down; Gappi's as the guide in
    `docs/art_refs/gaplord/gappi_jumps_for_gaplord.png`), then I cut them in (`tools/make_gaplord_frames.py`,

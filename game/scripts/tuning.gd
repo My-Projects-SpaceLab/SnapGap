@@ -775,5 +775,7 @@ const MUSIC_FADE_S := 3.5       # D160 owner: a slow, soft crossfade between two
 const MUSIC_FADE_QUICK_S := 3.5  # D160 owner: Play again / Home: the same slow fade too (D159 was 0.3: too fast)
 # D146 owner: every run starts its music fresh from "run_start" (where the full beat comes in),
 # like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
+# D163: the new short sounds + Gappi's voice. false until the owner has tried them in a run (editor key V)
+const NEW_SOUNDS := false
 const MUSIC_FRESH_RUN := false   # D160 owner: song 1 just goes on looping (no restart each Play again)
 

@@ -307,6 +307,7 @@ var form_meta := {}              # D135: art/gappi/gapster/sprites.json
 var lord_spr := {}               # D161: Gaplord's own pictures (one look, no skins yet)
 var lord_meta := {}              # D161: art/gappi/gaplord/sprites.json
 var wtex := {}                   # D80: wall and hole pictures (art/world/*.png)
+var zoom_goal := Tuning.ZOOM_NEAR_H   # D163: where the zoom rests
 var view_h := Tuning.ZOOM_NEAR_H  # D86: metres visible top to bottom (smart zoom)
 var sky_fx: Array = []           # D87: shooting stars / comets / meteors / sparkles on screen
 var sky_fx_t := 1.0
@@ -658,6 +659,7 @@ func load_world_art() -> void:
 			"ground_mid_frost", "ground_end_right_frost", "ground_end_left_frost",
 			"ground_mid_purple", "ground_end_right_purple", "ground_end_left_purple",
 			"ground_mid_tile", "ground_end_right_tile", "ground_end_left_tile", "sea", "sea_clean",
+			"ground_calm_frost", "ground_calm_purple", "ground_calm_tile",
 			"bg_sky", "bg_hills", "bg_island_0", "bg_island_1", "bg_island_2", "bg_island_3",
 			"fx_meteor", "fx_star", "fx_comet", "fx_sparkles", "fx_magic", "fx_celebrate",
 			"pillar_vine", "pillar_lava_dark", "pillar_wood_gold", "pillar_brick_lava", "pillar_slime", "pillar_sand_blue", "pillar_fire_chain", "pillar_vine_bloom"]:
@@ -1034,6 +1036,7 @@ func reset_world() -> void:
 	orb_calm_end_m = 0.0
 	orb_clear()
 	replay_buf.clear()
+	replay_snd = []
 	replay_auto = false
 	power_t = {}
 	perk_orbs = 0
@@ -1059,8 +1062,10 @@ func start_run() -> void:
 	rng.seed = randi()             # D13: every normal run starts on a random seed
 	state = "play"
 	music_new_run()                    # D146
+	later.clear()                      # D163: a new run: no late sound from the last one
 	run_used_power = false
 	speed = Tuning.RUN_START_SPEED     # step 1: already moving (the curve takes over within a second)
+	zoom_goal = Tuning.ZOOM_NEAR_H
 	view_h = Tuning.ZOOM_NEAR_H        # owner: the view starts where it belongs (no slow slide of the background)
 	revenge = revenge_next
 	revenge_next = false
@@ -1119,6 +1124,7 @@ func continue_into_run() -> void:
 	orb_calm_end_m = 0.0
 	orb_clear()
 	replay_buf.clear()
+	replay_snd = []
 	replay_auto = false
 	next_spawn_x = px + 20.0
 	tut_done_t = -1.0
@@ -1605,7 +1611,7 @@ func _input(event: InputEvent) -> void:
 					retry()
 			else:
 				begin()
-		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P]:
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_V, KEY_X]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
@@ -1631,6 +1637,12 @@ func _input(event: InputEvent) -> void:
 			# D150 dev: U = start at 560 m: the first orb (600 m) comes in a few seconds
 			start_at_m(Tuning.ORB_INTRO_M - 40.0)
 			say("ORB TEST: first orb at %d m" % int(Tuning.ORB_INTRO_M), Color(0.75, 0.6, 1.0))
+		elif code == KEY_X and k.pressed:
+			calm_on = not calm_on               # D163 dev: the calm ground + steady zoom, off / on
+			say("CALM GROUND: " + ("ON" if calm_on else "OFF"), Color(0.6, 1.0, 0.8))
+		elif code == KEY_V and k.pressed:
+			voice_on = not voice_on             # D163 dev: try the new short sounds + Gappi's voice in a real run
+			say("NEW SOUNDS: " + ("ON" if voice_on else "OFF"), Color(0.6, 1.0, 0.8))
 		elif code == KEY_I and k.pressed:
 			music_fresh = not music_fresh    # D146 dev: compare music modes
 			say("MUSIC: " + ("FRESH EACH RUN" if music_fresh else "GOES ON"), Color(0.6, 1.0, 0.8))
@@ -3359,6 +3371,7 @@ func step(dt: float) -> void:
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6), 46, true)
 		haptic(Tuning.HAPTIC_BEST)
 		play("new_best" if sfx.has("new_best") else "bullseye", 1.0 if sfx.has("new_best") else 1.2)
+		voice("happy", 0.5, -9.0)
 	if batch_on and run_m() > batch_cap:
 		batch_record()
 		return
@@ -3837,7 +3850,10 @@ func reward_sound(q: Dictionary) -> void:
 	var tier: String = String(q.get("tier", "common"))
 	var snd: String = {"common": "badge_common", "rare": "badge_rare", "epic": "badge_epic",
 		"legendary": "badge_legend", "funny": "badge_funny"}.get(tier, "badge_common")
-	if sfx.has(snd):
+	if voice_on and sfx.has("badge_pop") and tier != "common" and sfx.has(snd):
+		play("badge_pop", 1.0, -3.0)         # D163: a surprise badge: sucked into a hole, silence, POP (as the badge lands)
+		later.append([0.44, snd, 1.0, -7.0])
+	elif sfx.has(snd):
 		play(snd, 1.0, -3.0)
 	else:
 		play("unlock" if sfx.has("unlock") else "bullseye")
@@ -4143,7 +4159,10 @@ func do_throw() -> void:
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
 	if o["mat"] == "glass":
 		burst(o["x"], hy, Color(0.7, 0.9, 1.0), 6, 2.0)     # a clean cut, not a blast
-		play("fizz", 1.6)
+		if voice_on and sfx.has("glass_open"):
+			play("glass_open", 1.0, -9.0)
+		else:
+			play("fizz", 1.6)
 
 	var py: float = hy + 1.3
 	var mult := Tuning.FEVER_POINTS if (fever_t > 0.0 or power_t.has("double")) else 1   # double = score x2
@@ -4545,7 +4564,15 @@ func die(cause: String, o) -> void:
 	shake = Tuning.DEATH_SHAKE
 	kick = Vector2(-12.0, 4.0)          # step 2: the camera jolts back, away from the hit
 	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, )
-	play(death_sound(cause))
+	later.clear()                      # no happy sound after a crash
+	var ds := death_sound(cause)
+	play("glass_break2" if ds == "glass_break" and voice_on and sfx.has("glass_break2") else ds)
+	if ds == "fall":
+		voice("fall", 0.02, -9.0)
+	elif not tutorial:
+		if ds != "splash":
+			voice("hit", 0.07, -8.0)
+		voice("dizzy", 0.40, -13.0)          # as he changes to the dizzy picture; done before the game-over line lands
 	if tutorial and o != null:
 		# rewind to the start of the failed piece's own segment
 		if show_debug:
@@ -5117,6 +5144,20 @@ const REPLAY_VARS := ["px", "ry", "vy", "on_ground", "leg_t", "squash", "run_tim
 	"orb_fx", "orb_t", "flash_t", "shake", "kick", "speed", "power_t"]
 
 
+var replay_snd: Array = []       # D163: [sound, pitch, db] played since the last snapshot
+var replay_heard := -1           # the last snapshot whose sounds the replay has played
+
+
+func replay_play_sounds() -> void:
+	## D163 owner: the video plays its own sounds, at the same moments; in slow motion they are lower and softer
+	var i1 := clampi(int(replay_clock(replay_t) * replay_rate()), 0, replay_buf.size() - 1)
+	var slow := replay_is_slow()
+	for i in range(replay_heard + 1, i1 + 1):
+		for e in replay_buf[i].get("snd", []):
+			play(e[0], float(e[1]) * (0.72 if slow else 1.0), float(e[2]) - (3.0 if slow else 1.0))
+	replay_heard = maxi(replay_heard, i1)
+
+
 func replay_record() -> void:
 	## every physics tick of a real run: a light copy of what the screen shows (only the pieces near Gappi)
 	if tutorial or batch_on or shot_dir != "" and not OS.get_cmdline_user_args().has("--replaytest"):
@@ -5141,6 +5182,8 @@ func replay_record() -> void:
 	snap["dead_t"] = dead_t
 	snap["death_cause"] = death_cause
 	snap["death_wall"] = death_wall.duplicate(true)
+	snap["snd"] = replay_snd                 # D163: the sounds of this moment, so the video has its sound
+	replay_snd = []
 	replay_buf.append(snap)
 	if state == "play":                      # after the crash the recording only grows (the dizzy part)
 		var keep := int(Tuning.REPLAY_S * replay_rate())
@@ -5204,6 +5247,7 @@ func start_replay() -> void:
 	replay_find_crash()
 	state = "replay"
 	replay_t = 0.0
+	replay_heard = -1
 
 
 func end_replay() -> void:
@@ -5557,7 +5601,9 @@ func build_sounds() -> void:
 			"fall", "splash", "perfect_1", "perfect_2", "perfect_3", "perfect_4", "perfect_5", "good", "coin",
 			"crystal", "power_up", "shield_on", "shield_break", "spring", "crumble", "drop_wall", "glass_break",
 			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back",
-			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny", "line_clank", "line_ping"]:
+			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny", "line_clank", "line_ping",
+			"glass_open", "glass_break2", "badge_pop", "gappi_hit", "gappi_dizzy", "gappi_fall", "gappi_happy",
+			"gapster_hit", "gapster_dizzy", "gapster_fall", "gapster_happy"]:
 		var path := "res://sound/sfx/%s.wav" % n
 		if ResourceLoader.exists(path):
 			sfx[n] = load(path)
@@ -5615,6 +5661,9 @@ var mus_streams := {}
 var mus_lp: AudioEffectLowPassFilter
 var music_fresh := Tuning.MUSIC_FRESH_RUN   # D146: dev key I switches fresh / go on
 var mus_bus := -1
+var song_lp: Array = []          # D163: a low-pass per song
+var song_cut := [20000.0, 20000.0]   # how muffled each song was when it began to leave
+var song_soft := false           # D163: this change starts the new song at its own quiet opening
 var mus_land := ""              # D159: the land music of the place you run now
 var mus_land_wins := false      # D159 owner: a new land started during Gauntlet / Madness: its music plays now
 var mus_prev_state := ""
@@ -5634,8 +5683,17 @@ func setup_music() -> void:
 	mus_lp.cutoff_hz = 20000.0
 	AudioServer.add_bus_effect(mus_bus, mus_lp)
 	for i in 2:
+		# D163: each song has its own bus: the old one melts away (its highs and drums first) under the new one
+		AudioServer.add_bus()
+		var bi := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bi, "Song%d" % i)
+		AudioServer.set_bus_send(bi, "Music")
+		var lp := AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 20000.0
+		AudioServer.add_bus_effect(bi, lp)
+		song_lp.append(lp)
 		var p := AudioStreamPlayer.new()
-		p.bus = "Music"
+		p.bus = "Song%d" % i
 		p.volume_db = -80.0
 		add_child(p)
 		mus_players.append(p)
@@ -5655,7 +5713,7 @@ func music_stream(id: String) -> AudioStream:
 func music_want() -> String:
 	if mus_players.is_empty() or music_vol <= 0.001:
 		return ""
-	if state in ["play", "dead", "pause"] and not tutorial and test_tpl.is_empty():
+	if state in ["play", "dead", "pause", "replay"] and not tutorial and test_tpl.is_empty():
 		if state == "play" and (madness_t > 0.0 or gauntlet_t > 0.0) and not mus_land_wins:
 			return "madness"
 		return land_music(run_m())
@@ -5692,7 +5750,7 @@ func update_music(delta: float) -> void:
 		if mus_land != "" and lm != mus_land and (madness_t > 0.0 or gauntlet_t > 0.0):
 			mus_land_wins = true
 		mus_land = lm
-	elif state not in ["pause", "dead"]:
+	elif state not in ["pause", "dead", "replay"]:
 		mus_land = ""
 	if madness_t <= 0.0 and gauntlet_t <= 0.0:
 		mus_land_wins = false
@@ -5712,21 +5770,26 @@ func update_music(delta: float) -> void:
 			mus_ids[mus_front] = want
 			mus_k[mus_front] = 0.0
 			var st := music_stream(want) if want != "" else null
+			var was: String = mus_ids[1 - mus_front]
+			song_soft = was not in ["", "_restart", "madness"] and want not in ["", "madness"]
+			song_cut[1 - mus_front] = minf(mus_lp.cutoff_hz, 20000.0)
 			if st != null:
 				old.stream = st
-				old.play(float(mus_pos.get(want, 0.0)))
+				# D163 owner: another song = from its quiet opening (it grows by itself), never two drums at once
+				old.play(0.0 if song_soft else float(mus_pos.get(want, 0.0)))
 	mus_prev_state = state
 	var rate := delta / mus_fade_s
 	for i in 2:
 		var p: AudioStreamPlayer = mus_players[i]
-		mus_k[i] = move_toward(mus_k[i], 1.0 if i == mus_front and mus_ids[i] != "" else 0.0, rate)
+		mus_k[i] = move_toward(mus_k[i], 1.0 if i == mus_front and mus_ids[i] != "" else 0.0, rate * (1.5 if i == mus_front and song_soft else 1.0))
+		(song_lp[i] as AudioEffectLowPassFilter).cutoff_hz = 20000.0 if i == mus_front else maxf(song_cut[i] * pow(220.0 / song_cut[i], 1.0 - mus_k[i]), 220.0)
 		if mus_k[i] <= 0.0:
 			if p.playing:
 				if mus_ids[i] != "":
 					mus_pos[mus_ids[i]] = p.get_playback_position()
 				p.stop()
 			continue
-		p.volume_db = Tuning.MUSIC_DB + linear_to_db(maxf(music_vol * mus_k[i], 0.0001))
+		p.volume_db = Tuning.MUSIC_DB + linear_to_db(maxf(music_vol * sin(mus_k[i] * PI * 0.5), 0.0001))   # equal power: no hole in the middle
 	# after a crash / in pause: the music steps back (quieter, muffled); in play: full and clear
 	var duck := 0.0
 	var cut := 20000.0
@@ -5736,12 +5799,35 @@ func update_music(delta: float) -> void:
 	elif state == "pause":
 		duck = -7.0
 		cut = 900.0
+	elif state == "replay":                  # D163: the video keeps the run's own song; slow motion = far away
+		duck = -5.0 if replay_is_slow() else -1.0
+		cut = 1200.0 if replay_is_slow() else 20000.0
 	var cur := AudioServer.get_bus_volume_db(mus_bus)
 	AudioServer.set_bus_volume_db(mus_bus, move_toward(cur, duck, delta * 12.0))
 	mus_lp.cutoff_hz = lerpf(mus_lp.cutoff_hz, cut, clampf(delta * 5.0, 0.0, 1.0))
 
 
+var voice_on := Tuning.NEW_SOUNDS     # D163: the new short sounds (dev key V: off / on)
+var later: Array = []            # D163: [seconds left, sound, pitch, db]: a sound that comes a moment after another
+
+
+func voice(what: String, wait: float, db := 0.0) -> void:
+	## Gappi's little voice (soft); Gapster / Gaplord: the same with a faint crystal ring
+	if voice_on:
+		later.append([wait, ("gappi_" if gappi_form() == 0 else "gapster_") + what, 1.0 + randf_range(-0.03, 0.03), db])
+
+
+func play_later(delta: float) -> void:
+	for e in later.duplicate():
+		e[0] -= delta
+		if e[0] <= 0.0:
+			later.erase(e)
+			play(e[1], e[2], e[3])
+
+
 func play(id: String, pitch := 1.0, db := 0.0) -> void:
+	if state in ["play", "dead"] and not id.begins_with("ui_") and not id.begins_with("line_") and not id.begins_with("badge_") and replay_after_t <= Tuning.REPLAY_AFTER_S:
+		replay_snd.append([id, pitch, db])      # D163: kept for the replay video
 	if not sound_on or not sfx.has(id) or players.is_empty():
 		return
 	var p: AudioStreamPlayer = players[next_player]
@@ -5756,6 +5842,7 @@ func play(id: String, pitch := 1.0, db := 0.0) -> void:
 func _process(delta: float) -> void:
 	if state == "replay":
 		replay_t += delta
+		replay_play_sounds()
 		if replay_t >= replay_duration():
 			replay_t = replay_duration()      # D150: the card stays (last frame); its buttons decide
 			replay_hold_t += delta
@@ -5773,6 +5860,7 @@ func _process(delta: float) -> void:
 		Input.mouse_mode = want
 	update_sky_fx(delta)
 	update_music(delta)
+	play_later(delta)
 	if state == "play":
 		if tip_t >= 0.0:
 			tip_t = tip_t + delta if tip_t < Tuning.TIP_S else -1.0
@@ -5811,7 +5899,10 @@ func _process(delta: float) -> void:
 		blur_rect.size = get_viewport_rect().size
 	# D86 smart zoom: closer when slow, further out at speed (smooth)
 	var zk := clampf((speed - 9.0) / 7.0, 0.0, 1.0)
-	view_h = move_toward(view_h, lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk), Tuning.ZOOM_RATE * delta)
+	var zw := lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk)
+	if not calm_on or absf(zw - zoom_goal) > 0.3 or zoom_goal > zw + 0.01 or zk >= 1.0:
+		zoom_goal = zw                     # D163: the zoom rests, then takes one soft step (it used to creep every frame)
+	view_h = move_toward(view_h, zoom_goal, Tuning.ZOOM_RATE * delta * (clampf(absf(zoom_goal - view_h) / 0.12, 0.15, 1.0) if calm_on else 1.0))
 	zoom_kick = move_toward(zoom_kick, Tuning.NEAR_MISS_ZOOM if slowmo_t > 0.0 else 0.0, delta * (0.4 if slowmo_t > 0.0 else 0.2))
 	kick = kick.move_toward(Vector2.ZERO, delta * 60.0)
 	var keep_fx: Array = []
@@ -6480,6 +6571,12 @@ func draw_ground(v: Dictionary, x0: float, x1: float, cap_left := false, cap_rig
 			var a1 := minf(xx + tw, mx1)
 			var src := Rect2(ts.x * (a0 - xx) / tw, 0, ts.x * (a1 - a0) / tw, ts.y)
 			draw_texture_rect_region(tex, wrect(v, a0, top - GROUND_H_M, a1 - a0, GROUND_H_M), src)
+			var ck := calm_k()
+			if ck > 0.01 and wtex.has("ground_calm_" + land):       # D163: the calm copy fades in with the speed
+				var ct: Texture2D = wtex["ground_calm_" + land]
+				var cs := ct.get_size()
+				draw_texture_rect_region(ct, wrect(v, a0, top - GROUND_H_M, a1 - a0, GROUND_H_M),
+					Rect2(cs.x * (a0 - xx) / tw, 0, cs.x * (a1 - a0) / tw, cs.y), Color(1, 1, 1, ck))
 			xx += tw
 	# the ends: only the part with the edge
 	if cap_r_w > 0.0:
@@ -6528,7 +6625,22 @@ func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1) -> void:
 			var al: float = sl[2]
 			var src := Rect2(ts.x * (a0 - xx) / tw, (GROUND_TOP_M - ya) / mpp, ts.x * (a1 - a0) / tw, (ya - yb) / mpp)
 			draw_texture_rect_region(tex, wrect(v, a0, yb, a1 - a0, ya - yb), src, Color(1, 1, 1, al))
+			var ck := calm_k()
+			if ck > 0.01 and wtex.has("ground_calm_" + land):       # D163: the same calm copy, so it still matches the land
+				var ct: Texture2D = wtex["ground_calm_" + land]
+				var cs := ct.get_size()
+				draw_texture_rect_region(ct, wrect(v, a0, yb, a1 - a0, ya - yb),
+					Rect2(cs.x * (a0 - xx) / tw, src.position.y * cs.y / ts.y, cs.x * (a1 - a0) / tw, src.size.y * cs.y / ts.y), Color(1, 1, 1, al * ck))
 		xx += tw
+
+
+var calm_on := true              # D163: calmer ground at speed + steady zoom (dev key X: off / on, to compare)
+
+
+func calm_k() -> float:
+	## D163 owner "my eyes water": at 13 m/s the ground jumps ~25 px per frame, so its small bright details only strobe.
+	## They melt into soft streaks from 8 to 12 m/s; the walls, coins and Gappi stay sharp.
+	return smoothstep(8.0, 12.0, speed) * 0.92 if calm_on else 0.0
 
 
 func coin_frames() -> int:
@@ -6975,14 +7087,23 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 		var face: Color = WALL_FACE.get(mat, WALL_FACE["brick"])
 		draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + d, top + d), w2s(v, x0 + d, top + d)]), face.lightened(0.25))
 		draw_colored_polygon(PackedVector2Array([w2s(v, x0 + w, y0), w2s(v, x0 + w + d, y0 + d), w2s(v, x0 + w + d, top + d), w2s(v, x0 + w, top)]), face.darkened(0.35))
+		if mat == "glass":
+			# D163: a clean glass side: clear blue, lighter toward its far edge, with a bright rim
+			for k in 4:
+				var ga := d * k / 4.0
+				var gb := d * (k + 1) / 4.0
+				var gc := Color(0.36, 0.60, 0.84, 0.66).lerp(Color(0.70, 0.92, 1.0, 0.66), k / 3.0)
+				draw_colored_polygon(PackedVector2Array([w2s(v, x0 + w + ga, y0 + ga), w2s(v, x0 + w + gb, y0 + gb), w2s(v, x0 + w + gb, top + gb), w2s(v, x0 + w + ga, top + ga)]), gc)
+			draw_line(w2s(v, x0 + w + d, y0 + d), w2s(v, x0 + w + d, top + d), Color(0.95, 0.99, 1.0, 0.95), maxf(1.5, 0.025 * ppm), true)
 		# front face: the picture, tiled
 		var spec: Array = WALL_TEX.get(mat, WALL_TEX["brick"])
 		var tex: Texture2D = wtex.get(spec[0])
 		if tex != null:
 			if mat == "glass":
 				# D147 owner: glass 90% solid (was about 47%): a cool glass body under the picture
-				draw_rect(wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), Color(0.5, 0.68, 0.82, 0.78))
+				draw_rect(wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), Color(0.42, 0.66, 0.86, 0.80))
 				draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false)
+				glass_glint(v, x0 - 0.05, x0 + w + 0.05, y0, top)
 			else:
 				tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
 	if dy > 0.0:
@@ -7026,6 +7147,21 @@ const PILLAR_POOL := {             # which pictures each land / material mixes (
 	"wood_purple": ["vine_bloom", "", "", ""],
 }
 var new_walls := Tuning.NEW_WALLS
+
+
+func glass_glint(v: Dictionary, xl: float, xr: float, yb: float, yt: float) -> void:
+	## D163: one big band of light slides down the glass as you come closer (big shapes are all the eye keeps at speed)
+	var near := clampf((xl - px) / 14.0, 0.0, 1.0)
+	var c := lerpf(yb + 0.7, yt + 0.6, near)
+	var sl := (xr - xl) * 0.9
+	for q in [[0.34, 0.20], [0.20, 0.34]]:
+		var hh: float = q[0]
+		var pts := PackedVector2Array([Vector2(xl, c - hh), Vector2(xr, c - hh + sl), Vector2(xr, c + hh + sl), Vector2(xl, c + hh)])
+		var scr := PackedVector2Array()
+		for p in pts:
+			scr.append(w2s(v, p.x, clampf(p.y, yb, yt)))
+		if absf(scr[0].y - scr[3].y) > 2.0 and absf(scr[1].y - scr[2].y) > 2.0:
+			draw_colored_polygon(scr, Color(1, 1, 1, q[1]))
 
 
 func wall_on_land(o: Dictionary) -> bool:
@@ -7192,6 +7328,127 @@ func draw_stuck_over(v: Dictionary) -> void:
 			Rect2(0, wtex["hole_ring"].get_size().y * 0.68, wtex["hole_ring"].get_size().x, wtex["hole_ring"].get_size().y * 0.32))
 
 
+func hole_look() -> int:
+	## D163 owner: Gappi = the soft portal, Gapster (and Gaplord) = the wall snapped open. Both as wide as the wall.
+	return 1 if gappi_form() == 0 else 2
+
+
+func fan(P: PackedVector2Array, C: PackedColorArray, U: PackedVector2Array, I: PackedInt32Array, tex: Texture2D) -> void:
+	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), I, P, C, U, PackedInt32Array(), PackedFloat32Array(), tex.get_rid() if tex != null else RID())
+
+
+func hole_edge(c: Vector2, a: float, b: float, i: int, n: int, e: float) -> Vector2:
+	var an := TAU * i / float(n)
+	return Vector2(c.x + signf(cos(an)) * a * pow(absf(cos(an)), e), c.y + signf(sin(an)) * b * pow(absf(sin(an)), e))
+
+
+func draw_hole_fit(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mod: Color, dark: Color, h: Dictionary, w: float) -> void:
+	if hole_look() == 2:
+		draw_hole_cut(v, xl, xr, yb, yt, mod, dark)
+		return
+	## A: the galaxy ring bent to the wall: it touches both sides of the wall and never sticks out
+	var n := 72
+	var c := Vector2((xl + xr) * 0.5, (yb + yt) * 0.5)
+	var a := (xr - xl) * 0.5
+	var b := (yt - yb) * 0.5
+	var ppm: float = v["ppm"]
+	# the cut in the stone: a soft dark edge just around the hole, so it sits IN the wall (kept inside the wall)
+	for k in 3:
+		var sh := PackedVector2Array()
+		var g := 0.05 - 0.015 * k
+		for i in n:
+			var q := hole_edge(c, a, b + g, i, n, 0.74)
+			sh.append(w2s(v, q.x, q.y))
+		draw_colored_polygon(sh, Color(0.05, 0.02, 0.12, 0.28))
+	var P := PackedVector2Array([w2s(v, c.x, c.y)])
+	var U := PackedVector2Array([Vector2(0.5, 0.5)])
+	var C := PackedColorArray([mod])
+	var I := PackedInt32Array()
+	var th := minf(0.12, b * 0.4)
+	var body := PackedVector2Array()
+	for i in n:
+		var an := TAU * i / float(n)
+		var dir := Vector2(cos(an), -sin(an)) * 0.5
+		var o := hole_edge(c, a, b, i, n, 0.74)
+		var q := hole_edge(c, a - th, b - th * 1.15, i, n, 0.8)
+		P.append(w2s(v, q.x, q.y)); U.append(Vector2(0.5, 0.5) + dir * 0.72); C.append(mod)
+		P.append(w2s(v, o.x, o.y)); U.append(Vector2(0.5, 0.5) + dir * 0.96); C.append(mod)
+		body.append(w2s(v, o.x, o.y))
+		var j := (i + 1) % n
+		I.append_array([0, 1 + i * 2, 1 + j * 2, 1 + i * 2, 2 + i * 2, 2 + j * 2, 1 + i * 2, 2 + j * 2, 1 + j * 2])
+	draw_colored_polygon(body, Color(0.20, 0.10, 0.45) * mod)
+	fan(P, C, U, I, wtex["hole_ring"])
+
+
+func draw_hole_cut(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mod: Color, dark: Color) -> void:
+	## B: the wall snapped open from side to side: broken, curved lips above and below, galaxy light on the cut
+	var n := 22
+	var hgt := yt - yb
+	var arch := minf(0.17, hgt * 0.22)
+	var lip := minf(0.20, hgt * 0.3)
+	var seed_v := xl * 3.7
+	var top := PackedVector2Array()
+	var bot := PackedVector2Array()
+	for i in n + 1:
+		var f := float(i) / n
+		var u := f * 2.0 - 1.0
+		var rough := 0.022 * sin(f * 23.0 + seed_v) + 0.016 * sin(f * 41.0 + seed_v * 2.0)
+		var x := lerpf(xl, xr, f)
+		top.append(Vector2(x, yt - arch * u * u * absf(u) + rough))
+		bot.append(Vector2(x, yb + (arch * u * u * absf(u) - rough if yb > 0.05 else 0.0)))
+	var t := Time.get_ticks_msec() / 1000.0
+	var mid := (yb + yt) * 0.5
+	var vio := Color(0.62, 0.36, 1.0) * mod
+	var blu := Color(0.36, 0.45, 1.0) * mod
+	var hot := Color(0.93, 0.80, 1.0) * mod
+	var rows := [0.0, 0.05, 0.16, 0.45, 1.0]            # from a lip to the middle
+	var cols := [hot, vio, Color(0.25, 0.14, 0.62) * mod, dark.lerp(Color(0.10, 0.06, 0.28) * mod, 0.6), dark]
+	for side in [top, bot]:
+		if side == bot and yb <= 0.05:
+			cols = [Color(0.34, 0.22, 0.75) * mod, Color(0.22, 0.14, 0.55) * mod, Color(0.12, 0.08, 0.32) * mod, dark, dark]
+		var P := PackedVector2Array()
+		var C := PackedColorArray()
+		var I := PackedInt32Array()
+		for r in rows.size():
+			for i in n + 1:
+				var e: Vector2 = side[i]
+				P.append(w2s(v, e.x, lerpf(e.y, mid, rows[r])))
+				var sw := 0.5 + 0.5 * sin(float(i) * 0.55 + t * 3.0 + r)
+				C.append((cols[r] as Color).lerp(blu, 0.35 * sw if r in [1, 2] else 0.0))
+		for r in rows.size() - 1:
+			for i in n:
+				var q := r * (n + 1) + i
+				I.append_array([q, q + 1, q + n + 2, q, q + n + 2, q + n + 1])
+		fan(P, C, PackedVector2Array(), I, null)
+	# stars inside
+	for i in 9:
+		var fx2 := fposmod(sin(float(i) * 12.9 + seed_v) * 43.7, 1.0)
+		var fy := fposmod(sin(float(i) * 78.2 + seed_v) * 15.3, 1.0)
+		var tw := 0.35 + 0.65 * absf(sin(t * 2.0 + i))
+		draw_circle(w2s(v, lerpf(xl + 0.08, xr - 0.08, fx2), lerpf(yb + 0.15, yt - lip, fy)), (0.006 + 0.006 * fx2) * float(v["ppm"]), Color(0.85, 0.85, 1.0, 0.8 * tw))
+	# the open sides: soft light that fades toward the middle of the wall
+	for sd in [[xl, 1.0], [xr, -1.0]]:
+		var P2 := PackedVector2Array()
+		var C2 := PackedColorArray()
+		for r in [[0.0, 0.75], [0.025, 0.35], [0.12, 0.0]]:
+			var x2: float = float(sd[0]) + float(sd[1]) * float(r[0])
+			var e0: Vector2 = top[0] if sd[1] > 0.0 else top[n]
+			var e1: Vector2 = bot[0] if sd[1] > 0.0 else bot[n]
+			P2.append(w2s(v, x2, e0.y)); C2.append(Color(vio.r, vio.g, vio.b, r[1]))
+			P2.append(w2s(v, x2, e1.y)); C2.append(Color(vio.r, vio.g, vio.b, r[1]))
+		fan(P2, C2, PackedVector2Array(), PackedInt32Array([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]), null)
+	# the bright broken edge
+	var ls := PackedVector2Array()
+	for e in top: ls.append(w2s(v, e.x, e.y))
+	draw_polyline(ls, Color(vio.r, vio.g, vio.b, 0.45), 0.05 * float(v["ppm"]), true)
+	draw_polyline(ls, hot, 0.018 * float(v["ppm"]), true)
+	if yb > 0.05:
+		ls.clear()
+		for e in bot: ls.append(w2s(v, e.x, e.y))
+		draw_polyline(ls, Color(vio.r, vio.g, vio.b, 0.45), 0.05 * float(v["ppm"]), true)
+		draw_polyline(ls, hot, 0.018 * float(v["ppm"]), true)
+
+
 func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 	## D80: opening = the swirl growing; open = the galaxy ring (wide walls: a tunnel with a ring at
 	## each end); closing = the ring turns orange-red like heat while it shrinks. The picture is the
@@ -7224,6 +7481,9 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 	var d := WALL_DEPTH_M
 	# D88 owner: no square: thin walls get a dark oval inside the ring, wide walls only the round tunnel
 	var dark := Color(0.03, 0.02, 0.07).lerp(Color(0.25, 0.06, 0.02), heat)
+	if wtex.has("hole_ring") and (w <= 1.0 or hole_look() == 2):
+		draw_hole_fit(v, x0 - (0.05 if o["mat"] == "glass" else 0.0), x0 + w + d, band.x, band.y, mod, dark, h, w)
+		return
 	if w <= 1.0 or not wtex.has("hole_tunnel"):
 		var ov := PackedVector2Array()
 		for i in 32:
