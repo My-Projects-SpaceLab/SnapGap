@@ -4,7 +4,7 @@
 **How we work (owner rules):** simple short English. Change only what is asked; ask first when unsure.
 Never remove things without asking; keep originals (make new files). Check every change with screenshots
 (zoom in), no blind coding. Commit as Yugen
-(`git -c user.name=Yugen -c user.email=yugen@users.noreply.github.com commit`), no AI names, push to
+(`git -c user.name=varalaakshay-arch -c user.email=274014343+varalaakshay-arch@users.noreply.github.com commit` (owner, 2026-12-25; before: Yugen)), no AI names, push to
 the branch the owner names (D149 chat: `claude/stoic-faraday-88w6qu`), then give the 4 Windows update commands (each in its own block):
 `git stash` / `git fetch origin BRANCH` / `git reset --hard origin/BRANCH` / `git log --oneline -1`.
 Lines never insult who someone is, never name a specific obstacle, never claim what the game cannot prove.
