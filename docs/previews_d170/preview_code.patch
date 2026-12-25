@@ -1,6 +1,6 @@
 --- a/game/scripts/main.gd
 +++ b/game/scripts/main.gd
-@@ -7454,6 +7454,124 @@
+@@ -7454,6 +7454,202 @@
  		draw_circle(p, rr, Color(0.96, 0.93, 1.0, 0.85 * tw))
  
  
@@ -122,13 +122,94 @@
 +	rim_only(v, xr - rx * 2.0, xr, yb, yt, mod)
 +
 +
++func draw_cut_link(v: Dictionary, xl: float, xr: float, rx: float, yb: float, yt: float, mod: Color, dark: Color, h: Dictionary, st: int) -> void:
++	## the part between the two rings, made like Gapster's snapped hole: bright lip on top, violet glow at the bottom,
++	## a calm dark middle with small stars. st 1 broken lip, 2 smooth lip, 3 broken lip above AND below, 4 one opening, rings stand in it
++	var ppm: float = v["ppm"]
++	var t := Time.get_ticks_msec() / 1000.0
++	var x0 := xl + rx
++	var x1 := xr - rx
++	if st == 4:
++		x0 = xl
++		x1 = xr
++	var hb := yt - yb
++	var n := maxi(int((x1 - x0) / 0.06), 12)
++	var jag := 0.0 if st == 2 else 1.0
++	var sd := xl * 3.7
++	var top := PackedVector2Array()
++	var bot := PackedVector2Array()
++	for i in n + 1:
++		var f := float(i) / n
++		var u := f * 2.0 - 1.0
++		var x := lerpf(x0, x1, f)
++		var rough := jag * (0.024 * sin(x * 21.0 + sd) + 0.018 * sin(x * 39.0 + sd * 2.0) + 0.012 * sin(x * 9.0 + sd))
++		var dip := 0.07 * (1.0 - u * u) if st != 4 else 0.13 * pow(absf(u), 5.0)      # 1-3: a hair lower between the rings; 4: like Gapster
++		top.append(Vector2(x, yt - 0.02 - dip + rough))
++		bot.append(Vector2(x, yb + (dip * 0.8 - rough if (st == 3 or yb > 0.05) else 0.0)))
++	var mid := (yb + yt) * 0.5
++	var hot := Color(0.93, 0.80, 1.0) * mod
++	var vio := Color(0.62, 0.36, 1.0) * mod
++	var blu := Color(0.36, 0.45, 1.0) * mod
++	var rows := [0.0, 0.05, 0.18, 0.5, 1.0]
++	for side in [top, bot]:
++		var lipped: bool = side == top or st == 3 or yb > 0.05
++		var cols := [hot, vio, Color(0.27, 0.15, 0.66) * mod, Color(0.09, 0.055, 0.26) * mod, Color(0.035, 0.02, 0.11) * mod]
++		if not lipped:
++			cols = [Color(0.42, 0.28, 0.92) * mod, Color(0.33, 0.21, 0.78) * mod, Color(0.20, 0.13, 0.52) * mod, Color(0.08, 0.05, 0.23) * mod, Color(0.035, 0.02, 0.11) * mod]
++		var P := PackedVector2Array()
++		var C := PackedColorArray()
++		var I := PackedInt32Array()
++		for q in rows.size():
++			for i in n + 1:
++				var e: Vector2 = side[i]
++				P.append(w2s(v, e.x, lerpf(e.y, mid, rows[q])))
++				var sw := 0.5 + 0.5 * sin(e.x * 5.0 + q * 0.8)
++				C.append((cols[q] as Color).lerp(blu, 0.30 * sw if q in [1, 2] else 0.0))
++		for q in rows.size() - 1:
++			for i in n:
++				var a := q * (n + 1) + i
++				I.append_array([a, a + 1, a + n + 2, a, a + n + 2, a + n + 1])
++		fan(P, C, PackedVector2Array(), I, null)
++		if lipped:
++			var ls := PackedVector2Array()
++			for e in side: ls.append(w2s(v, e.x, e.y))
++			draw_polyline(ls, Color(vio.r, vio.g, vio.b, 0.45), 0.055 * ppm, true)
++			draw_polyline(ls, hot, 0.018 * ppm, true)
++	if st == 4:
++		for sdx in [[xl, 1.0], [xr, -1.0]]:
++			var P2 := PackedVector2Array()
++			var C2 := PackedColorArray()
++			for q in [[0.0, 0.8], [0.03, 0.35], [0.14, 0.0]]:
++				var x2: float = float(sdx[0]) + float(sdx[1]) * float(q[0])
++				var e0: Vector2 = top[0] if sdx[1] > 0.0 else top[n]
++				var e1: Vector2 = bot[0] if sdx[1] > 0.0 else bot[n]
++				P2.append(w2s(v, x2, e0.y)); C2.append(Color(vio.r, vio.g, vio.b, q[1]))
++				P2.append(w2s(v, x2, e1.y)); C2.append(Color(vio.r, vio.g, vio.b, q[1]))
++			fan(P2, C2, PackedVector2Array(), PackedInt32Array([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]), null)
++	for i in int((x1 - x0) * 6.0):
++		var fx2 := fposmod(sin(float(i) * 12.9 + sd) * 43.7, 1.0)
++		var fy := fposmod(sin(float(i) * 78.2 + sd) * 15.3, 1.0)
++		var tw := 0.35 + 0.65 * absf(sin(t * 2.0 + i))
++		draw_circle(w2s(v, lerpf(x0 + 0.05, x1 - 0.05, fx2), lerpf(yb + 0.15, yt - 0.25, fy)), (0.006 + 0.008 * fx2) * ppm, Color(0.90, 0.88, 1.0, 0.85 * tw))
++	if st == 4:
++		var ins := 0.10
++		rim_only(v, xl + ins, xl + ins + rx * 2.0, yb, yt - 0.10, mod)
++		rim_only(v, xr - ins - rx * 2.0, xr - ins, yb, yt - 0.10, mod)
++	else:
++		draw_hole_fit(v, xl, xl + rx * 2.0, yb, yt, mod, dark, h, 0.5)
++		draw_hole_fit(v, xr - rx * 2.0, xr, yb, yt, mod, dark, h, 0.5)
++
++
  func hole_look() -> int:
  	## D163 owner: Gappi = the soft portal, Gapster (and Gaplord) = the wall snapped open. Both as wide as the wall.
  	return 1 if gappi_form() == 0 else 2
-@@ -7616,6 +7734,9 @@
+@@ -7616,6 +7812,12 @@
  			var an := TAU * i / 32.0
  			ov.append(w2s(v, x0 + (w + d) * 0.5 + cos(an) * (w + d) * 0.5, cy + sin(an) * hb * 0.5))
  		draw_colored_polygon(ov, dark)
++	if w > 1.0 and pv_c > 10:
++		draw_cut_link(v, x0, x0 + w + d, (0.5 + d) * 0.5, band.x, band.y, mod, dark, h, pv_c - 10)
++		return
 +	if w > 1.0 and pv_c > 0:
 +		draw_glow_link(v, x0, x0 + w + d, (0.5 + d) * 0.5, band.x, band.y, mod)      # the ends as wide as a small wall's ring
 +		return

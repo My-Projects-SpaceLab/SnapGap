@@ -947,3 +947,6 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Preview `docs/previews_d170/` (code: `preview_code.patch`): the rings are as wide as a small wall's ring and clear inside; the glow
   flows between them with a soft waist and melts into the stone. A = streams of blue / pink light, B = glow at the edges, deep
   violet middle. Gapster's wide hole is not touched. Drawing only: hole size and hits are the same.
+- D170, round 2 (owner: no flowing glow, connect it like Gapster): `gappi_wide_link_1_to_4.png`. Both ends = the small walls' ring; the
+  link = Gapster's look: 1 broken bright edge on top + glow at the bottom, 2 smooth edge, 3 broken edge above and below, 4 one
+  opening with the rings standing in it. Code: `draw_cut_link` in `preview_code.patch` (`pv_c` 11..14). Not in the game yet.
