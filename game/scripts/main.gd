@@ -1702,7 +1702,7 @@ func _input(event: InputEvent) -> void:
 					retry()
 			else:
 				begin()
-		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_X, KEY_F10, KEY_F9]:
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_X, KEY_Y, KEY_F11, KEY_F10, KEY_F9]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
