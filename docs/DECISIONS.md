@@ -971,3 +971,21 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Tested on one recorded run + one badge card with the exact frame of every sound: `docs/previews_d172/` (old and new on the same
   picture). Covered by other sounds: 0-5%. Found: today's game peaks at 1.22 (over 1.0 = crackle) when Perfect + New Best play
   together; a limiter on the master bus would fix it (ask the owner).
+
+## D173 (2026-12-25): the whole sound set + the DJ song change, TEST on editor key 2 (off for players)
+- Owner: natural, clear, sharp, unique sounds for Gappi (hit, gap, dizzy), badges and celebrations; twist the existing ones to premium
+  too; a pleasant change between songs (slow down, drop, rise); after a crash the song starts slow, not with quick drums.
+- Key 2 = old / new, any time (home, run, card). The old "key 2 = stage 2" is now Shift+2. Only in the editor; the test files
+  (`game/sound/test/`) are left out of every export. Players hear no change.
+- Sounds: `tools/make_sounds_d173.py`, 50 sounds + 2 for the song change, cut from free CC0 packs, no code-made tones. One family: plucked
+  string + glass + steel drum + wood + a snap. All tuned to D (songs 1-3; only D E G A, so minor and major both fit); Madness and Sunny:
+  the sounds move to the song's key. Stereo, shorter than the old ones, same loudness as the old one they replace. Hits have more middle:
+  on a phone speaker the old bonk, crush, snap and landing were almost gone (6 to 13 dB more now).
+- Surprise badge: the game's own move: pulled backwards into a gap, a breath of nothing, SNAP, it opens (0.44 s = the badge has popped in).
+- Songs (`dj_update` in main.gd): new land = the old song slows like a record and sinks, the new one starts slow in its own calm
+  build-up, a soft rise, its beat drops ~5 s after the border. Crash = slows and sinks (1.5 s), then song 1's calm opening under the card.
+  Play again = song 1's build-up from 55% speed to normal in 2 s, the beat ~4.5 s in; it has two build-ups, they take turns.
+  Madness = spins up, bursts in. Extra life = the run's song winds up again. From Home: song 1 just goes on.
+- With the test on, a limiter on the master keeps the peak at -0.5 dB (no crackle when Perfect + New Best play together).
+- Checked: 27 interface checks, music test, key 2 in 12 situations, recorded runs. Claude measures sound but cannot hear it: the owner decides.
+- Preview: `docs/previews_d173/` (1 = every sound now / new, 2 = the song changes in a real run). Tool: `-- --soundshow=retry|land2|land3|madness`.
