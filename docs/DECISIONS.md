@@ -1053,3 +1053,12 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Web check (CrazyGames + Poki builds, Chromium, computer + phone size): both build, start and play. **Sound: silent in the test browser** in Godot's default web sound mode
   ("sample"), the build from before D163 too. With `audio/general/default_playback_type.web=0` ("stream") the sound comes out (also the muffle and the limiter then work on the web).
   Risk of "stream": it can stutter on slow phones. Not changed yet: first the owner says if the live web version has sound.
+
+## D182 (2026-12-25): itch.io version (play only) + web sound
+- Owner: the itch version is only for playing. `play_only()` (portal "itch"): no ads and no ad buttons (as before), and now no Special Packs / Crystals tabs, no "+" on the coin and
+  crystal chips. Coins, crystals, power-ups, skins and badges are earned by playing as always. On phones the first tap asks for full screen + landscape; on a computer itch has its button.
+- Web sound: `audio/general/default_playback_type.web=0` ("stream") for all web builds (itch, CrazyGames, Poki). Measured in Chromium: loudest 0.70, was 0.00.
+  To watch: stutter on slow phones.
+- Ready file: `itch/SnapGap_itch.zip` (56 MB; how to upload: `itch/README.md`). Played in a frame like itch's, computer + phone size: starts, plays, sound, pause, saves,
+  0 outside connections. Checking tool on the PC: `-- --portal=itch`.
+- Each new zip adds ~56 MB to git for good: only put a new one in for a real update.

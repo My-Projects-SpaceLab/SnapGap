@@ -1819,9 +1819,11 @@ func jump_held() -> bool:
 func try_landscape() -> void:
 	## mobile web (not on a portal): ask the browser for fullscreen + landscape on the first tap.
 	## Android Chrome allows it; iPhone Safari does not (it keeps the "turn your phone" screen).
-	if landscape_tried or not OS.has_feature("web") or (ads != null and ads.portal() != ""):
+	if landscape_tried or not OS.has_feature("web") or (ads != null and not ads.portal() in ["", "itch"]):
 		return
 	landscape_tried = true
+	if ads != null and ads.portal() == "itch" and not bool(JavaScriptBridge.eval("matchMedia('(pointer: coarse)').matches")):
+		return                           # D182: on a computer itch has its own full-screen button
 	JavaScriptBridge.eval("try{var d=document.documentElement;(d.requestFullscreen?d.requestFullscreen():Promise.reject()).then(function(){return screen.orientation.lock('landscape');}).catch(function(){});}catch(e){}")
 
 
@@ -2146,7 +2148,7 @@ func news_on() -> bool:
 func rail_tabs() -> Array:
 	match rail_page():
 		"shop":
-			return ["Power-ups", "Special Packs", "Crystals"]
+			return ["Power-ups"] if play_only() else ["Power-ups", "Special Packs", "Crystals"]
 		"skins":
 			var t := []
 			for f in Tuning.FORMS:
@@ -2440,7 +2442,7 @@ func rail_pick_tab(i: int) -> void:
 		_:
 			if state == "packs":
 				state = "shop"
-			rail_tab[rail_page()] = i
+			rail_tab[rail_page()] = mini(i, maxi(rail_tabs().size() - 1, 0))
 
 
 func rail_act() -> void:
@@ -2848,6 +2850,11 @@ func ui_press(id: String) -> void:
 			btn_jump = BTN_JUMP_DEFAULT
 			btn_throw = BTN_THROW_DEFAULT
 			btn_alpha = 0.8
+
+
+func play_only() -> bool:
+	## D182 owner: the itch.io version is only for playing: no ads, no packs, nothing about real money
+	return ads != null and ads.portal() == "itch"
 
 
 func ads_ok() -> bool:

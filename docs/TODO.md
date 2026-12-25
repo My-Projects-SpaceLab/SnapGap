@@ -17,8 +17,7 @@ sounds and song.
 change stay old. Do not make new sounds unless the owner asks. Everything not used is in `archive/sounds/` (D178).
 - [x] Perfect + New Best crackle: fixed (D181).
 
-**WEB SOUND, check first (D181):** the web build is silent in the test browser; owner: is there sound in a real browser? If not: set
-`audio/general/default_playback_type.web=0` and test on a phone browser.
+**WEB SOUND: fixed (D182), owner checks on itch (laptop + phone browser): sound there? stutter?**
 **Owner's picks done (D181):** camera even, view width unchanged, gold ring only at 10 / 30 Perfects + new best.
 **Speed / blur, answered:** the pictures are sharp; the blur is walls moving ~25 px a frame on a 60 Hz screen. Top speed is 16 m/s
 (15 at 3,000 m). The background stays slow (the owner slowed it on purpose).
@@ -73,10 +72,10 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 3. [x] (D181: ring only at 10 / 30 / new best; copies off) **Perfect trail:** keep it off for release, or on? (now off; F3 dev mode shows it; `COMBO_TRAIL` in tuning.gd)
 4. [x] (D181) **Clean-up:** zip / move the files listed in `docs/CLEANUP_NOTES.md` ("D161 additions"); add `sound_lab/*`
    to the web exports' exclude filter.
-5. [ ] (D181: builds and plays; SOUND to solve) **Web build check** (CrazyGames + Poki exports), on a phone browser too.
+5. [ ] (D181 / D182: builds, plays, sound fixed; owner to hear it in a real browser) **Web build check** (CrazyGames + Poki exports), on a phone browser too.
 6. [ ] **Store screenshots** (5-6 clean ones) + a 15-30 s gameplay video.
 7. [ ] **CrazyGames:** upload the new build as an update.
-8. [ ] **itch.io:** free test page (web zip).
+8. [ ] **itch.io:** zip ready (`itch/SnapGap_itch.zip`, D182): owner uploads it as a draft and tests.
 9. [ ] **Poki:** apply; check their exclusivity rule first.
 10. [ ] **Google Play:** closed test, 12 testers for 14 days (start early: slowest step), then Production.
 11. [ ] **AdMob:** `MODE` to "live", GDPR + US-states messages, app-ads.txt, link the app once it is on Play.

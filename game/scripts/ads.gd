@@ -165,7 +165,7 @@ func ads_ok() -> bool:
 	if _ads_ok == null:
 		_ads_ok = true
 		if portal() != "":
-			_ads_ok = bool(JavaScriptBridge.eval("window.snapPortal.adsAllowed !== false"))
+			_ads_ok = bool(JavaScriptBridge.eval("window.snapPortal.adsAllowed !== false")) if OS.has_feature("web") else false
 	return _ads_ok
 
 
@@ -174,6 +174,8 @@ func portal() -> String:
 	if _portal == "" and OS.has_feature("web"):
 		var n = JavaScriptBridge.eval("window.snapPortal ? window.snapPortal.name : ''")
 		_portal = String(n) if n != null else ""
+	elif _portal == "" and OS.has_feature("editor") and OS.get_cmdline_user_args().has("--portal=itch"):
+		_portal = "itch"          # D182 checking tool: the itch version on the PC
 	return _portal
 
 
@@ -216,6 +218,8 @@ func portal_save(text: String) -> void:
 
 
 func _web_events(delta: float) -> void:
+	if not OS.has_feature("web"):
+		return
 	# D114: the account's save, once the SDK is ready
 	if not _data_checked and bool(JavaScriptBridge.eval("!!(window.snapPortal && window.snapPortal.dataReady)")):
 		_data_checked = true

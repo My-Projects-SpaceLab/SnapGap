@@ -1589,14 +1589,16 @@ func draw_top_bar(t: float) -> void:
 	chip(cr)
 	crystal(Vector2(cr.position.x + 22, cy), 22)
 	txt(_num(m.items), Vector2(cr.position.x + 40, cy), 22, 6, Color.WHITE, "l")
-	plus_dot(Vector2(cr.end.x - 20, cy), VIOLET)
+	if not m.play_only():
+		plus_dot(Vector2(cr.end.x - 20, cy), VIOLET)
 	var kr: Rect2 = tc["coins"]
 	chip(kr)
 	var shown = _roll_coins()
 	var pop = clampf(coin_pop, 0.0, 1.0)
 	coin(Vector2(kr.position.x + 24, cy), 28 * (1.0 + 0.25 * pop))
 	txt(_num(int(shown)), Vector2(kr.position.x + 44, cy), int(22 * (1.0 + 0.18 * pop)), 6, Color.WHITE.lerp(GOLD, pop), "l")
-	plus_dot(Vector2(kr.end.x - 20, cy), Color(0.85, 0.62, 0.15))
+	if not m.play_only():
+		plus_dot(Vector2(kr.end.x - 20, cy), Color(0.85, 0.62, 0.15))
 	if coin_gain_t > 0.0:
 		var a = clampf(coin_gain_t, 0.0, 1.0)
 		txt("+%s" % _num(coin_gain), Vector2(kr.get_center().x, kr.end.y + 44 - (1.4 - coin_gain_t) * 30.0), 22, 6, Color(GOLD.r, GOLD.g, GOLD.b, a))
