@@ -775,8 +775,6 @@ const MUSIC_FADE_S := 3.5       # D160 owner: a slow, soft crossfade between two
 const MUSIC_FADE_QUICK_S := 3.5  # D160 owner: Play again / Home: the same slow fade too (D159 was 0.3: too fast)
 # D146 owner: every run starts its music fresh from "run_start" (where the full beat comes in),
 # like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
-# D163: the new short sounds + Gappi's voice. false until the owner has tried them in a run (editor key V)
-const NEW_SOUNDS := false
 const GAPPI_SOUNDS := true       # D177 owner yes: Gappi's own hit, dizzy and fall sounds (Gapster / Gaplord: the deeper ones)
 # D166: camera: 0 whole pixels (D151), 1 smooth, 2 even steps. The owner picks after a test on laptop + phone (F9)
 const CAM_MODE := 0

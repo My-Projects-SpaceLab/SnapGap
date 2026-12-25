@@ -14,8 +14,8 @@ Ground line fixed on screen while zooming. Power-ups never at a wall. New clear 
 sounds and song.
 
 **SOUNDS: DONE (D177, owner's final pick, in the game):** Gappi's hit, dizzy, fall + the better badge sounds. All other sounds and the song
-change stay old. Do not make new sounds unless the owner asks. Tests still in the project, off: key V, key 2 (`game/sound/test/`): ask before deleting.
-Known: Perfect + New Best together go over the limit (peak 1.22, small crackle): a limiter on the master bus fixes it (not asked yet).
+change stay old. Do not make new sounds unless the owner asks. Everything not used is in `archive/sounds/` (D178).
+- [ ] Known: Perfect + New Best together go over the limit (peak 1.22, small crackle): a limiter on the master bus fixes it (asked, no answer yet).
 
 **Waiting for the owner's yes / no:** camera way (editor key F9: now / smooth / even; even suggested), zoom out +5% at 1,500 m and
 +5% at 2,500 m (`ZOOM_STEPS`, off), Perfect trail on / off for release.
@@ -59,7 +59,7 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 ## BEFORE LIVE: the work, in order (D161, 2026-12-19). Older lists below are history.
 
 **New (D163, 2026-12-25):**
-- [ ] D163: owner tries the new sounds in a run (editor key V) and the calm ground (key X), then says yes / no for each.
+- [x] D163: new sounds: done (D177). Calm ground: off (D164).
 - [ ] Share the replay as a real VIDEO file (mp4 with sound + link), not a text. Android: the phone's own video encoder, saved to the gallery, then the share menu (needs the owner's phone to test). Web: the browser's recorder (itch; check what CrazyGames / Poki allow). iPhone: with the iPhone build. Template stays as it is for now (owner changes it later).
 - [ ] 120 Hz on phones that have it (needs the owner's phone to test).
 

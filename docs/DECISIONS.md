@@ -1011,3 +1011,8 @@ Master    from  7000 m  [29, 53, 77, 94]
 - ON: Gappi's own hit, dizzy and fall (the key V ones, D174 volumes; `GAPPI_SOUNDS` in tuning.gd; Gapster / Gaplord use their deeper ones).
 - Surprise badges: "2 better" (D175) for Rare, Epic, Legendary, Funny. The old files are kept in `art_source/sound_old/`. Common: unchanged.
 - Everything else stays OLD: all other sounds and the song change. Off: happy, the 2 glass sounds (key V), the extra badge pop, all of key 2 (D173), D176.
+
+## D178 (2026-12-25): unused sounds archived
+- Owner: put everything that is off in the archive. Moved to `archive/sounds/` (list in its README): the 5 unused game sounds, the key 2 set, all
+  sound previews, preview videos (D172-D176) and their tools. Older notes name the old places (`docs/sound_previews/`, `docs/previews_d17x/`).
+- The test keys V and 2 are out of the game (code kept as a patch there); key 2 = stage 2 again. What players hear is the same as D177.

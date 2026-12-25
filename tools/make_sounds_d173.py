@@ -1,4 +1,4 @@
-"""D173: the whole sound set again, for the test on editor key 2 (NOT for players yet).
+"""D173: the whole sound set again, a test the owner said no to (kept in archive/sounds/key2_set). Still needed: make_badges_d175.py uses its tools.
 Cut from free sound packs (CC0: art_source/sounds_cc0/), no code-made tones: plucked strings, steel drum, glass, wood, snap,
 soft body thumps, a crowd and a party popper. One family: glass + string + wood, all tuned to D (the key of songs 1-3; only
 D E G A are used, so they fit the minor songs and the major one). Stereo. Loudness = the same as the old sound it stands for.
@@ -15,7 +15,7 @@ from scipy.signal import butter, fftconvolve, resample_poly, sosfilt, sosfiltfil
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "art_source", "sounds_cc0")
 OLD = os.path.join(HERE, "..", "game", "sound", "sfx")
-OUT = os.path.join(HERE, "..", "game", "sound", "test")
+OUT = os.path.join(HERE, "..", "archive", "sounds", "key2_set")
 PACKS = sys.argv[1] if len(sys.argv) > 1 else ""
 SR = 44100
 UP = 4

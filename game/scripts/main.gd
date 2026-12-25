@@ -404,10 +404,6 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--musictest"):
 		music_test.call_deferred()
 		return
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--soundshow="):
-			sound_show.call_deferred(a.substr(12))
-			return
 	if OS.get_cmdline_user_args().has("--uitest"):
 		ui_test.call_deferred()
 		return
@@ -448,59 +444,6 @@ func _ready() -> void:
 	if test_tpl.is_empty():
 		prog.new_day_check(best_m)    # D99: a new day: streak, today's challenges (D142: the coins come from the daily calendar)
 		write_save()
-
-
-func sound_show(part: String) -> void:
-	## D173 checking tool: godot --write-movie x.avi -- --soundshow=retry|land2|land3|madness[,old]  plays one song change
-	## with the key 2 test on (or the old way with ,old); prints what happens when, then quits
-	tutorial_done = true
-	bot_skill = Tuning.SKILLS.size() - 1
-	prog.queue.clear()
-	daily_day = Time.get_date_string_from_system()
-	best_m = 9000.0
-	music_vol = 0.7
-	set_sound_test(not part.contains(",old"))
-	msg_t = 0.0
-	state = "ready"
-	var t0 := Engine.get_process_frames()
-	var step := func(label: String, sec: float) -> void:
-		print("SHOW %.2f %s" % [float(Engine.get_process_frames() - t0) * get_process_delta_time(), label])
-		var t := 0.0
-		while t < sec:
-			await get_tree().process_frame
-			t += get_process_delta_time()
-			if int(t * 4.0) != int((t - get_process_delta_time()) * 4.0):
-				var o := ""
-				for i in 2:
-					var p: AudioStreamPlayer = mus_players[i]
-					o += "  %s%s %5.1fs x%.2f vol %.2f cut %5.0f" % ["*" if i == mus_front else " ", mus_ids[i] if p.playing else "-", p.get_playback_position(), p.pitch_scale, mus_k[i], (song_lp[i] as AudioEffectLowPassFilter).cutoff_hz]
-				print("   %.2f %s %s %dm%s" % [float(Engine.get_process_frames() - t0) * get_process_delta_time(), state, dj_key, int(run_m()), o])
-	bot_on = true
-	if part.begins_with("retry"):
-		await step.call("HOME", 3.0)
-		bot_on = true
-		start_run()
-		await step.call("PLAY: song 1 goes on", 5.0)
-		bot_on = false
-		die("BONK", null)
-		await step.call("CRASH: the song slows down and sinks", 1.5)
-		await step.call("CARD: calm and slow", 4.0)
-		start_run()
-		bot_on = true
-		await step.call("PLAY AGAIN: starts slow, speeds up, then the beat", 10.0)
-	elif part.begins_with("land"):
-		start_at_m(1680.0 if part.begins_with("land2") else 3470.0)
-		next_gauntlet_m = 1.0e9
-		await step.call("SONG %s" % ("1" if part.begins_with("land2") else "2"), 5.5)
-		await step.call("NEW LAND: song %s slows and sinks, song %s rises, then its beat" % (["1", "2"] if part.begins_with("land2") else ["2", "3"]), 16.0)
-	else:
-		start_at_m(300.0)
-		next_gauntlet_m = 1.0e9
-		await step.call("SONG 1", 6.0)
-		madness_t = 6.0
-		await step.call("MADNESS", 6.0)
-		await step.call("MADNESS OVER", 5.0)
-	get_tree().quit()
 
 
 func music_test() -> void:
@@ -1668,9 +1611,7 @@ func _input(event: InputEvent) -> void:
 					retry()
 			else:
 				begin()
-		elif code == KEY_2 and k.pressed and not k.shift_pressed and dev_ok():
-			set_sound_test(not snd_test)        # D173 dev: the new sound set + the new song change, off / on (Shift+2 = stage 2)
-		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_V, KEY_X, KEY_F10, KEY_F9]:
+		elif not dev_ok() and code in [KEY_0, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_B, KEY_N, KEY_M, KEY_F3, KEY_H, KEY_J, KEY_K, KEY_L, KEY_G, KEY_T, KEY_I, KEY_O, KEY_U, KEY_P, KEY_X, KEY_F10, KEY_F9]:
 			pass                            # D117: test keys are off in exported builds (players)
 		elif k.pressed and code >= KEY_0 and code <= KEY_9 and state in ["ready", "dead"]:
 			# test shortcut: start the run at stage 1..9 (0 = the sea)
@@ -1699,9 +1640,6 @@ func _input(event: InputEvent) -> void:
 		elif code == KEY_X and k.pressed:
 			calm_on = not calm_on               # D163 dev: the calm ground + steady zoom, off / on
 			say("CALM GROUND: " + ("ON" if calm_on else "OFF"), Color(0.6, 1.0, 0.8))
-		elif code == KEY_V and k.pressed:
-			voice_on = not voice_on             # D163 dev: try the new short sounds + Gappi's voice in a real run
-			say("NEW SOUNDS: " + ("ON" if voice_on else "OFF"), Color(0.6, 1.0, 0.8))
 		elif code == KEY_I and k.pressed:
 			music_fresh = not music_fresh    # D146 dev: compare music modes
 			say("MUSIC: " + ("FRESH EACH RUN" if music_fresh else "GOES ON"), Color(0.6, 1.0, 0.8))
@@ -3442,7 +3380,6 @@ func step(dt: float) -> void:
 		popup(px + 3.0, 2.8, "NEW BEST!", Color(0.5, 1.0, 0.6), 46, true)
 		haptic(Tuning.HAPTIC_BEST)
 		play("new_best" if sfx.has("new_best") else "bullseye", 1.0 if sfx.has("new_best") else 1.2)
-		voice("happy", 0.5, -9.0)
 	if batch_on and run_m() > batch_cap:
 		batch_record()
 		return
@@ -3921,10 +3858,7 @@ func reward_sound(q: Dictionary) -> void:
 	var tier: String = String(q.get("tier", "common"))
 	var snd: String = {"common": "badge_common", "rare": "badge_rare", "epic": "badge_epic",
 		"legendary": "badge_legend", "funny": "badge_funny"}.get(tier, "badge_common")
-	if snd_test and sfx.has("badge_pop") and tier != "common" and sfx.has(snd):
-		play("badge_pop", 1.0, -3.0)         # D163: a surprise badge: sucked into a hole, silence, POP (as the badge lands)
-		later.append([0.44, snd, 1.0, -7.0])
-	elif sfx.has(snd):
+	if sfx.has(snd):
 		play(snd, 1.0, -3.0)
 	else:
 		play("unlock" if sfx.has("unlock") else "bullseye")
@@ -4242,10 +4176,7 @@ func do_throw() -> void:
 	burst(o["x"], hy, Color(0.75, 0.4, 1.0), 12, 3.0)   # hole opens with a purple ripple
 	if o["mat"] == "glass":
 		burst(o["x"], hy, Color(0.7, 0.9, 1.0), 6, 2.0)     # a clean cut, not a blast
-		if voice_on and sfx.has("glass_open"):
-			play("glass_open", 1.0, -9.0)
-		else:
-			play("fizz", 1.6)
+		play("fizz", 1.6)
 
 	var py: float = hy + 1.3
 	var mult := Tuning.FEVER_POINTS if (fever_t > 0.0 or power_t.has("double")) else 1   # double = score x2
@@ -4649,9 +4580,9 @@ func die(cause: String, o) -> void:
 	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, )
 	later.clear()                      # no happy sound after a crash
 	var ds := death_sound(cause)
-	play("glass_break2" if ds == "glass_break" and voice_on and sfx.has("glass_break2") else ds, 1.0, -6.0 if ds == "fall" and (voice_on or Tuning.GAPPI_SOUNDS) else 0.0)   # D174: the game's fall steps back for Gappi's
+	play(ds, 1.0, -6.0 if ds == "fall" and Tuning.GAPPI_SOUNDS else 0.0)   # D174: the game's fall steps back for Gappi's
 	if ds == "fall":
-		voice("fall", 0.02, -2.0)       # D174 (was -9: hidden under the game's fall sound)
+		voice("fall", 0.02, -2.0)
 	elif not tutorial:
 		if ds != "splash":
 			voice("hit", 0.07, -8.0)
@@ -5685,8 +5616,7 @@ func build_sounds() -> void:
 			"crystal", "power_up", "shield_on", "shield_break", "spring", "crumble", "drop_wall", "glass_break",
 			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back",
 			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny", "line_clank", "line_ping",
-			"glass_open", "glass_break2", "badge_pop", "gappi_hit", "gappi_dizzy", "gappi_fall", "gappi_happy",
-			"gapster_hit", "gapster_dizzy", "gapster_fall", "gapster_happy"]:
+			"gappi_hit", "gappi_dizzy", "gappi_fall", "gapster_hit", "gapster_dizzy", "gapster_fall"]:
 		var path := "res://sound/sfx/%s.wav" % n
 		if ResourceLoader.exists(path):
 			sfx[n] = load(path)
@@ -5694,12 +5624,6 @@ func build_sounds() -> void:
 		sfx["perfect"] = sfx["perfect_1"]
 	if sfx.has("shield_break"):
 		sfx["shatter"] = sfx["shield_break"]
-	for f in DirAccess.get_files_at("res://sound/test") if dev_ok() else PackedStringArray():
-		if f.ends_with(".wav"):
-			sfx_test[f.get_basename()] = load("res://sound/test/" + f)     # D173: only heard after key 2
-	for a in [["shatter", "shield_break"], ["perfect", "perfect_1"]]:
-		if sfx_test.has(a[1]):
-			sfx_test[a[0]] = sfx_test[a[1]]
 	for i in 12:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -5817,7 +5741,6 @@ func land_music(m: float) -> String:
 
 func music_new_run() -> void:
 	## D146 owner: fresh mode: the run's music starts at the strong part of each piece (crossfade)
-	dj_new_run = true                  # D173 test (key 2)
 	if not music_fresh or mus_players.is_empty():
 		return
 	mus_pos.clear()
@@ -5844,11 +5767,6 @@ func update_music(delta: float) -> void:
 		mus_land = ""
 	if madness_t <= 0.0 and gauntlet_t <= 0.0:
 		mus_land_wins = false
-	if snd_test:
-		dj_update(delta)
-		music_duck(delta)
-		mus_prev_state = state
-		return
 	var want := music_want()
 	if want != mus_ids[mus_front]:
 		# D159 owner: Play again / Home: a quick change (no slow 1.4 s blend); in a run: the smooth blend
@@ -5885,10 +5803,6 @@ func update_music(delta: float) -> void:
 				p.stop()
 			continue
 		p.volume_db = Tuning.MUSIC_DB + linear_to_db(maxf(music_vol * sin(mus_k[i] * PI * 0.5), 0.0001))   # equal power: no hole in the middle
-	music_duck(delta)
-
-
-func music_duck(delta: float) -> void:
 	# after a crash / in pause: the music steps back (quieter, muffled); in play: full and clear
 	var duck := 0.0
 	var cut := 20000.0
@@ -5906,13 +5820,12 @@ func music_duck(delta: float) -> void:
 	mus_lp.cutoff_hz = lerpf(mus_lp.cutoff_hz, cut, clampf(delta * 5.0, 0.0, 1.0))
 
 
-var voice_on := Tuning.NEW_SOUNDS     # D163: the new short sounds (dev key V: off / on)
 var later: Array = []            # D163: [seconds left, sound, pitch, db]: a sound that comes a moment after another
 
 
 func voice(what: String, wait: float, db := 0.0) -> void:
 	## Gappi's little voice (soft); Gapster / Gaplord: the same with a faint crystal ring
-	if voice_on or (Tuning.GAPPI_SOUNDS and what in ["hit", "dizzy", "fall"]):
+	if Tuning.GAPPI_SOUNDS:
 		later.append([wait, ("gappi_" if gappi_form() == 0 else "gapster_") + what, 1.0 + randf_range(-0.03, 0.03), db])
 
 
@@ -5925,204 +5838,16 @@ func play_later(delta: float) -> void:
 
 
 func play(id: String, pitch := 1.0, db := 0.0) -> void:
-	if state in ["play", "dead"] and not id.begins_with("ui_") and not id.begins_with("mus_") and not id.begins_with("line_") and not id.begins_with("badge_") and replay_after_t <= Tuning.REPLAY_AFTER_S:
+	if state in ["play", "dead"] and not id.begins_with("ui_") and not id.begins_with("line_") and not id.begins_with("badge_") and replay_after_t <= Tuning.REPLAY_AFTER_S:
 		replay_snd.append([id, pitch, db])      # D163: kept for the replay video
-	var test: bool = snd_test and sfx_test.has(id)
-	if not sound_on or not (test or sfx.has(id)) or players.is_empty():
+	if not sound_on or not sfx.has(id) or players.is_empty():
 		return
 	var p: AudioStreamPlayer = players[next_player]
 	next_player = (next_player + 1) % players.size()
-	p.stream = sfx_test[id] if test else sfx[id]
-	p.pitch_scale = pitch * (float(DJ_KEY.get(mus_ids[mus_front], 1.0)) if test else 1.0)
-	p.volume_db = SFX_DB.get(id, 0.0) + db + (float(SFX_TEST_DB.get(id, 0.0)) if test else 0.0)
+	p.stream = sfx[id]
+	p.pitch_scale = pitch
+	p.volume_db = SFX_DB.get(id, 0.0) + db
 	p.play()
-
-
-# ================= D173 TEST (editor key 2, never for players): the new sound set + the DJ song change =================
-# Song to song (a new land): the old song slows down like a record and sinks, a soft rise, the new song starts slow and low in its
-# own calm build-up, speeds up to normal, and its beat drops. Crash: the song slows down and sinks; under the card the calm opening
-# of song 1. Play again: song 1 starts slow in its build-up (no quick drums), rises, the beat comes in about 4 s later.
-const DJ_BUILD := {"midnight": [[8.7, 12.7], [82.2, 86.28]], "glass_bell": [[12.0, 16.08]], "meridian": [[12.5, 16.54]],
-	"sunny": [[1.4, 5.45]], "madness": [[11.7, 11.76]]}   # [start here, the beat drops here] seconds in the song
-const DJ_KEY := {"madness": 1.0595, "sunny": 0.8909}      # the sounds are tuned to D; Madness is a half step up, Sunny is in C
-const SFX_TEST_DB := {"gappi_dizzy": 4.0, "gapster_dizzy": 4.0, "badge_pop": 1.0}
-const DJ_SINK_S := 1.5
-var snd_test := false
-var sfx_test := {}
-var dj_key := ""                 # where we are: home / run:song / dead1 (just crashed) / dead2 (the card) / replay:song
-var dj_new_run := false
-var dj_dead_t := 0.0
-var dj_run_pos := 0.0            # where the run's song was at the crash
-var dj_turn := 0                 # song 1 has two build-ups: they take turns, so Play again is not always the same
-var dj_beat := -1.0              # the beat drops here in the front song (-1 = none coming)
-var dj_rose := false
-var dj_move := [{}, {}]          # each player's move: rate, loudness, muffle from -> to
-var dj_limit: AudioEffectHardLimiter
-
-
-func set_sound_test(on: bool) -> void:
-	snd_test = on
-	voice_on = on or Tuning.NEW_SOUNDS
-	dj_new_run = false
-	dj_beat = -1.0
-	dj_key = dj_place() if (mus_players[mus_front] as AudioStreamPlayer).playing or not dj_pending.is_empty() else ""
-	if dj_limit == null:
-		dj_limit = AudioEffectHardLimiter.new()       # loud moments together (Perfect + New Best) never crackle
-		dj_limit.ceiling_db = -0.5
-		AudioServer.add_bus_effect(0, dj_limit)
-	AudioServer.set_bus_effect_enabled(0, AudioServer.get_bus_effect_count(0) - 1, on)
-	if not dj_pending.is_empty():
-		(mus_players[mus_front] as AudioStreamPlayer).play(dj_pending[1])
-		dj_pending = []
-	for i in 2:
-		dj_move[i] = {}
-		(mus_players[i] as AudioStreamPlayer).pitch_scale = 1.0
-		(song_lp[i] as AudioEffectLowPassFilter).cutoff_hz = 20000.0
-	say("SOUND TEST: " + ("NEW" if on else "OLD"), Color(0.6, 1.0, 0.8))
-
-
-func dj_place() -> String:
-	var want := music_want()
-	if want == "":
-		return ""
-	if tutorial or not test_tpl.is_empty():
-		return "home"
-	match state:
-		"play", "pause":
-			return "run:" + want
-		"dead":
-			return "dead1" if dj_dead_t < DJ_SINK_S else "dead2"
-		"replay":
-			return "replay:" + want
-	return "home"
-
-
-func dj_go(i: int, rate: Array, vol: Array, cut: Array, sec: float, vol_sec: float) -> void:
-	## a player moves from (or "now") -> to: rate = speed and pitch together (a record), vol 0..1, cut = muffle in Hz
-	var p: AudioStreamPlayer = mus_players[i]
-	var now := [p.pitch_scale, mus_k[i], (song_lp[i] as AudioEffectLowPassFilter).cutoff_hz]
-	var to := [rate, vol, cut]
-	var m := {"t": 0.0, "sec": sec, "vol_sec": vol_sec}
-	for n in 3:
-		m[n] = [now[n] if to[n].size() == 1 else to[n][0], to[n][-1]]
-	dj_move[i] = m
-
-
-func dj_song(id: String, from: float, wait: float) -> void:
-	## the other player gets this song (it starts after `wait` seconds) and becomes the front one
-	var i := 1 - mus_front
-	var p: AudioStreamPlayer = mus_players[i]
-	p.stop()
-	mus_front = i
-	mus_ids[i] = id
-	mus_k[i] = 0.0
-	p.stream = music_stream(id)
-	dj_move[i] = {}
-	dj_pending = [wait, from] if p.stream != null else []
-
-
-var dj_pending: Array = []       # [seconds left, position]: the front song has not started yet
-
-
-func dj_build(id: String) -> float:
-	## where the song's calm build-up starts; the beat that ends it is armed (a soft rise before it, a soft drop on it)
-	var all: Array = DJ_BUILD.get(id, [[0.0, -1.0]])
-	var b: Array = all[dj_turn % all.size()]
-	if all.size() > 1:
-		dj_turn += 1
-	dj_beat = b[1] if b[1] - b[0] > 1.0 else -1.0
-	dj_rose = false
-	return b[0]
-
-
-func dj_keep(i: int) -> void:
-	if (mus_players[i] as AudioStreamPlayer).playing and mus_ids[i] != "":
-		mus_pos[mus_ids[i]] = (mus_players[i] as AudioStreamPlayer).get_playback_position()
-
-
-func dj_update(delta: float) -> void:
-	dj_dead_t = dj_dead_t + delta if state == "dead" else (0.0 if state == "play" else dj_dead_t)
-	var key := dj_place()
-	if key != dj_key or dj_new_run:
-		var was := dj_key
-		var old := mus_front
-		var id := key.get_slice(":", 1) if key.contains(":") else "midnight"
-		var on: bool = mus_ids[old] == id and (mus_players[old] as AudioStreamPlayer).playing
-		var from_home: bool = was == "home" and on
-		dj_key = key
-		dj_beat = -1.0
-		dj_pending = []
-		dj_keep(old)
-		if key == "dead1":
-			dj_run_pos = float(mus_pos.get(mus_ids[old], 0.0))
-		if key == "":
-			dj_go(old, [1.0], [0.0], [20000.0], 0.3, 0.3)
-		elif key == "dead1":                                   # crash: the record slows down and sinks
-			dj_go(old, [0.42], [0.0], [420.0], 1.15, DJ_SINK_S - 0.1)
-		elif key == "dead2":                                   # the card: song 1's calm opening, slow and far away
-			dj_go(old, [0.42], [0.0], [420.0], 0.3, 0.3)
-			dj_song("midnight", 0.0, 0.0)
-			dj_go(mus_front, [0.8, 0.86], [0.0, 1.0], [20000.0, 20000.0], 3.0, 2.2)
-		elif key.begins_with("replay"):                        # the replay: the run's own song, a few seconds before the crash
-			dj_go(old, [1.0], [0.0], [600.0], 0.4, 0.4)
-			dj_song(id, maxf(dj_run_pos - 6.0, 0.0), 0.0)
-			dj_go(mus_front, [1.0, 1.0], [0.0, 1.0], [20000.0, 20000.0], 0.4, 0.5)
-		elif from_home or key == "home" and on and not was.begins_with("run"):
-			dj_go(old, [1.0], [1.0], [20000.0], 1.6, 0.8)        # the same song just goes on
-		elif key == "home":
-			dj_go(old, [0.5], [0.0], [420.0], 1.2, 1.3)
-			dj_song("midnight", 0.0, 0.8)
-			dj_go(mus_front, [0.8, 1.0], [0.0, 1.0], [1200.0, 20000.0], 2.0, 1.5)
-		elif dj_new_run or was in ["", "home"]:                # Play again: slow start in the build-up, up to speed, then the beat
-			dj_go(old, [0.6], [0.0], [420.0], 0.45, 0.45)
-			dj_song(id, dj_build(id), 0.05)
-			dj_go(mus_front, [0.55, 1.0], [0.0, 1.0], [700.0, 20000.0], 2.0, 0.6)
-		elif not was.begins_with("run"):                       # an extra life: the run's song winds up again from where it was
-			dj_go(old, [0.6], [0.0], [420.0], 0.4, 0.4)
-			dj_song(id, dj_run_pos, 0.05)
-			dj_go(mus_front, [0.55, 1.0], [0.0, 1.0], [700.0, 20000.0], 1.4, 0.5)
-		elif id == "madness":                                  # Madness: the song spins up and Madness bursts in on its beat
-			dj_go(old, [1.3], [0.0], [20000.0], 0.45, 0.45)
-			dj_song(id, dj_build(id), 0.35)
-			dj_go(mus_front, [0.85, 1.0], [0.0, 1.0], [20000.0, 20000.0], 0.35, 0.15)
-		elif was == "run:madness" and mus_pos.has(id):         # Madness is over: it sinks, the land's song goes on
-			dj_go(old, [0.5], [0.0], [420.0], 1.2, 1.3)
-			dj_song(id, float(mus_pos.get(id, 0.0)), 0.7)
-			dj_go(mus_front, [0.7, 1.0], [0.0, 1.0], [900.0, 20000.0], 1.5, 0.9)
-		else:                                                  # a new land: song 1 -> 2 -> 3
-			dj_go(old, [0.45], [0.0], [380.0], 1.5, 1.7)
-			dj_song(id, dj_build(id), 1.0)
-			dj_go(mus_front, [0.7, 1.0], [0.0, 1.0], [800.0, 20000.0], 1.8, 1.4)
-		dj_new_run = false
-	if not dj_pending.is_empty():
-		dj_pending[0] -= delta
-		if dj_pending[0] <= 0.0:
-			(mus_players[mus_front] as AudioStreamPlayer).volume_db = -80.0
-			(mus_players[mus_front] as AudioStreamPlayer).pitch_scale = dj_move[mus_front][0][0]
-			(mus_players[mus_front] as AudioStreamPlayer).play(dj_pending[1])
-			dj_pending = []
-	for i in 2:
-		var p: AudioStreamPlayer = mus_players[i]
-		var m: Dictionary = dj_move[i]
-		if not m.is_empty() and (i != mus_front or dj_pending.is_empty()):
-			m["t"] += delta
-			var e := smoothstep(0.0, 1.0, float(m["t"]) / float(m["sec"]))
-			p.pitch_scale = maxf(lerpf(m[0][0], m[0][1], e), 0.05)
-			mus_k[i] = lerpf(m[1][0], m[1][1], smoothstep(0.0, 1.0, float(m["t"]) / float(m["vol_sec"])))
-			(song_lp[i] as AudioEffectLowPassFilter).cutoff_hz = float(m[2][0]) * pow(float(m[2][1]) / float(m[2][0]), e)
-			if m["t"] >= maxf(m["sec"], m["vol_sec"]):
-				dj_move[i] = {}
-				if mus_k[i] <= 0.0:
-					p.stop()
-		p.volume_db = Tuning.MUSIC_DB + linear_to_db(maxf(music_vol * sin(mus_k[i] * PI * 0.5), 0.0001))
-	if dj_beat > 0.0 and dj_pending.is_empty() and state == "play":
-		var at := (mus_players[mus_front] as AudioStreamPlayer).get_playback_position()
-		if not dj_rose and dj_beat - at <= 2.08:
-			dj_rose = true
-			play("mus_rise", 1.0, linear_to_db(maxf(music_vol, 0.01)))
-		if at >= dj_beat:
-			dj_beat = -1.0
-			play("mus_land", 1.0, linear_to_db(maxf(music_vol, 0.01)))
 
 
 # ================= drawing =================

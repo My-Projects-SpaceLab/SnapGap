@@ -1,6 +1,6 @@
 """D163: short sounds, sized to real play (measured with the autopilot): 4-5 sounds a second, a hole is passed ~0.25 s after
 it opens, the game-over card lands 0.65 s after a crash. So: nothing in play longer than ~0.2 s, reactions under 0.35 s.
-Written to game/sound/sfx/. Off in the game until the owner says yes (editor key V, or NEW_SOUNDS in tuning.gd).
+Written to game/sound/sfx/. In the game (D177): gappi_ / gapster_ hit, dizzy, fall. The others are in archive/sounds/unused_game_sounds/.
 Use: python3 tools/make_sounds_d163.py"""
 import os
 import sys

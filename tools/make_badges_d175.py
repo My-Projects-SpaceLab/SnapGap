@@ -1,12 +1,12 @@
-"""D175 (preview only): the OLD badge sounds, improved: same files, same tunes. Each big chord lands as the badge has popped in
+"""D175: the OLD badge sounds, improved: same files, same tunes. Each big chord lands as the badge has popped in
 (0.44 s), with a soft deep body, a little sparkle, stereo width, a small room and a shorter tail. Same loudness as the old ones.
-Writes docs/sound_previews/v5/.  Use: python3 tools/make_badges_d175.py"""
+In the game since D177 (copied to game/sound/sfx/). Writes archive/sounds/previews/v5/.  Use: python3 tools/make_badges_d175.py"""
 import os
 import numpy as np
 from scipy.io import wavfile
 import make_sounds_d173 as m
 SR = m.SR
-OUT = os.path.join(m.HERE, "..", "docs", "sound_previews", "v5")
+OUT = os.path.join(m.HERE, "..", "archive", "sounds", "previews", "v5")
 
 
 def old(t, a=0.0, b=None, semi=0.0):

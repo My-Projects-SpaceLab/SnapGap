@@ -1,7 +1,7 @@
 """D162 previews (owner listens first; NOT in the game): Gappi's voice 3, glass, badge reveal, smooth song change.
 All made in code: ours, no licences. Older tries are kept (make_gappi_voice.py, make_gappi_voice_v2.py).
 
-Writes docs/sound_previews/v3/*.mp3. Use:  python3 tools/make_sound_previews_v3.py
+Writes archive/sounds/previews/v3/*.mp3. Use:  python3 tools/make_sound_previews_v3.py
 """
 import os
 import subprocess
@@ -15,7 +15,7 @@ from scipy.signal import butter, fftconvolve, resample_poly, sosfilt, sosfiltfil
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 SR = 44100
-OUT = os.path.join(HERE, "..", "docs", "sound_previews", "v3")
+OUT = os.path.join(HERE, "..", "archive", "sounds", "previews", "v3")
 SND = os.path.join(HERE, "..", "game", "sound")
 
 
