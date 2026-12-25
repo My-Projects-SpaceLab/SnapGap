@@ -7432,28 +7432,6 @@ func draw_stuck_over(v: Dictionary) -> void:
 			Rect2(0, wtex["hole_ring"].get_size().y * 0.68, wtex["hole_ring"].get_size().x, wtex["hole_ring"].get_size().y * 0.32))
 
 
-func tunnel_light(v: Dictionary, xa: float, xb: float, yb: float, yt: float, mod: Color) -> void:
-	## D169: inside the hollow tunnel: violet light along its roof and floor, a soft glow in the middle,
-	## small sparkles drifting through it (light in the dark)
-	var t := Time.get_ticks_msec() / 1000.0
-	var ppm: float = v["ppm"]
-	var hb := yt - yb
-	for k in 5:                                    # soft glow, strongest in the middle of the tunnel
-		var f := 0.10 + 0.07 * k
-		draw_rect(wrect(v, xa, yb + hb * f, xb - xa, hb * (1.0 - 2.0 * f)), Color(0.45, 0.25, 0.95, 0.045) * Color(mod.r, mod.g, mod.b, 1))
-	for side in [yt - hb * 0.06, yb + hb * 0.06]:  # light lines on the roof and the floor
-		draw_line(w2s(v, xa, side), w2s(v, xb, side), Color(0.66, 0.46, 1.0, 0.30) * mod, 0.05 * ppm, true)
-		draw_line(w2s(v, xa, side), w2s(v, xb, side), Color(0.88, 0.80, 1.0, 0.75) * mod, 0.012 * ppm, true)
-	for i in 18:
-		var fx2 := fposmod(sin(float(i) * 12.9898) * 437.5 + t * (0.06 + 0.05 * fposmod(float(i) * 0.37, 1.0)), 1.0)
-		var fy := fposmod(sin(float(i) * 78.233) * 157.3, 1.0)
-		var p := w2s(v, lerpf(xa, xb, fx2), lerpf(yb + hb * 0.18, yt - hb * 0.18, fy))
-		var tw := 0.35 + 0.65 * absf(sin(t * (1.5 + fposmod(float(i) * 0.61, 1.0) * 2.0) + i))
-		var rr := (0.010 + 0.012 * fposmod(float(i) * 0.53, 1.0)) * ppm
-		draw_circle(p, rr * 2.8, Color(0.70, 0.55, 1.0, 0.14 * tw))
-		draw_circle(p, rr, Color(0.96, 0.93, 1.0, 0.85 * tw))
-
-
 func hole_look() -> int:
 	## D163 owner: Gappi = the soft portal, Gapster (and Gaplord) = the wall snapped open. Both as wide as the wall.
 	return 1 if gappi_form() == 0 else 2
@@ -7638,8 +7616,7 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 			uvs.append(Vector2((p.x - (lc - rx)) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
 		draw_polygon(pts, PackedColorArray([mod]), uvs, wtex["hole_tunnel"])
 		if wtex.has("hole_ring"):
-			# D169 owner: the entry and exit rings fitted to the wall's two ends (the hollow tunnel stays between them)
-			tunnel_light(v, lc, rc, band.x, band.y, mod)      # D169 owner: light in the dark tunnel
+			# D170 owner: two holes, each fitted to its end of the wall, joined by plain black space (no light, no lines)
 			draw_hole_fit(v, lc - rx, lc + rx, band.x, band.y, mod, dark, h, 0.5)
 			draw_hole_fit(v, rc - rx, rc + rx, band.x, band.y, mod, dark, h, 0.5)
 	elif wtex.has("hole_ring"):

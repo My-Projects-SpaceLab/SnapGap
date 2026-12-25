@@ -954,3 +954,5 @@ Master    from  7000 m  [29, 53, 77, 94]
   left half hugs the wall's left edge (entry), its right half the right edge (exit), one dark inside, no ring edges in the middle.
   `gappi_wide_one_hole_1_to_3.png`: 1 thin soft light between, 2 the middle's edge broken like Gapster, 3 a little narrower in the
   middle. Code: `draw_one_hole` in `preview_code.patch` (`pv_c` 21..23). Not in the game yet.
+- **D170 final (owner, in the game):** Gappi's wide wall = two holes, each fitted to its end of the wall, joined by plain black space.
+  The violet light / lines from D169 are removed. No glow, no box, no single stretched hole. Gapster unchanged.
