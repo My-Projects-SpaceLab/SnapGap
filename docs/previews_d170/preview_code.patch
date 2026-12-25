@@ -1,0 +1,137 @@
+--- a/game/scripts/main.gd
++++ b/game/scripts/main.gd
+@@ -7454,6 +7454,124 @@
+ 		draw_circle(p, rr, Color(0.96, 0.93, 1.0, 0.85 * tw))
+ 
+ 
++var pv_c := 0
++
++
++func rim_only(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mod: Color) -> void:
++	## the small walls' own ring (same shape, same rim), but clear inside: you look into the glow
++	var n := 72
++	var c := Vector2((xl + xr) * 0.5, (yb + yt) * 0.5)
++	var a := (xr - xl) * 0.5
++	var b := (yt - yb) * 0.5
++	var th := minf(0.12, b * 0.4)
++	var P := PackedVector2Array()
++	var U := PackedVector2Array()
++	var C := PackedColorArray()
++	var I := PackedInt32Array()
++	for i in n:
++		var an := TAU * i / float(n)
++		var dir := Vector2(cos(an), -sin(an)) * 0.5
++		for q in [[th * 1.75, 0.60, 0.0, 0.82], [th, 0.72, 1.0, 0.80], [0.0, 0.96, 1.0, 0.74]]:
++			var e := hole_edge(c, a - float(q[0]), b - float(q[0]) * 1.15, i, n, q[3])
++			P.append(w2s(v, e.x, e.y)); U.append(Vector2(0.5, 0.5) + dir * float(q[1])); C.append(Color(mod.r, mod.g, mod.b, q[2]))
++		var j := (i + 1) % n
++		for k in 2:
++			I.append_array([i * 3 + k, i * 3 + k + 1, j * 3 + k + 1, i * 3 + k, j * 3 + k + 1, j * 3 + k])
++	fan(P, C, U, I, wtex["hole_ring"])
++
++
++func link_half(x: float, xa: float, xb: float, hb: float) -> float:
++	## half height of the glow between the rings: a soft waist, so it is a flow of light and not a box
++	var f := clampf((x - xa) / maxf(xb - xa, 0.01), 0.0, 1.0)
++	var s := sin(f * PI)
++	return hb * 0.5 * (1.0 - 0.17 * s * s * (3.0 - 2.0 * s))
++
++
++func draw_glow_link(v: Dictionary, xl: float, xr: float, rx: float, yb: float, yt: float, mod: Color) -> void:
++	var t := Time.get_ticks_msec() / 1000.0
++	var ppm: float = v["ppm"]
++	var hb := yt - yb
++	var c0 := Vector2(xl + rx, (yb + yt) * 0.5)
++	var c1 := Vector2(xr - rx, (yb + yt) * 0.5)
++	# 1. the light itself: a soft galaxy cloud filling the whole way, flowing from entry to exit. No line, no black.
++	var nx := 52
++	var ny := 14
++	var P := PackedVector2Array()
++	var C := PackedColorArray()
++	var I := PackedInt32Array()
++	var deep := Color(0.17, 0.10, 0.44)
++	var vio := Color(0.50, 0.30, 0.95)
++	var blu := Color(0.36, 0.50, 1.0)
++	var pink := Color(0.86, 0.56, 1.0)
++	for i in nx + 1:
++		var x := lerpf(xl + 0.01, xr - 0.01, float(i) / nx)
++		var hh := link_half(x, c0.x, c1.x, hb)
++		var endq := 0.0
++		if x < c0.x or x > c1.x:
++			var q := absf(x - (c0.x if x < c0.x else c1.x)) / rx
++			endq = q
++			hh = hb * 0.5 * pow(maxf(1.0 - pow(q, 2.0 / 0.74), 0.0), 0.74 * 0.5)          # inside the small walls' ring shape
++		for k in ny + 1:
++			var w := float(k) / ny * 2.0 - 1.0                      # -1 floor .. 1 roof
++			var y := c0.y + w * hh
++			var fl := x * 1.9 - t * 2.2
++			var n1 := 0.5 + 0.5 * sin(fl + w * 2.6 + sin(fl * 0.6 + w * 1.7) * 1.3)
++			var n2 := 0.5 + 0.5 * sin(fl * 1.7 - w * 3.1 + 1.9 + sin(fl * 0.9) * 0.9)
++			var col := deep
++			var al := 1.0
++			if pv_c == 1:
++				# A: a stream of light through the middle, as bright as the rings
++				var st := exp(-pow((w - 0.42 * sin(fl * 0.55)) / 0.34, 2.0))
++				var st2 := exp(-pow((w + 0.45 * sin(fl * 0.55 + 0.9)) / 0.26, 2.0))
++				col = deep.lerp(vio, 0.35 + 0.35 * n1).lerp(blu, 0.75 * st).lerp(pink, 0.62 * st2 * (0.5 + 0.5 * n2))
++			else:
++				# B: like Gapster: the glow hangs on the roof and the floor and melts to deep violet in the middle
++				var e2 := pow(absf(w), 2.4)
++				col = deep.lerp(vio, clampf(e2 * 1.1 + 0.22 * n1, 0.0, 1.0)).lerp(blu, 0.55 * e2 * n2).lerp(pink, 0.75 * pow(absf(w), 9.0))
++			# light and dark along the way: brightest at the rings, a deeper heart in the middle = depth
++			var fm := clampf((x - c0.x) / (c1.x - c0.x), 0.0, 1.0)
++			var dep := 1.0 - 0.42 * pow(sin(fm * PI), 1.3) * (1.0 - 0.55 * pow(absf(w), 3.0))
++			col = Color(col.r * dep, col.g * dep, col.b * dep)
++			if endq > 0.0:
++				col = col.lerp(Color(0.20, 0.10, 0.45), clampf(maxf(pow(endq, 3.0), pow(absf(w), 7.0)), 0.0, 1.0))
++			P.append(w2s(v, x, y))
++			C.append(Color(col.r, col.g, col.b, al) * mod)
++	for i in nx:
++		for k in ny:
++			var q := i * (ny + 1) + k
++			I.append_array([q, q + ny + 1, q + ny + 2, q, q + ny + 2, q + 1])
++	fan(P, C, PackedVector2Array(), I, null)
++	# 2. the same glow breathes out over the stone, so there is no cut line (roof and floor fade into the wall)
++	for side in [1.0, -1.0]:
++		var P2 := PackedVector2Array()
++		var C2 := PackedColorArray()
++		var I2 := PackedInt32Array()
++		var steps := [[-0.09, 0.0], [0.0, 0.70], [0.05, 0.34], [0.17, 0.0]]
++		for i in 31:
++			var f := i / 30.0
++			var x2 := lerpf(c0.x, c1.x, f)
++			var wv := 0.02 * sin(x2 * 7.0 - t * 2.6)
++			for q2 in steps:
++				P2.append(w2s(v, x2, c0.y + side * (link_half(x2, c0.x, c1.x, hb) + float(q2[0]) + (wv if float(q2[0]) > 0.0 else 0.0))))
++				C2.append(Color(0.62, 0.44, 1.0, float(q2[1]) * smoothstep(0.0, 0.22, minf(f, 1.0 - f)) * (0.55 if side < 0.0 and yb < 0.05 else 1.0)) * mod)
++		for i in 30:
++			for k in 3:
++				var q := i * 4 + k
++				I2.append_array([q, q + 4, q + 5, q, q + 5, q + 1])
++		fan(P2, C2, PackedVector2Array(), I2, null)
++	# 3. star dust carried along
++	for i in 16:
++		var f3 := fposmod(sin(i * 12.99) * 437.5 + t * (0.22 + 0.16 * fposmod(i * 0.37, 1.0)), 1.0)
++		var y3 := c0.y + hb * 0.38 * (2.0 * fposmod(sin(i * 78.2) * 157.3, 1.0) - 1.0)
++		var a3 := sin(f3 * PI)
++		var p3 := w2s(v, lerpf(xl + rx * 0.7, xr - rx * 0.7, f3), y3)
++		draw_circle(p3, 0.034 * ppm, Color(0.80, 0.70, 1.0, 0.22 * a3))
++		draw_circle(p3, (0.008 + 0.008 * fposmod(i * 0.53, 1.0)) * ppm, Color(1, 0.97, 1.0, 0.95 * a3))
++	# 4. the same rings as on the small walls
++	rim_only(v, xl, xl + rx * 2.0, yb, yt, mod)
++	rim_only(v, xr - rx * 2.0, xr, yb, yt, mod)
++
++
+ func hole_look() -> int:
+ 	## D163 owner: Gappi = the soft portal, Gapster (and Gaplord) = the wall snapped open. Both as wide as the wall.
+ 	return 1 if gappi_form() == 0 else 2
+@@ -7616,6 +7734,9 @@
+ 			var an := TAU * i / 32.0
+ 			ov.append(w2s(v, x0 + (w + d) * 0.5 + cos(an) * (w + d) * 0.5, cy + sin(an) * hb * 0.5))
+ 		draw_colored_polygon(ov, dark)
++	if w > 1.0 and pv_c > 0:
++		draw_glow_link(v, x0, x0 + w + d, (0.5 + d) * 0.5, band.x, band.y, mod)      # the ends as wide as a small wall's ring
++		return
+ 	if w > 1.0 and wtex.has("hole_tunnel"):
+ 		# wide wall: a ring at each end, inside the wall; the black between them curves into them
+ 		var rw := minf(hb * 0.6, w * 0.3)

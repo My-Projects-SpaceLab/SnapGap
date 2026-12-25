@@ -941,3 +941,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Gapster / Gaplord, wide wall: unchanged (the flat snapped-open one from D163).
 - New pillars: no grass strip over their own stone base (it showed as a pale box). Walls without a pillar keep it. Planting
   depth (WALL_PLANT_M) unchanged.
+
+## D170 (2026-12-25): Gappi's wide hole, preview (not in the game yet)
+- Owner: no true ovals; both ends keep the small walls' own ring; the link must not be a flat box, no line, no black; same glow.
+- Preview `docs/previews_d170/` (code: `preview_code.patch`): the rings are as wide as a small wall's ring and clear inside; the glow
+  flows between them with a soft waist and melts into the stone. A = streams of blue / pink light, B = glow at the edges, deep
+  violet middle. Gapster's wide hole is not touched. Drawing only: hole size and hits are the same.
