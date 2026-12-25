@@ -74,10 +74,11 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
    to the web exports' exclude filter.
 5. [ ] (D181 / D182: builds, plays, sound fixed; owner to hear it in a real browser) **Web build check** (CrazyGames + Poki exports), on a phone browser too.
 6. [ ] **Store screenshots** (5-6 clean ones) + a 15-30 s gameplay video.
-7. [ ] **CrazyGames:** upload the new build as an update.
-8. [ ] **itch.io:** zip ready (`itch/SnapGap_itch.zip`, D182): owner uploads it as a draft and tests.
-9. [ ] **Poki:** sign up, ask if they want it (web only on Poki; not live on CrazyGames: rejected). The small version is ready to finish (`poki/README.md`, D187: 8 MB start).
-10. [ ] **Google Play:** closed test, 12 testers for 14 days (start early: slowest step), then Production.
+7. [ ] **CrazyGames:** not active: v1 rejected ("overall quality"; owner: 3 rejections in all). Non-established developer: no new submissions 21 Dec - 10 Jan; 3 rejections in a row = also 14 days
+   from the third review. Improve with the closed test feedback first, then submit once.
+8. [x] **itch.io:** public (owner). [ ] New zip without the Y / F11 keys (the uploaded one is from D185). [ ] Poki wants the web only for itself: ask Poki, or hide the itch page before Poki goes live.
+9. [ ] **Poki:** signed up, waiting for their answer; nothing uploaded. To do first: hide packs + "+" buttons, no links out, Extra Life = 1 ad, start signal at the first touch; owner picks: only Poki's ads, or none. The small version is ready to finish (`poki/README.md`, D187: 8 MB start).
+10. [ ] **Google Play:** closed test uploaded (owner). Now: 12 testers for 14 days without a break, collect feedback, then Production.
 11. [ ] **AdMob:** `MODE` to "live", GDPR + US-states messages, app-ads.txt, link the app once it is on Play.
 
 **Owner reminders (owner plays and checks, not work items):** every skin perk (wear each skin, play a run;
