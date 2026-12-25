@@ -1,0 +1,161 @@
+--- a/scripts/main.gd
++++ b/scripts/main.gd
+@@ -723,6 +723,8 @@
+ 		var file: String = n
+ 		if n == "orb_mystery" and ResourceLoader.exists("res://art/world/orb_mystery_red.png"):
+ 			file = "orb_mystery_red"                        # D151 owner: the Mystery Orb is red (original kept)
++		if not ResourceLoader.exists("res://art/world/%s.png" % file):
++			continue                     # (small web version: comes with the second part)
+ 		var tex = load("res://art/world/%s.png" % file)
+ 		if art_hd() and ResourceLoader.exists("res://art/world/hd/%s.png" % file):
+ 			tex = load("res://art/world/hd/%s.png" % file)    # D151 owner: top quality on every screen (art/world/hd/)
+@@ -742,10 +744,44 @@
+ 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+ 
+ 
++var more_http: HTTPRequest       # small web version: the second part (other characters, skins, badges, songs 2-4)
++var more_state := 0              # 0 not asked, 1 loading, 2 here (used at the next pause / card / home), 3 in use
++
++
++func more_start() -> void:
++	if more_state != 0 or not OS.has_feature("web"):
++		return
++	more_state = 1
++	more_http = HTTPRequest.new()
++	more_http.download_chunk_size = 4000000
++	add_child(more_http)
++	more_http.request_completed.connect(func(_r, code, _h, b):
++		var f := FileAccess.open("user://more.pck", FileAccess.WRITE)
++		if code == 200 and f != null:
++			f.store_buffer(b)
++			f.close()
++			more_state = 2 if ProjectSettings.load_resource_pack("user://more.pck", false) else 4
++		else:
++			more_state = 4)                  # no second part: the first part goes on alone
++	more_http.request(String(JavaScriptBridge.eval("new URL('more.pck', location.href).href")))
++
++
++func more_use() -> void:
++	if more_state == 2 and mus_streams.get("midnight") == null:
++		mus_streams.clear()              # the songs can start at once, also during a run
++		mus_ids[mus_front] = ""
++	if more_state != 2 or state == "play" or state == "replay":
++		return
++	more_state = 3
++	load_sprites()
++	build_sfx_files()
++	menu_layer.load_tex()
++
++
+ func art_hd() -> bool:
+ 	## D151 owner: the big pictures (art/world/hd/, ~300 px per metre: sharp up to 4K) on every screen,
+ 	## phones too. Smaller screens use their sharp smaller copies (mipmaps), so they stay clean.
+-	return not OS.get_cmdline_user_args().has("--sd")     # checking tool: --sd = the old smaller set
++	return false     # checking tool: --sd = the old smaller set
+ 
+ 
+ func smooth_tex(tex: Texture2D) -> Texture2D:
+@@ -5740,15 +5776,7 @@
+ 	sfx["bullseye"] = tone(1046.0, 1568.0, 0.25, "bell", 0.4)
+ 	# Step 3 (2026-12-09): the made sounds (game/sound/sfx, copied from the sound lab) replace the beeps.
+ 	# A name with no file keeps its beep. New sounds (game/sound/sfx/<name>.wav) are picked up here.
+-	for n in ["jump", "jump_high", "land", "throw", "hole_open", "hole_warn", "snap", "pass", "crush", "bonk",
+-			"fall", "splash", "perfect_1", "perfect_2", "perfect_3", "perfect_4", "perfect_5", "good", "coin",
+-			"crystal", "power_up", "shield_on", "shield_break", "spring", "crumble", "drop_wall", "glass_break",
+-			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back",
+-			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny", "line_clank", "line_ping",
+-			"gappi_hit", "gappi_dizzy", "gappi_fall", "gapster_hit", "gapster_dizzy", "gapster_fall"]:
+-		var path := "res://sound/sfx/%s.wav" % n
+-		if ResourceLoader.exists(path):
+-			sfx[n] = load(path)
++	build_sfx_files()
+ 	if sfx.has("perfect_1"):
+ 		sfx["perfect"] = sfx["perfect_1"]
+ 	if sfx.has("shield_break"):
+@@ -5760,6 +5788,18 @@
+ 	setup_music()
+ 
+ 
++func build_sfx_files() -> void:
++	for n in ["jump", "jump_high", "land", "throw", "hole_open", "hole_warn", "snap", "pass", "crush", "bonk",
++			"fall", "splash", "perfect_1", "perfect_2", "perfect_3", "perfect_4", "perfect_5", "good", "coin",
++			"crystal", "power_up", "shield_on", "shield_break", "spring", "crumble", "drop_wall", "glass_break",
++			"streak_bonus", "new_best", "unlock", "game_over", "speed_up", "ui_tap", "ui_back",
++			"badge_common", "badge_rare", "badge_epic", "badge_legend", "badge_funny", "line_clank", "line_ping",
++			"gappi_hit", "gappi_dizzy", "gappi_fall", "gapster_hit", "gapster_dizzy", "gapster_fall"]:
++		var path := "res://sound/sfx/%s.wav" % n
++		if ResourceLoader.exists(path):
++			sfx[n] = load(path)
++
++
+ func tone(f0: float, f1: float, dur: float, kind: String, vol: float) -> AudioStreamWAV:
+ 	var rate := 22050
+ 	var n := int(dur * rate)
+@@ -5849,6 +5889,7 @@
+ 		var d: Dictionary = Tuning.MUSIC.get(id, {})
+ 		var st = load(String(d.get("file", ""))) if not d.is_empty() and ResourceLoader.exists(String(d.get("file", ""))) else null
+ 		if st is AudioStreamOggVorbis:
++			st = st.duplicate()
+ 			st.loop = true
+ 			st.loop_offset = float(d.get("loop_start", 0.0))
+ 		mus_streams[id] = st
+@@ -5934,6 +5975,7 @@
+ 					mus_pos[mus_ids[i]] = p.get_playback_position()
+ 				p.stop()
+ 			continue
++		p.pitch_scale = 1.07 if mus_ids[i] == "madness" else 1.0        # (small web version: Madness = song 1, faster)
+ 		p.volume_db = Tuning.MUSIC_DB + linear_to_db(maxf(music_vol * sin(mus_k[i] * PI * 0.5), 0.0001))   # equal power: no hole in the middle
+ 	# after a crash / in pause: the music steps back (quieter, muffled); in play: full and clear
+ 	var duck := 0.0
+@@ -6049,6 +6091,9 @@
+ 
+ 
+ func _process(delta: float) -> void:
++	if state != "loading":
++		more_start()
++		more_use()
+ 	frame_ms.append(delta * 1000.0)
+ 	update_even_steps(delta)
+ 	if frame_ms.size() > 180:
+--- a/scripts/menu.gd
++++ b/scripts/menu.gd
+@@ -27,13 +27,18 @@
+ 
+ func _ready() -> void:
+ 	m = get_parent()
++	load_tex()
++
++
++func load_tex() -> void:
++	forms.clear()
+ 	for n in ["bg_loading", "bg_home", "bg_home_blur", "logo", "dizzy", "btn_primary", "btn_glass",
+ 			"switch_on", "switch_off", "tile", "tile_strong",
+ 			"stand_normal", "stand_gold", "stand_pink", "stand_lilac", "stand_cream", "stand_peach", "btn_play_gold", "btn_play_glass", "btn_play_orb",
+ 			"line_ribbon", "line_plate", "line_bubble", "packs/pack_starter", "packs/pack_noads", "packs/pack_evolve", "packs/pack_galaxy",
+ 			"packs/pack_crystals_20", "packs/pack_crystals_50", "packs/crystal_icon",
+ 			"dizzy_gold", "dizzy_pink", "dizzy_lilac", "dizzy_cream", "dizzy_peach"]:
+-		var t = load("res://art/ui/%s.png" % n)
++		var t = load("res://art/ui/%s.png" % n) if ResourceLoader.exists("res://art/ui/%s.png" % n) else null
+ 		if n == "logo" and ResourceLoader.exists("res://art/ui/logo_sharp.png"):
+ 			t = load("res://art/ui/logo_sharp.png")       # D141 owner: the logo sharper and clearer (original kept)
+ 		if t is Texture2D:
+@@ -49,7 +54,7 @@
+ 		if t is Texture2D:
+ 			kit[n] = m.smooth_tex(t)
+ 	for n in ["stand_cream", "stand_peach"]:
+-		var t = load("res://art/ui/%s.png" % n)
++		var t = load("res://art/ui/%s.png" % n) if ResourceLoader.exists("res://art/ui/%s.png" % n) else null
+ 		if t is Texture2D:
+ 			tex[n] = m.smooth_tex(t)
+ 	for k in ["magnet", "double", "auto", "shield"]:
+--- a/scripts/tuning.gd
++++ b/scripts/tuning.gd
+@@ -769,7 +769,7 @@
+ 	"glass_bell": {"file": "res://sound/music/glass_bell.ogg", "loop_start": 68.1, "run_start": 13.5},
+ 	"meridian": {"file": "res://sound/music/meridian.ogg", "loop_start": 33.8, "run_start": 0.2},
+ 	"sunny": {"file": "res://sound/music/sunny.ogg", "loop_start": 62.9, "run_start": 5.35},
+-	"madness": {"file": "res://sound/music/madness.ogg", "loop_start": 41.3, "run_start": 0.0},
++	"madness": {"file": "res://sound/music/midnight.ogg", "loop_start": 44.6, "run_start": 0.0},
+ }
+ const MUSIC_BY_LAND := {"frost": "midnight", "purple": "glass_bell", "tile": "meridian"}
+ const MUSIC_DB := -4.0          # the music sits under the sound effects (files at -18 LUFS)

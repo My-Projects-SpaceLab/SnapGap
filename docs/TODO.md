@@ -76,7 +76,7 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 6. [ ] **Store screenshots** (5-6 clean ones) + a 15-30 s gameplay video.
 7. [ ] **CrazyGames:** upload the new build as an update.
 8. [ ] **itch.io:** zip ready (`itch/SnapGap_itch.zip`, D182): owner uploads it as a draft and tests.
-9. [ ] **Poki:** apply; check their exclusivity rule first.
+9. [ ] **Poki:** sign up, ask if they want it (web only on Poki; not live on CrazyGames: rejected). The small version is ready to finish (`poki/README.md`, D187: 8 MB start).
 10. [ ] **Google Play:** closed test, 12 testers for 14 days (start early: slowest step), then Production.
 11. [ ] **AdMob:** `MODE` to "live", GDPR + US-states messages, app-ads.txt, link the app once it is on Play.
 

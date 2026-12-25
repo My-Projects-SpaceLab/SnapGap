@@ -1089,3 +1089,11 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D186 (2026-12-25): Android version for the closed test
 - Code 5 (1.0.3) was uploaded on 2026-12-18, so now code 6, name 1.0.4. Ads stay on "test" for the closed test. The share-video add-on goes in by itself, but has never been
   built into an Android app yet: the owner tries it on the phone before uploading.
+
+## D187 (2026-12-25): a small web version: 56 MB -> 8 MB at the start (test, not uploaded anywhere)
+- Owner: try how small it can get for Poki (they want about 8 MB). `poki/` (README there). Start download 7.98 MB gzip / 6.86 MB brotli; the second part 15 MB comes while playing (~1 s after on a
+  fast line), songs start at once, the rest at the next pause / card / home. If it never comes, the first part goes on alone.
+- From where: a stripped Godot engine (39.5 -> 20.0 MB, 10.1 -> 4.9 zipped), songs 16.6 -> 4.4 MB, no extra-sharp wall set, stronger picture compression, unused pictures out. At Poki's screen size
+  (1031 x 580) no difference to see next to the full game.
+- Tested: every land, all pages, orbs, a crash with the first part only (0 script errors); Chromium computer + phone size: plays, sound. Not tested: Poki Inspector, real phones.
+- Same content as the game. The Poki rules (packs, links, ads) are not in it yet: list in `poki/README.md`; first ask Poki.
