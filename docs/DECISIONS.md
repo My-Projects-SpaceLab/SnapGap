@@ -929,3 +929,8 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D167 (2026-12-25): owner's zoom idea (preview, off)
 - `Tuning.ZOOM_STEPS` (empty = off): e.g. [[1500, 0.05], [2500, 0.05]] = the view 5% wider at 1,500 m and 5% more at 2,500 m,
   each eased over `ZOOM_STEP_M` (100 m). Preview video of the 4 ways at 2,600 m (~14 m/s): `docs/previews_d167/camera_modes_14ms.mp4`.
+
+## D168 (2026-12-25): the world no longer steps up and down
+- Owner: "the back is moving up and down". Measured, 50 s of fast play: the ground line (and walls, Gappi) stepped 1 px up / down
+  109 times (41 px in all) against the still background: the speed zoom moved it. Now the ground line is fixed on screen
+  (same line as the background's): 0 steps. The zoom still changes the size of things, smoothly, around the ground.

@@ -6318,7 +6318,9 @@ func view() -> Dictionary:
 	var cam: float = px - Tuning.RUNNER_FRAC * size.x / ppm
 	if cam_mode != 1:
 		cam = round(cam * ppm * px_k) / (ppm * px_k)
-	var gy: float = round((size.y - Tuning.VIEW_BELOW_M * ppm) * px_k) / px_k
+	# D168 owner "the world moves up and down": the ground line stays put on screen while the view zooms
+	# (it was tied to the zoom: 1 px steps up / down ~2 times a second). Same line as the background's.
+	var gy: float = round((size.y - Tuning.VIEW_BELOW_M * size.y / Tuning.ZOOM_NEAR_H) * px_k) / px_k
 	return {"size": size, "ppm": ppm, "gy": gy, "cam": cam}
 
 
