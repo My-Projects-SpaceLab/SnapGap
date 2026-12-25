@@ -4026,6 +4026,14 @@ func coin_hidden(c: Dictionary) -> bool:
 	return false
 
 
+func near_wall(x: float, from_i: int) -> bool:
+	for i in range(maxi(from_i - 40, 0), objs.size()):
+		var w: Dictionary = objs[i]
+		if w["t"] == "wall" and x > float(w["x"]) - 0.4 and x < float(w["x"]) + float(w["w"]) + WALL_DEPTH_M + 1.0:
+			return true
+	return false
+
+
 func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 	## D75: turn one coin of the piece just placed into a power-up, when one is due (or out of mercy)
 	var need: int = Tuning.MERCY_DEATHS[0] + (absi(sec_name.hash()) % (Tuning.MERCY_DEATHS[1] - Tuning.MERCY_DEATHS[0] + 1))
@@ -4044,6 +4052,10 @@ func maybe_power(from_i: int, m: float, sec_name: String) -> void:
 				best.append(c)
 	if best.size() > 0:
 		spots = best
+	# D164 owner: a power-up never sits in or right at a wall (you could not see it there): at least 1 m after its exit
+	var clear := spots.filter(func(c): return not near_wall(float(c["x"]), from_i))
+	if not clear.is_empty() or not mercy:
+		spots = clear
 	if spots.is_empty():
 		return                           # no spot here: the next piece gets it
 	var c2: Dictionary = spots[rng.randi() % spots.size()]
@@ -6634,7 +6646,7 @@ func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1) -> void:
 		xx += tw
 
 
-var calm_on := true              # D163: calmer ground at speed + steady zoom (dev key X: off / on, to compare)
+var calm_on := false             # D163: calmer ground at speed + steady zoom (dev key X: off / on, to compare)
 
 
 func calm_k() -> float:

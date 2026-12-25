@@ -902,3 +902,12 @@ Master    from  7000 m  [29, 53, 77, 94]
   backwards, silence, POP as the badge lands, then its own sound). Gappi soft voice, Gapster / Gaplord with a crystal ring.
   OFF for players until the owner says yes: dev key V, or `NEW_SOUNDS` in tuning.gd.
 - Next: share the replay as a real video file with sound + link (Android, web, iPhone each need their own way; see TODO).
+
+## D164 (2026-12-25): sharp ground back, power-ups away from walls
+- Owner: the calm ground made the speed feel slower. Off again (`calm_on = false`; dev key X still shows it). The sharp ground and
+  the old zoom are back.
+- Laptop clarity test: window 960x540, 1366x768 and 1080p, picture setting (mipmap bias -0.5 vs 0): no difference. Movement timing
+  is even. Most likely: laptop screens run at 60 Hz (phones often 90-120 Hz = half the smear), the game run from the editor drops
+  frames, and a big screen fills more of the eye. Owner to check F3 (fps) on laptop vs phone.
+- Power-ups: never in or within 1 m after a wall (`near_wall`). Test, 12 long tracks: before 1 of 29 at a wall, now 0 of 29.
+- Coin rows: 138 checked, 10 uneven (7%): where two track pieces meet, or a 3-coin row ending at a wall. Not changed yet.
