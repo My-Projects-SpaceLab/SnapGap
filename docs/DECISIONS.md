@@ -990,3 +990,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Checked: 27 interface checks, music test, key 2 in 12 situations, recorded runs. Claude measures sound but cannot hear it: the owner decides.
 - Preview: `docs/previews_d173/` (1 = every sound now / new, 2 = the song changes in a real run). Tool: `-- --soundshow=retry|land2|land3|madness`.
 - **Owner's answer (2026-12-25): NO, worse than the old ones. The OLD sounds stay** (and the old song change). Key 2 stays off; nothing for players changed.
+
+## D174 (2026-12-25): key V only: Gappi's fall and dizzy louder (test, players hear no change)
+- Owner heard only the hit with key V. Measured: all played, but his fall was 11 dB under the game's fall sound and dizzy was very quiet.
+  Now: fall -9 -> -2 dB and the game's fall 6 dB softer; dizzy -13 -> -4 dB. Hit unchanged. Same sound files (try 3). Waiting for the owner.

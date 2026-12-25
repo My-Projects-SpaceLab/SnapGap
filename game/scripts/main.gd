@@ -4649,13 +4649,13 @@ func die(cause: String, o) -> void:
 	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, )
 	later.clear()                      # no happy sound after a crash
 	var ds := death_sound(cause)
-	play("glass_break2" if ds == "glass_break" and voice_on and sfx.has("glass_break2") else ds)
+	play("glass_break2" if ds == "glass_break" and voice_on and sfx.has("glass_break2") else ds, 1.0, -6.0 if ds == "fall" and voice_on else 0.0)   # D174: key V: the game's fall steps back for Gappi's
 	if ds == "fall":
-		voice("fall", 0.02, -9.0)
+		voice("fall", 0.02, -2.0)       # D174 (was -9: hidden under the game's fall sound)
 	elif not tutorial:
 		if ds != "splash":
 			voice("hit", 0.07, -8.0)
-		voice("dizzy", 0.40, -13.0)          # as he changes to the dizzy picture; done before the game-over line lands
+		voice("dizzy", 0.40, -4.0)          # as he changes to the dizzy picture; done before the game-over line lands
 	if tutorial and o != null:
 		# rewind to the start of the failed piece's own segment
 		if show_debug:
