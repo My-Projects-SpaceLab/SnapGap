@@ -960,3 +960,14 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D171 (2026-12-25): Gapster's air holes have a straight bottom
 - Owner: he runs inside the wall, so the floor of the hole is straight with the soft glow, in the air too (it was a broken edge).
   Small and wide walls. Top edge, size and Gappi's holes unchanged. Gaplord uses the same look.
+
+## D172 (2026-12-25): sounds, round 4: real recordings (preview, not in the game)
+- Owner: the code-made sounds are not premium; search a library; the surprise must be unique; test in real runs.
+- Source: recorded CC0 sounds (Kenney "Impact" + "Interface Sounds", Wyzowl SFX Kit), only the used files, with licence notes, in
+  `art_source/sounds_cc0/`. Built by `tools/make_sounds_d172.py` (`--game` writes them into the game). The computer voice of Gappi is
+  dropped: his reactions are soft bubbly toy sounds (hit 0.20 s, dizzy 0.30, fall 0.28, happy 0.42), glass hole 0.15, glass break 0.62.
+- Surprise badge, 3 ideas, all land at 0.44 s when the badge has popped in: 1 galaxy hole (pulled in, silence, POP, glitter),
+  2 treasure box (click click click, latch, opens and shines), 3 heartbeat (dum-dum, silence, party popper).
+- Tested on one recorded run + one badge card with the exact frame of every sound: `docs/previews_d172/` (old and new on the same
+  picture). Covered by other sounds: 0-5%. Found: today's game peaks at 1.22 (over 1.0 = crackle) when Perfect + New Best play
+  together; a limiter on the master bus would fix it (ask the owner).
