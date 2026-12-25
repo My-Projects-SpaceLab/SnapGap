@@ -328,6 +328,7 @@ const SECTION_SHARE := 0.6            # chance the next block of track is a hand
 
 # ============================ TUTORIAL ============================
 const REVIVE_SHIELD_S := 4.0         # D148 owner: after an extra life, a shield this long (3-5 s)
+const TOUCH_TUTORIAL := true          # D184 owner yes: the tutorial that waits for your touch; no arrows afterwards (false = the old one)
 const TUT_RUNUP_S := 2.5             # D148 owner: each tutorial piece comes a bit sooner (was 3.0)
 const TUT_REWIND_S := 3.0             # D148 owner: a fail puts you this far before the failed piece (was 7 s = ~45 m)
 const TUT_WALL_OPEN_M := 12.0

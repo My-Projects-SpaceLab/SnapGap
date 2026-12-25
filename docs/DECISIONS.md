@@ -1067,3 +1067,13 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Owner: "literally zoom in and out", never seen in his old builds. The "even" camera (D181) breathed all the time: off (`CAM_MODE` 0, as before). The older camera also
   followed Gappi's speed: 18 swings of 2-7% in 90 s (breathers, shield, speed boosts, CLOSE!). Now it follows the distance only: a very slow widening over the first
   ~1 km (about 0.2% a second), never back in, no push-in at CLOSE!. Measured: 0 swings.
+
+## D184 (2026-12-25): the tutorial teaches by touch; no arrows afterwards
+- `scripts/touch_tutorial.gd` (`TOUCH_TUTORIAL`; false = the old one). 1st wall / 1st hurdle: the world stops at the right moment, the side to touch glows, a hand taps, TOUCH
+  NOW!; it goes on when you touch, anywhere on that side (the other side does nothing). 2nd: the world only slows down, the same sign. 3rd: alone. A missed piece comes again like the 1st.
+- Owner: no "wait", never too early. Measured at tutorial speed: a touch passes from 0.55 to 0.10 s before a wall and 0.25 to 0.10 s before a hurdle (shortest tap): the sign
+  shows only then, and a touch before that is ignored for the 1st and 2nd piece.
+- The bouncing arrows of the first 3 runs and the air-hole arrows are gone (owner: not right after the tutorial). So nothing explains the jump + hold + snap air holes now: watch
+  if new players get stuck there.
+- Tested: one hand, two buttons, wrong side, missed pieces; about 25 s in all. New itch zip (D183 + D184).
+- Open: the 6 small brown dots when Gappi lands look like dirt on the ice: remove? (asked)

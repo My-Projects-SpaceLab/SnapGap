@@ -24,6 +24,7 @@ var btn_alpha := 0.8             # owner: 80% by default (0 = hidden, 1 = solid)
 var btn_press := {}              # "jump"/"throw" -> time pressed (ms), for the press animation
 var recharge_total := 0.1
 var tut_jump_told := false
+var touch_tut = null             # D184: scripts/touch_tutorial.gd (null = the old tutorial)
 var combo_t := -9.0
 var combo_shatter_t := -1.0      # A5: the broken combo chip flying apart
 var combo_shatter_n := 0
@@ -1212,6 +1213,14 @@ func start_tutorial() -> void:
 		x = seg + runup
 	tut_finish_x = seg + 2.0
 	tut_jump_told = false
+	if Tuning.TOUCH_TUTORIAL:
+		touch_tut = load("res://scripts/touch_tutorial.gd").new()
+		touch_tut.m = self
+		var n := {"wall": 0, "hurdle": 0}
+		for o in objs:
+			o["lesson"] = n[o["t"]]              # 1st, 2nd, 3rd of its kind
+			n[o["t"]] += 1
+		return
 	show_banner("TAP RIGHT SIDE TO SNAP A HOLE" if control_mode == "split" else "TAP THE HOLE BUTTON TO SNAP A HOLE")
 
 
@@ -3374,6 +3383,10 @@ func _physics_process(delta: float) -> void:
 	else:
 		tscale = minf(ts_target, tscale + Tuning.SLOWMO_OUT_RATE * real_dt)
 	var dt := real_dt * tscale
+	if tutorial and touch_tut != null and tut_done_t < 0.0:
+		dt *= touch_tut.time_scale(real_dt)      # D184: the world waits / slows for the touch
+		if dt <= 0.0:
+			return
 
 	step(dt)
 	if state == "play":
@@ -4673,6 +4686,7 @@ func die(cause: String, o) -> void:
 		# rewind to the start of the failed piece's own segment
 		if show_debug:
 			say(cause, Color(1, 0.4, 0.4))
+		o["failed"] = true
 		if o["t"] == "wall":
 			o["hole"] = null
 			o["inside"] = false
@@ -8239,9 +8253,12 @@ func draw_hud(v: Dictionary) -> void:
 				draw_circle(er.position + er.size, 16, Color(1, 0.8, 0.2))
 
 	# tutorial hints
-	if tutorial and state == "play" and rewind_t < 0.0:
+	if tutorial and touch_tut != null:
+		if state == "play" and rewind_t < 0.0:
+			touch_tut.draw()
+	elif tutorial and state == "play" and rewind_t < 0.0:
 		tutorial_hint(v)
-	elif state == "play":
+	elif state == "play" and touch_tut == null and not Tuning.TOUCH_TUTORIAL:       # D184: no arrows after the new tutorial
 		coach_hint(v)
 
 	draw_orb_reveal(size)
