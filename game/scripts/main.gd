@@ -6702,7 +6702,7 @@ func wall_contact(v: Dictionary, x0: float, y0: float, w: float) -> void:
 			w2s(v, x0 + w + d + g * 1.4, y0 + d * 0.6), w2s(v, x0 + d * 0.6 - g, y0 + d * 0.6)]), Color(0, 0, 0, a))
 
 
-func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1) -> void:
+func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1, amul := 1.0) -> void:
 	## D87: the front of the grass drawn again over a wall's bottom, so the wall stands in the grass.
 	## Same picture rows and the same world position as the land below (it matches exactly); the top
 	## fades in over 4 thin slices so there is no hard line.
@@ -6725,7 +6725,7 @@ func grass_front(v: Dictionary, xa: float, xb: float, top_m := 0.1) -> void:
 			var yb: float = sl[1]
 			var al: float = sl[2]
 			var src := Rect2(ts.x * (a0 - xx) / tw, (GROUND_TOP_M - ya) / mpp, ts.x * (a1 - a0) / tw, (ya - yb) / mpp)
-			draw_texture_rect_region(tex, wrect(v, a0, yb, a1 - a0, ya - yb), src, Color(1, 1, 1, al))
+			draw_texture_rect_region(tex, wrect(v, a0, yb, a1 - a0, ya - yb), src, Color(1, 1, 1, al * amul))
 			var ck := calm_k()
 			if ck > 0.01 and wtex.has("ground_calm_" + land):       # D163: the same calm copy, so it still matches the land
 				var ct: Texture2D = wtex["ground_calm_" + land]
@@ -7219,7 +7219,8 @@ func draw_wall(v: Dictionary, o: Dictionary, is_target: bool) -> void:
 	else:
 		draw_hole(v, o, w, base)
 	if on_grass:
-		grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1, y0 + 0.1)   # D146: only a thin fringe over the foot
+		if not pil:          # D169 owner: no grass strip over a new pillar's own stone base (it showed as a pale box)
+			grass_front(v, x0 - 0.1, x0 + w + WALL_DEPTH_M + 0.1, y0 + 0.1)   # D146: only a thin fringe over the foot
 	if is_target:
 		var tp := w2s(v, x0 + w * 0.5, Tuning.HOLE_H + 0.3)
 		draw_colored_polygon(PackedVector2Array([tp, tp + Vector2(-10, -16), tp + Vector2(10, -16)]), Color(1, 1, 1, 0.8))
@@ -7341,6 +7342,7 @@ func draw_pillar(v: Dictionary, o: Dictionary, x0: float, y0: float, w: float, t
 		# D152 owner: a wide wall is ONE wider pillar: its left and right sides keep their shape, the
 		# middle of the stone repeats (mirrored each time, so no join shows) as far as the wall needs
 		mpp = 0.75 / (sr - sl)
+		o["_foot"] = [x0 - sl * mpp * 0.62, x0 + full_w + (ts.x - sr) * mpp * 0.62]
 		cap_m = cap_px * mpp
 		base_m = base_px * mpp
 		mid_m = maxf(top_m - y0 - cap_m - base_m, 0.1)
@@ -7376,6 +7378,7 @@ func draw_pillar(v: Dictionary, o: Dictionary, x0: float, y0: float, w: float, t
 				mx += cw
 				flip = not flip
 		return true
+	o["_foot"] = [x0 - sl * mpp * 0.62, x0 + full_w + (ts.x - sr) * mpp * 0.62]   # D169: the stone base's real width
 	for i in n:
 		var px0 := x0 + pw * float(i) - sl * mpp     # where the picture's left edge goes
 		var img_w := ts.x * mpp
@@ -7427,6 +7430,28 @@ func draw_stuck_over(v: Dictionary) -> void:
 		var rw := float(o["w"]) + WALL_DEPTH_M
 		draw_texture_rect_region(wtex["hole_ring"], wrect(v, float(o["x"]), band.x, rw, hb * 0.32),
 			Rect2(0, wtex["hole_ring"].get_size().y * 0.68, wtex["hole_ring"].get_size().x, wtex["hole_ring"].get_size().y * 0.32))
+
+
+func tunnel_light(v: Dictionary, xa: float, xb: float, yb: float, yt: float, mod: Color) -> void:
+	## D169: inside the hollow tunnel: violet light along its roof and floor, a soft glow in the middle,
+	## small sparkles drifting through it (light in the dark)
+	var t := Time.get_ticks_msec() / 1000.0
+	var ppm: float = v["ppm"]
+	var hb := yt - yb
+	for k in 5:                                    # soft glow, strongest in the middle of the tunnel
+		var f := 0.10 + 0.07 * k
+		draw_rect(wrect(v, xa, yb + hb * f, xb - xa, hb * (1.0 - 2.0 * f)), Color(0.45, 0.25, 0.95, 0.045) * Color(mod.r, mod.g, mod.b, 1))
+	for side in [yt - hb * 0.06, yb + hb * 0.06]:  # light lines on the roof and the floor
+		draw_line(w2s(v, xa, side), w2s(v, xb, side), Color(0.66, 0.46, 1.0, 0.30) * mod, 0.05 * ppm, true)
+		draw_line(w2s(v, xa, side), w2s(v, xb, side), Color(0.88, 0.80, 1.0, 0.75) * mod, 0.012 * ppm, true)
+	for i in 18:
+		var fx2 := fposmod(sin(float(i) * 12.9898) * 437.5 + t * (0.06 + 0.05 * fposmod(float(i) * 0.37, 1.0)), 1.0)
+		var fy := fposmod(sin(float(i) * 78.233) * 157.3, 1.0)
+		var p := w2s(v, lerpf(xa, xb, fx2), lerpf(yb + hb * 0.18, yt - hb * 0.18, fy))
+		var tw := 0.35 + 0.65 * absf(sin(t * (1.5 + fposmod(float(i) * 0.61, 1.0) * 2.0) + i))
+		var rr := (0.010 + 0.012 * fposmod(float(i) * 0.53, 1.0)) * ppm
+		draw_circle(p, rr * 2.8, Color(0.70, 0.55, 1.0, 0.14 * tw))
+		draw_circle(p, rr, Color(0.96, 0.93, 1.0, 0.85 * tw))
 
 
 func hole_look() -> int:
@@ -7613,8 +7638,10 @@ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
 			uvs.append(Vector2((p.x - (lc - rx)) / span, 1.0 - (p.y - (cy - ryy)) / (2.0 * ryy)))
 		draw_polygon(pts, PackedColorArray([mod]), uvs, wtex["hole_tunnel"])
 		if wtex.has("hole_ring"):
-			draw_texture_rect(wtex["hole_ring"], wrect(v, lc - rx, band.x, rw, hb), false, mod)
-			draw_texture_rect(wtex["hole_ring"], wrect(v, rc - rx, band.x, rw, hb), false, mod)
+			# D169 owner: the entry and exit rings fitted to the wall's two ends (the hollow tunnel stays between them)
+			tunnel_light(v, lc, rc, band.x, band.y, mod)      # D169 owner: light in the dark tunnel
+			draw_hole_fit(v, lc - rx, lc + rx, band.x, band.y, mod, dark, h, 0.5)
+			draw_hole_fit(v, rc - rx, rc + rx, band.x, band.y, mod, dark, h, 0.5)
 	elif wtex.has("hole_ring"):
 		# thin wall: the ring is the hole's rim (a little bigger, so its glow covers the dark box's edges)
 		draw_texture_rect(wtex["hole_ring"], wrect(v, x0 - 0.06, band.x - 0.08, w + d + 0.12, hb + 0.16), false, mod)

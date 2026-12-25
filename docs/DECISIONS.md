@@ -934,3 +934,10 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Owner: "the back is moving up and down". Measured, 50 s of fast play: the ground line (and walls, Gappi) stepped 1 px up / down
   109 times (41 px in all) against the still background: the speed zoom moved it. Now the ground line is fixed on screen
   (same line as the background's): 0 steps. The zoom still changes the size of things, smoothly, around the ground.
+
+## D169 (2026-12-25): wide-wall hole for Gappi, no grass strip on pillar bases
+- Gappi, wide wall: the old way (entry ring, hollow tunnel, exit ring); the two rings now fit the wall's ends, and the tunnel
+  has soft violet light on its roof and floor and small sparkles drifting through it (`tunnel_light`).
+- Gapster / Gaplord, wide wall: unchanged (the flat snapped-open one from D163).
+- New pillars: no grass strip over their own stone base (it showed as a pale box). Walls without a pillar keep it. Planting
+  depth (WALL_PLANT_M) unchanged.
