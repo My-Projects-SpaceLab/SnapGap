@@ -11,7 +11,7 @@ OUT = os.path.join(m.HERE, "..", "docs", "sound_previews", "v5")
 
 def old(t, a=0.0, b=None, semi=0.0):
     """a piece of the old sound, moved by semitones"""
-    x = m.read(os.path.join(m.OLD, "badge_" + t + ".wav")).mean(0)[int(a * SR):int(b * SR) if b else None]
+    x = m.read(os.path.join(m.HERE, "..", "art_source", "sound_old", "badge_" + t + ".wav")).mean(0)[int(a * SR):int(b * SR) if b else None]
     x = np.interp(np.arange(0, len(x) - 1, 2 ** (semi / 12)), np.arange(len(x)), x)
     if b:
         n = len(x) // 2
@@ -41,7 +41,7 @@ S = {
 def main():
     os.makedirs(OUT, exist_ok=True)
     for t, f in S.items():
-        o = m.read(os.path.join(m.OLD, "badge_" + t + ".wav"))
+        o = m.read(os.path.join(m.HERE, "..", "art_source", "sound_old", "badge_" + t + ".wav"))
         x = f()
         x *= 10 ** ((m.loud(o) - m.loud(x)) / 20)
         x *= min(1.0, 1.05 / np.abs(x).max())

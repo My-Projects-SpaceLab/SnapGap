@@ -3921,7 +3921,7 @@ func reward_sound(q: Dictionary) -> void:
 	var tier: String = String(q.get("tier", "common"))
 	var snd: String = {"common": "badge_common", "rare": "badge_rare", "epic": "badge_epic",
 		"legendary": "badge_legend", "funny": "badge_funny"}.get(tier, "badge_common")
-	if voice_on and sfx.has("badge_pop") and tier != "common" and sfx.has(snd):
+	if snd_test and sfx.has("badge_pop") and tier != "common" and sfx.has(snd):
 		play("badge_pop", 1.0, -3.0)         # D163: a surprise badge: sucked into a hole, silence, POP (as the badge lands)
 		later.append([0.44, snd, 1.0, -7.0])
 	elif sfx.has(snd):
@@ -4649,7 +4649,7 @@ func die(cause: String, o) -> void:
 	pass   # D145 owner: no square particles around Gappi (was: burst(px + Tuning.HITBOX_W * 0.5, ry + 0.5, Color(1.0, 0.4, )
 	later.clear()                      # no happy sound after a crash
 	var ds := death_sound(cause)
-	play("glass_break2" if ds == "glass_break" and voice_on and sfx.has("glass_break2") else ds, 1.0, -6.0 if ds == "fall" and voice_on else 0.0)   # D174: key V: the game's fall steps back for Gappi's
+	play("glass_break2" if ds == "glass_break" and voice_on and sfx.has("glass_break2") else ds, 1.0, -6.0 if ds == "fall" and (voice_on or Tuning.GAPPI_SOUNDS) else 0.0)   # D174: the game's fall steps back for Gappi's
 	if ds == "fall":
 		voice("fall", 0.02, -2.0)       # D174 (was -9: hidden under the game's fall sound)
 	elif not tutorial:
@@ -5912,7 +5912,7 @@ var later: Array = []            # D163: [seconds left, sound, pitch, db]: a sou
 
 func voice(what: String, wait: float, db := 0.0) -> void:
 	## Gappi's little voice (soft); Gapster / Gaplord: the same with a faint crystal ring
-	if voice_on:
+	if voice_on or (Tuning.GAPPI_SOUNDS and what in ["hit", "dizzy", "fall"]):
 		later.append([wait, ("gappi_" if gappi_form() == 0 else "gapster_") + what, 1.0 + randf_range(-0.03, 0.03), db])
 
 

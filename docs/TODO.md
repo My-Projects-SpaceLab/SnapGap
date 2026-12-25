@@ -13,21 +13,16 @@ Gapster / Gaplord: snapped hole, straight bottom (air holes too). No grass strip
 Ground line fixed on screen while zooming. Power-ups never at a wall. New clear glass wall. Soft song change. Replay plays its own
 sounds and song.
 
-**SOUNDS: NOT OK. The owner is not happy with any of the 4 tries (all OFF for players, `NEW_SOUNDS = false`, editor key V = try 3):**
-1 + 2 code-made voice, 3 short code-made sounds, 4 real CC0 recordings (`docs/previews_d172/`, `tools/make_sounds_d172.py`,
-`art_source/sounds_cc0/`). Wanted: premium, short, fits the play, a unique surprise-badge sound, soft for Gappi. Ask first WHICH
-sound is wrong and why, and for one example of a sound the owner likes. Claude can measure sound but not hear it.
+**SOUNDS: DONE (D177, owner's final pick, in the game):** Gappi's hit, dizzy, fall + the better badge sounds. All other sounds and the song
+change stay old. Do not make new sounds unless the owner asks. Tests still in the project, off: key V, key 2 (`game/sound/test/`): ask before deleting.
 Known: Perfect + New Best together go over the limit (peak 1.22, small crackle): a limiter on the master bus fixes it (not asked yet).
-
-**D173, 5th try (editor key 2): owner said NO, worse. The OLD sounds stay. Do not make new sound sets unless the owner asks.**
-Gappi has no sound of his own for players (his voice sounds are only in the tests: key V and key 2). Files not deleted yet: ask first.
 
 **Waiting for the owner's yes / no:** camera way (editor key F9: now / smooth / even; even suggested), zoom out +5% at 1,500 m and
 +5% at 2,500 m (`ZOOM_STEPS`, off), Perfect trail on / off for release.
 **Speed / blur, answered:** the pictures are sharp; the blur is walls moving ~25 px a frame on a 60 Hz screen. Top speed is 16 m/s
 (15 at 3,000 m). The background stays slow (the owner slowed it on purpose).
 
-**Next work:** sounds; share the replay as a real video with sound + link (Android first, needs the owner's phone); more glass looks
+**Next work:** share the replay as a real video with sound + link (Android first, needs the owner's phone); more glass looks
 (must look clearly different); uneven coin rows (7%, where two pieces meet); clean-up into `archive/`; then "BEFORE LIVE" below.
 
 ## START HERE (new chat, 2026-12-17; updated end of chat D149)

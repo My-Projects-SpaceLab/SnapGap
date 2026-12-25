@@ -79,7 +79,7 @@ S = {
 def main():
     os.makedirs(OUT, exist_ok=True)
     for t, f in S.items():
-        o = m.read(os.path.join(m.OLD, "badge_" + t + ".wav"))
+        o = m.read(os.path.join(m.HERE, "..", "art_source", "sound_old", "badge_" + t + ".wav"))
         x = m.eq(f(), 32)
         x *= 10 ** ((m.loud(o) - m.loud(x)) / 20)
         x *= min(1.0, 1.05 / np.abs(x).max())

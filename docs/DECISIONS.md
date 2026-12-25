@@ -1006,3 +1006,8 @@ Master    from  7000 m  [29, 53, 77, 94]
   big chord exactly when it is there (0.44 s), then a small tune of its own. Rare: harp ripple, two bells answer. Epic: fast harp glide, climbing
   bells. Legendary: three hero steps (A flat, B flat, C), bells rain down. Funny: tip-toe, slide up, pop, giggle. Same loudness as the old ones.
 - Video, old / better (D175) / new: `docs/previews_d176/`. Waiting for the owner: 1 old, 2 better or 3 new (can differ per badge).
+
+## D177 (2026-12-25): sounds, the owner's final pick (in the game, for players)
+- ON: Gappi's own hit, dizzy and fall (the key V ones, D174 volumes; `GAPPI_SOUNDS` in tuning.gd; Gapster / Gaplord use their deeper ones).
+- Surprise badges: "2 better" (D175) for Rare, Epic, Legendary, Funny. The old files are kept in `art_source/sound_old/`. Common: unchanged.
+- Everything else stays OLD: all other sounds and the song change. Off: happy, the 2 glass sounds (key V), the extra badge pop, all of key 2 (D173), D176.

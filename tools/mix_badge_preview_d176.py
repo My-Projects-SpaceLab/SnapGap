@@ -8,7 +8,7 @@ from scipy.io import wavfile
 from PIL import Image, ImageDraw, ImageFont
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SR = 44100
-O, N = R + "/game/sound/sfx/", R + "/game/sound/test/"
+O, N = R + "/art_source/sound_old/", R + "/game/sound/test/"
 L = [(n + " badge", [(k, 0, -3)]) for n, k in (("Rare", "badge_rare"), ("Epic", "badge_epic"), ("Legendary", "badge_legend"), ("Funny", "badge_funny"))]
 W = (("1 OLD", (150, 170, 220), O), ("2 BETTER", (150, 225, 190), R + "/docs/sound_previews/v5/"), ("3 NEW", (255, 214, 107), R + "/docs/sound_previews/v6/"))
 
