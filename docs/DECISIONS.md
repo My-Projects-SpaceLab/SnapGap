@@ -994,3 +994,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 ## D174 (2026-12-25): key V only: Gappi's fall and dizzy louder (test, players hear no change)
 - Owner heard only the hit with key V. Measured: all played, but his fall was 11 dB under the game's fall sound and dizzy was very quiet.
   Now: fall -9 -> -2 dB and the game's fall 6 dB softer; dizzy -13 -> -4 dB. Hit unchanged. Same sound files (try 3). Waiting for the owner.
+
+## D175 (2026-12-25): surprise badge sounds: the old ones, improved (preview only, not in the game)
+- Checked: key V's extra "pop" (D163) starts late and is weaker than the old badge sounds. Owner asked for a better version.
+- `tools/make_badges_d175.py` -> `docs/sound_previews/v5/`: the same old files and tunes; big chord as the badge has popped in (~0.44 s), soft deep
+  body + sparkle on it, stereo width, small room, shorter tail. Rare gets a small climb first, Funny ends on a tiny second "boing". Same loudness.
+- Video, old then better: `docs/previews_d175/`. Waiting for the owner.
