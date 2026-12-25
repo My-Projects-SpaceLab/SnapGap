@@ -1,0 +1,162 @@
+--- a/game/scripts/main.gd
++++ b/game/scripts/main.gd
+@@ -6975,13 +6975,21 @@
+ 		var face: Color = WALL_FACE.get(mat, WALL_FACE["brick"])
+ 		draw_colored_polygon(PackedVector2Array([w2s(v, x0, top), w2s(v, x0 + w, top), w2s(v, x0 + w + d, top + d), w2s(v, x0 + d, top + d)]), face.lightened(0.25))
+ 		draw_colored_polygon(PackedVector2Array([w2s(v, x0 + w, y0), w2s(v, x0 + w + d, y0 + d), w2s(v, x0 + w + d, top + d), w2s(v, x0 + w, top)]), face.darkened(0.35))
++		if mat == "glass" and glass_new:
++			# D162: a clean glass side: clear blue, lighter toward its far edge, with a bright rim
++			for k in 4:
++				var xa := x0 + w + d * k / 4.0
++				var xb := x0 + w + d * (k + 1) / 4.0
++				var ca := Color(0.30, 0.50, 0.75).lerp(Color(0.62, 0.86, 1.0), k / 3.0)
++				draw_colored_polygon(PackedVector2Array([w2s(v, xa, y0 + d * k / 4.0), w2s(v, xb, y0 + d * (k + 1) / 4.0), w2s(v, xb, top + d * (k + 1) / 4.0), w2s(v, xa, top + d * k / 4.0)]), Color(ca.r, ca.g, ca.b, 0.62))
++			draw_line(w2s(v, x0 + w + d, y0 + d), w2s(v, x0 + w + d, top + d), Color(0.93, 0.98, 1.0, 0.9), maxf(1.5, 0.014 * ppm), true)
+ 		# front face: the picture, tiled
+ 		var spec: Array = WALL_TEX.get(mat, WALL_TEX["brick"])
+ 		var tex: Texture2D = wtex.get(spec[0])
+ 		if tex != null:
+ 			if mat == "glass":
+ 				# D147 owner: glass 90% solid (was about 47%): a cool glass body under the picture
+-				draw_rect(wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), Color(0.5, 0.68, 0.82, 0.78))
++				draw_rect(wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), Color(0.30, 0.46, 0.68, 0.80) if glass_new else Color(0.5, 0.68, 0.82, 0.78))
+ 				draw_texture_rect(tex, wrect(v, x0 - 0.05, y0, w + 0.1, top - y0), false)
+ 			else:
+ 				tile_tex(v, tex, x0, y0, w, top - y0, minf(float(spec[1]), w), float(spec[2]), tint)
+@@ -7192,6 +7200,126 @@
+ 			Rect2(0, wtex["hole_ring"].get_size().y * 0.68, wtex["hole_ring"].get_size().x, wtex["hole_ring"].get_size().y * 0.32))
+ 
+ 
++var hole_style := 1
++var glass_new := false
++
++
++func fan(P: PackedVector2Array, C: PackedColorArray, U: PackedVector2Array, I: PackedInt32Array, tex: Texture2D) -> void:
++	RenderingServer.canvas_item_add_triangle_array(get_canvas_item(), I, P, C, U, PackedInt32Array(), PackedFloat32Array(), tex.get_rid() if tex != null else RID())
++
++
++func hole_edge(c: Vector2, a: float, b: float, i: int, n: int, e: float) -> Vector2:
++	var an := TAU * i / float(n)
++	return Vector2(c.x + signf(cos(an)) * a * pow(absf(cos(an)), e), c.y + signf(sin(an)) * b * pow(absf(sin(an)), e))
++
++
++func draw_hole_fit(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mod: Color, dark: Color, h: Dictionary, w: float) -> void:
++	if hole_style == 2:
++		draw_hole_cut(v, xl, xr, yb, yt, mod, dark)
++		return
++	## A: the galaxy ring bent to the wall: it touches both sides of the wall and never sticks out
++	var n := 72
++	var c := Vector2((xl + xr) * 0.5, (yb + yt) * 0.5)
++	var a := (xr - xl) * 0.5
++	var b := (yt - yb) * 0.5
++	var ppm: float = v["ppm"]
++	# the cut in the stone: a soft dark edge just around the hole, so it sits IN the wall (kept inside the wall)
++	for k in 3:
++		var sh := PackedVector2Array()
++		var g := 0.05 - 0.015 * k
++		for i in n:
++			var q := hole_edge(c, a, b + g, i, n, 0.74)
++			sh.append(w2s(v, q.x, q.y))
++		draw_colored_polygon(sh, Color(0.05, 0.02, 0.12, 0.28))
++	var P := PackedVector2Array([w2s(v, c.x, c.y)])
++	var U := PackedVector2Array([Vector2(0.5, 0.5)])
++	var C := PackedColorArray([mod])
++	var I := PackedInt32Array()
++	var th := minf(0.12, b * 0.4)
++	var body := PackedVector2Array()
++	for i in n:
++		var an := TAU * i / float(n)
++		var dir := Vector2(cos(an), -sin(an)) * 0.5
++		var o := hole_edge(c, a, b, i, n, 0.74)
++		var q := hole_edge(c, a - th, b - th * 1.15, i, n, 0.8)
++		P.append(w2s(v, q.x, q.y)); U.append(Vector2(0.5, 0.5) + dir * 0.72); C.append(mod)
++		P.append(w2s(v, o.x, o.y)); U.append(Vector2(0.5, 0.5) + dir * 0.96); C.append(mod)
++		body.append(w2s(v, o.x, o.y))
++		var j := (i + 1) % n
++		I.append_array([0, 1 + i * 2, 1 + j * 2, 1 + i * 2, 2 + i * 2, 2 + j * 2, 1 + i * 2, 2 + j * 2, 1 + j * 2])
++	draw_colored_polygon(body, Color(0.20, 0.10, 0.45) * mod)
++	fan(P, C, U, I, wtex["hole_ring"])
++
++
++func draw_hole_cut(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mod: Color, dark: Color) -> void:
++	## B: the wall snapped open from side to side: broken, curved lips above and below, galaxy light on the cut
++	var n := 22
++	var hgt := yt - yb
++	var arch := minf(0.17, hgt * 0.22)
++	var lip := minf(0.20, hgt * 0.3)
++	var seed_v := xl * 3.7
++	var top := PackedVector2Array()
++	var bot := PackedVector2Array()
++	for i in n + 1:
++		var f := float(i) / n
++		var u := f * 2.0 - 1.0
++		var rough := 0.022 * sin(f * 23.0 + seed_v) + 0.016 * sin(f * 41.0 + seed_v * 2.0)
++		var x := lerpf(xl, xr, f)
++		top.append(Vector2(x, yt - arch * u * u * absf(u) + rough))
++		bot.append(Vector2(x, yb + (arch * u * u * absf(u) - rough if yb > 0.05 else 0.0)))
++	var t := Time.get_ticks_msec() / 1000.0
++	var mid := (yb + yt) * 0.5
++	var vio := Color(0.62, 0.36, 1.0) * mod
++	var blu := Color(0.36, 0.45, 1.0) * mod
++	var hot := Color(0.93, 0.80, 1.0) * mod
++	var rows := [0.0, 0.05, 0.16, 0.45, 1.0]            # from a lip to the middle
++	var cols := [hot, vio, Color(0.25, 0.14, 0.62) * mod, dark.lerp(Color(0.10, 0.06, 0.28) * mod, 0.6), dark]
++	for side in [top, bot]:
++		if side == bot and yb <= 0.05:
++			cols = [Color(0.34, 0.22, 0.75) * mod, Color(0.22, 0.14, 0.55) * mod, Color(0.12, 0.08, 0.32) * mod, dark, dark]
++		var P := PackedVector2Array()
++		var C := PackedColorArray()
++		var I := PackedInt32Array()
++		for r in rows.size():
++			for i in n + 1:
++				var e: Vector2 = side[i]
++				P.append(w2s(v, e.x, lerpf(e.y, mid, rows[r])))
++				var sw := 0.5 + 0.5 * sin(float(i) * 0.55 + t * 3.0 + r)
++				C.append((cols[r] as Color).lerp(blu, 0.35 * sw if r in [1, 2] else 0.0))
++		for r in rows.size() - 1:
++			for i in n:
++				var q := r * (n + 1) + i
++				I.append_array([q, q + 1, q + n + 2, q, q + n + 2, q + n + 1])
++		fan(P, C, PackedVector2Array(), I, null)
++	# stars inside
++	for i in 9:
++		var fx2 := fposmod(sin(float(i) * 12.9 + seed_v) * 43.7, 1.0)
++		var fy := fposmod(sin(float(i) * 78.2 + seed_v) * 15.3, 1.0)
++		var tw := 0.35 + 0.65 * absf(sin(t * 2.0 + i))
++		draw_circle(w2s(v, lerpf(xl + 0.08, xr - 0.08, fx2), lerpf(yb + 0.15, yt - lip, fy)), (0.006 + 0.006 * fx2) * float(v["ppm"]), Color(0.85, 0.85, 1.0, 0.8 * tw))
++	# the open sides: soft light that fades toward the middle of the wall
++	for sd in [[xl, 1.0], [xr, -1.0]]:
++		var P2 := PackedVector2Array()
++		var C2 := PackedColorArray()
++		for r in [[0.0, 0.75], [0.025, 0.35], [0.12, 0.0]]:
++			var x2: float = float(sd[0]) + float(sd[1]) * float(r[0])
++			var e0: Vector2 = top[0] if sd[1] > 0.0 else top[n]
++			var e1: Vector2 = bot[0] if sd[1] > 0.0 else bot[n]
++			P2.append(w2s(v, x2, e0.y)); C2.append(Color(vio.r, vio.g, vio.b, r[1]))
++			P2.append(w2s(v, x2, e1.y)); C2.append(Color(vio.r, vio.g, vio.b, r[1]))
++		fan(P2, C2, PackedVector2Array(), PackedInt32Array([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4]), null)
++	# the bright broken edge
++	var ls := PackedVector2Array()
++	for e in top: ls.append(w2s(v, e.x, e.y))
++	draw_polyline(ls, Color(vio.r, vio.g, vio.b, 0.45), 0.05 * float(v["ppm"]), true)
++	draw_polyline(ls, hot, 0.018 * float(v["ppm"]), true)
++	if yb > 0.05:
++		ls.clear()
++		for e in bot: ls.append(w2s(v, e.x, e.y))
++		draw_polyline(ls, Color(vio.r, vio.g, vio.b, 0.45), 0.05 * float(v["ppm"]), true)
++		draw_polyline(ls, hot, 0.018 * float(v["ppm"]), true)
++
++
+ func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:
+ 	## D80: opening = the swirl growing; open = the galaxy ring (wide walls: a tunnel with a ring at
+ 	## each end); closing = the ring turns orange-red like heat while it shrinks. The picture is the
+@@ -7224,6 +7352,9 @@
+ 	var d := WALL_DEPTH_M
+ 	# D88 owner: no square: thin walls get a dark oval inside the ring, wide walls only the round tunnel
+ 	var dark := Color(0.03, 0.02, 0.07).lerp(Color(0.25, 0.06, 0.02), heat)
++	if hole_style > 0 and wtex.has("hole_ring"):
++		draw_hole_fit(v, x0 - (0.05 if o["mat"] == "glass" else 0.0), x0 + w + d, band.x, band.y, mod, dark, h, w)
++		return
+ 	if w <= 1.0 or not wtex.has("hole_tunnel"):
+ 		var ov := PackedVector2Array()
+ 		for i in 32:

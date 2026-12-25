@@ -871,3 +871,16 @@ Master    from  7000 m  [29, 53, 77, 94]
   `new_best` 32%; v2 0%. If the owner says yes, the moments are: hit 0.07 s after `bonk`; dizzy 1.65 s after the crash
   (after the game-over line's ticks); fall 0.02 s, with `fall` 4 dB softer so the two do not crackle; surprise 0.34 s
   after `pass` (CLOSE!); happy 0.56 s after `new_best`, same key (G). Volumes: `VOICE_DB` in the tool.
+
+## D162 (2026-12-25): previews only, waiting for the owner's pick (nothing in the game yet)
+- Hole on the new pillar walls: the ring was a flat oval, 0.12 m wider than the wall, with the wall's corners showing
+  around it. Two fitted versions (`docs/art_refs/holes/walls_now_A_B.png`): A soft portal bent to the wall's width,
+  B the wall snapped open from side to side. Code ready as `docs/art_refs/holes/hole_fit_test.patch` (`hole_style` 1 / 2).
+  Drawing only: the real hole size and the hit test do not change.
+- Glass: new clear picture + clean blue side (`tools/make_glass_v2.py`, `glass_new` in the same patch), still about 90% solid.
+- Sounds (`tools/make_sound_previews_v3.py` -> `docs/sound_previews/v3/`): Gappi voice 3 (A soft, B with a faint crystal
+  ring), glass break, glass hole, badge reveal (climbs and blooms at 0.44 s, when the badge has popped in, then the tier sound).
+- Song change on Play again: Midnight 135, Glass Bell 120, Meridian 124 bpm: today both drums run together for 3.5 s.
+  New: the old song keeps the muffle from the crash card and melts away (3.2 s, equal power), song 1 starts at its own
+  quiet opening (0-12 s, no big drums). Songs 1 and 2 are in D minor, 3 in D. Same way for the land borders.
+- "Surprise" (owner): it is the badge reveal, not a Gappi sound.
