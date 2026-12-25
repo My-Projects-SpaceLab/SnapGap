@@ -779,5 +779,8 @@ const MUSIC_FADE_QUICK_S := 3.5  # D160 owner: Play again / Home: the same slow 
 const NEW_SOUNDS := false
 # D166: camera: 0 whole pixels (D151), 1 smooth, 2 even steps. The owner picks after a test on laptop + phone (F9)
 const CAM_MODE := 0
+# D167 owner idea (preview, off): [from m, extra view] e.g. [[1500.0, 0.05], [2500.0, 0.05]] = +5% at 1,500 m, +5% more at 2,500 m
+const ZOOM_STEPS := []
+const ZOOM_STEP_M := 100.0
 const MUSIC_FRESH_RUN := false   # D160 owner: song 1 just goes on looping (no restart each Play again)
 

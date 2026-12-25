@@ -925,3 +925,7 @@ Master    from  7000 m  [29, 53, 77, 94]
   uneven rhythm on top of the blur. Measured (1080p, 60 fps): now 24 / 25 real px mixed; smooth = 26.4 every frame;
   even steps = 27 every frame (the zoom breathes by at most 3.5%). F9 switches (`cam_mode`, default `Tuning.CAM_MODE` = 0).
   Owner picks after testing on laptop and phone.
+
+## D167 (2026-12-25): owner's zoom idea (preview, off)
+- `Tuning.ZOOM_STEPS` (empty = off): e.g. [[1500, 0.05], [2500, 0.05]] = the view 5% wider at 1,500 m and 5% more at 2,500 m,
+  each eased over `ZOOM_STEP_M` (100 m). Preview video of the 4 ways at 2,600 m (~14 m/s): `docs/previews_d167/camera_modes_14ms.mp4`.

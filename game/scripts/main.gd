@@ -5871,6 +5871,15 @@ var cam_mode := Tuning.CAM_MODE
 var even_k := 1.0
 
 
+func zoom_by_distance() -> float:
+	## D167 owner idea: a little wider view far into a run (each step eased over ZOOM_STEP_M metres, nobody notices)
+	var k := 1.0
+	if state in ["play", "dead", "pause"] and not tutorial:
+		for z in Tuning.ZOOM_STEPS:
+			k += float(z[1]) * smoothstep(float(z[0]), float(z[0]) + Tuning.ZOOM_STEP_M, run_m())
+	return k
+
+
 func screen_hz() -> float:
 	var hz := DisplayServer.screen_get_refresh_rate()
 	return hz if (hz == hz and hz >= 30.0 and hz <= 500.0) else 60.0     # unknown (some browsers / test screens): 60
@@ -5983,7 +5992,7 @@ func _process(delta: float) -> void:
 		blur_rect.size = get_viewport_rect().size
 	# D86 smart zoom: closer when slow, further out at speed (smooth)
 	var zk := clampf((speed - 9.0) / 7.0, 0.0, 1.0)
-	var zw := lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk)
+	var zw := lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk) * zoom_by_distance()
 	if not calm_on or absf(zw - zoom_goal) > 0.3 or zoom_goal > zw + 0.01 or zk >= 1.0:
 		zoom_goal = zw                     # D163: the zoom rests, then takes one soft step (it used to creep every frame)
 	view_h = move_toward(view_h, zoom_goal, Tuning.ZOOM_RATE * delta * (clampf(absf(zoom_goal - view_h) / 0.12, 0.15, 1.0) if calm_on else 1.0))
