@@ -950,3 +950,7 @@ Master    from  7000 m  [29, 53, 77, 94]
 - D170, round 2 (owner: no flowing glow, connect it like Gapster): `gappi_wide_link_1_to_4.png`. Both ends = the small walls' ring; the
   link = Gapster's look: 1 broken bright edge on top + glow at the bottom, 2 smooth edge, 3 broken edge above and below, 4 one
   opening with the rings standing in it. Code: `draw_cut_link` in `preview_code.patch` (`pv_c` 11..14). Not in the game yet.
+- D170, round 3 (owner: two rings + a rectangle do not connect, it looks like a container): ONE hole, the small wall's hole stretched. Its
+  left half hugs the wall's left edge (entry), its right half the right edge (exit), one dark inside, no ring edges in the middle.
+  `gappi_wide_one_hole_1_to_3.png`: 1 thin soft light between, 2 the middle's edge broken like Gapster, 3 a little narrower in the
+  middle. Code: `draw_one_hole` in `preview_code.patch` (`pv_c` 21..23). Not in the game yet.

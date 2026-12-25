@@ -1,6 +1,6 @@
 --- a/game/scripts/main.gd
 +++ b/game/scripts/main.gd
-@@ -7454,6 +7454,202 @@
+@@ -7454,6 +7454,330 @@
  		draw_circle(p, rr, Color(0.96, 0.93, 1.0, 0.85 * tw))
  
  
@@ -200,13 +200,144 @@
 +		draw_hole_fit(v, xr - rx * 2.0, xr, yb, yt, mod, dark, h, 0.5)
 +
 +
++func draw_one_hole(v: Dictionary, xl: float, xr: float, rx: float, yb: float, yt: float, mod: Color, st: int) -> void:
++	## the small wall's hole, stretched: its left half on the wall's left edge (entry), its right half on the right edge
++	## (exit), ONE dark inside. Along the roof and the floor the same rim gets thin and turns into: st 1 a soft thin light,
++	## st 2 Gapster's broken edge, st 3 a soft thin light with a waist (depth)
++	var ppm: float = v["ppm"]
++	var t := Time.get_ticks_msec() / 1000.0
++	rx = minf((yt - yb) * 0.40, (xr - xl) * 0.27)            # rounder ends than a box: the same curve feeling as the small ring
++	var ex := 0.86
++	var c0 := xl + rx
++	var c1 := xr - rx
++	var cy := (yb + yt) * 0.5
++	var b := (yt - yb) * 0.5
++	var on_floor := yb < 0.05
++	var sd := xl * 3.7
++	var run := minf(0.62, (c1 - c0) * 0.42)                  # over this length the rim melts into the middle's edge
++	var m_at := func(x: float) -> float: return smoothstep(0.0, run, minf(x - c0, c1 - x))
++	var edge_y := func(x: float, up: bool) -> float:
++		var m: float = m_at.call(x)
++		var y := b
++		if st == 2:
++			y += m * (-0.035 + 0.026 * sin(x * 21.0 + sd) + 0.019 * sin(x * 39.0 + sd * 2.0) + 0.012 * sin(x * 9.0 + sd)) * (0.0 if (not up and on_floor) else 1.0)
++		elif st == 3:
++			var f := (x - c0) / maxf(c1 - c0, 0.01)
++			y -= 0.13 * pow(sin(clampf(f, 0.0, 1.0) * PI), 1.6) * (0.25 if (not up and on_floor) else 1.0)
++		return cy + (y if up else -y)
++	# 1. one inside, dark like the small hole's; in the middle a soft violet light comes from the roof and the floor
++	var nx := 72
++	var rows := [0.0, 0.07, 0.20, 0.5, 0.80, 0.93, 1.0]
++	var P := PackedVector2Array()
++	var C := PackedColorArray()
++	var I := PackedInt32Array()
++	var ink := Color(0.022, 0.030, 0.070)
++	for i in nx + 1:
++		var x := lerpf(xl + 0.004, xr - 0.004, float(i) / nx)
++		var hi: float
++		var lo: float
++		var m := 0.0
++		if x < c0 or x > c1:
++			var q := absf(x - (c0 if x < c0 else c1)) / rx
++			var hh := b * pow(maxf(1.0 - pow(q, 2.0 / ex), 0.0), ex * 0.5)
++			hi = cy + hh
++			lo = cy - hh
++		else:
++			m = m_at.call(x)
++			hi = edge_y.call(x, true)
++			lo = edge_y.call(x, false)
++		for k in rows.size():
++			P.append(w2s(v, x, lerpf(lo, hi, rows[k])))
++			var g: float = [0.85, 0.55, 0.20, 0.0, 0.24, 0.66, 1.0][k]
++			C.append(ink.lerp(Color(0.40, 0.25, 0.92), g * m * 0.92) * mod)
++	var rn := rows.size()
++	for i in nx:
++		for k in rn - 1:
++			var q := i * rn + k
++			I.append_array([q, q + rn, q + rn + 1, q, q + rn + 1, q + 1])
++	fan(P, C, PackedVector2Array(), I, null)
++	# 2. small stars, all the way through
++	for i in int((xr - xl) * 9.0):
++		var sx := lerpf(xl + 0.16, xr - 0.16, fposmod(sin(float(i) * 12.9 + sd) * 43.7, 1.0))
++		var sy := cy + b * 0.72 * (2.0 * fposmod(sin(float(i) * 78.2 + sd) * 15.3, 1.0) - 1.0)
++		draw_circle(w2s(v, sx, sy), (0.005 + 0.008 * fposmod(i * 0.37, 1.0)) * ppm, Color(0.86, 0.88, 1.0, (0.35 + 0.65 * absf(sin(t * 2.0 + i))) * 0.8))
++	# 3. the rim: the small walls' own ring, half on each end; along the roof and floor it gets thin and fades
++	var path := []                                    # [centre side, angle or x, width 0..1, uv angle]
++	for i in 37: path.append([0, PI * 0.5 + PI * i / 36.0])
++	for i in 31: path.append([1, lerpf(c0, c1, (i + 1) / 32.0), false])
++	for i in 37: path.append([2, -PI * 0.5 + PI * i / 36.0])
++	for i in 31: path.append([1, lerpf(c1, c0, (i + 1) / 32.0), true])
++	P = PackedVector2Array()
++	C = PackedColorArray()
++	I = PackedInt32Array()
++	var U := PackedVector2Array()
++	var th := minf(0.135, b * 0.4)
++	for e in path:
++		var o: Vector2
++		var q: Vector2
++		var ua: float
++		var g: Vector2
++		var al := 1.0
++		if e[0] == 1:
++			var up: bool = e[2]
++			var m: float = m_at.call(e[1])
++			var y: float = edge_y.call(e[1], up)
++			var wd := th * 1.15 * lerpf(1.0, 0.22, m)
++			o = Vector2(e[1], y)
++			q = Vector2(e[1], y - wd if up else y + wd)
++			g = Vector2(e[1], y - wd * 1.9 if up else y + wd * 1.9)
++			var side_l: float = clampf((float(e[1]) - c0) / maxf(c1 - c0, 0.01), 0.0, 1.0)
++			ua = (PI * 0.5 + 0.55 * sin(side_l * TAU)) * (1.0 if up else -1.0)
++			al = 1.0 - 0.94 * smoothstep(0.15, 1.0, m)
++		else:
++			var cc := Vector2(c0 if e[0] == 0 else c1, cy)
++			var cs := cos(e[1])
++			var sn := sin(e[1])
++			o = Vector2(cc.x + signf(cs) * rx * pow(absf(cs), ex), cy + signf(sn) * b * pow(absf(sn), ex))
++			q = Vector2(cc.x + signf(cs) * (rx - th) * pow(absf(cs), 0.90), cy + signf(sn) * (b - th * 1.15) * pow(absf(sn), 0.90))
++			g = Vector2(cc.x + signf(cs) * (rx - th * 1.9) * pow(absf(cs), 0.92), cy + signf(sn) * (b - th * 2.2) * pow(absf(sn), 0.92))
++			ua = e[1]
++		var d := Vector2(cos(ua), -sin(ua)) * 0.5
++		P.append(w2s(v, g.x, g.y)); U.append(Vector2(0.5, 0.5) + d * 0.69); C.append(Color(mod.r, mod.g, mod.b, 0.0))
++		P.append(w2s(v, q.x, q.y)); U.append(Vector2(0.5, 0.5) + d * 0.715); C.append(Color(mod.r, mod.g, mod.b, al))
++		P.append(w2s(v, o.x, o.y)); U.append(Vector2(0.5, 0.5) + d * 0.96); C.append(Color(mod.r, mod.g, mod.b, al))
++	var pn := path.size()
++	# the violet behind the ring picture's soft outer hairs (as on the small walls)
++	var under := PackedColorArray()
++	for i in C.size(): under.append(Color(0.20, 0.10, 0.45, C[i].a) * mod if i % 3 == 2 else (Color(0.34, 0.20, 0.72, C[i].a * 0.75) * mod if i % 3 == 1 else Color(0.34, 0.20, 0.72, 0.0)))
++	for i in pn:
++		var j := (i + 1) % pn
++		for k in 2:
++			I.append_array([i * 3 + k, i * 3 + k + 1, j * 3 + k + 1, i * 3 + k, j * 3 + k + 1, j * 3 + k])
++	fan(P, under, PackedVector2Array(), I, null)
++	fan(P, C, U, I, wtex["hole_ring"])
++	# 4. the middle's edge comes in where the rim goes out
++	for up in [true, false]:
++		var L := PackedVector2Array()
++		var g1 := PackedColorArray()
++		var g2 := PackedColorArray()
++		for i in 81:
++			var x := lerpf(c0, c1, i / 80.0)
++			var m: float = smoothstep(0.1, 0.9, m_at.call(x))
++			if st == 2 and not up and on_floor:
++				m *= 0.0
++			L.append(w2s(v, x, edge_y.call(x, up)))
++			g1.append(Color(0.60, 0.38, 1.0, (0.42 if st == 2 else 0.34) * m) * mod)
++			g2.append(Color(0.93, 0.80, 1.0, (0.95 if st == 2 else 0.62) * m) * mod)
++		draw_polyline_colors(L, g1, 0.07 * ppm, true)
++		draw_polyline_colors(L, g2, (0.020 if st == 2 else 0.014) * ppm, true)
++
++
  func hole_look() -> int:
  	## D163 owner: Gappi = the soft portal, Gapster (and Gaplord) = the wall snapped open. Both as wide as the wall.
  	return 1 if gappi_form() == 0 else 2
-@@ -7616,6 +7812,12 @@
+@@ -7616,6 +7940,15 @@
  			var an := TAU * i / 32.0
  			ov.append(w2s(v, x0 + (w + d) * 0.5 + cos(an) * (w + d) * 0.5, cy + sin(an) * hb * 0.5))
  		draw_colored_polygon(ov, dark)
++	if w > 1.0 and pv_c > 20:
++		draw_one_hole(v, x0, x0 + w + d, (0.5 + d) * 0.5, band.x, band.y, mod, pv_c - 20)
++		return
 +	if w > 1.0 and pv_c > 10:
 +		draw_cut_link(v, x0, x0 + w + d, (0.5 + d) * 0.5, band.x, band.y, mod, dark, h, pv_c - 10)
 +		return
