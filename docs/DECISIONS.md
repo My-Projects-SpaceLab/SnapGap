@@ -1062,3 +1062,8 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Ready file: `itch/SnapGap_itch.zip` (56 MB; how to upload: `itch/README.md`). Played in a frame like itch's, computer + phone size: starts, plays, sound, pause, saves,
   0 outside connections. Checking tool on the PC: `-- --portal=itch`.
 - Each new zip adds ~56 MB to git for good: only put a new one in for a real update.
+
+## D183 (2026-12-25): plain camera, no zoom in and out
+- Owner: "literally zoom in and out", never seen in his old builds. The "even" camera (D181) breathed all the time: off (`CAM_MODE` 0, as before). The older camera also
+  followed Gappi's speed: 18 swings of 2-7% in 90 s (breathers, shield, speed boosts, CLOSE!). Now it follows the distance only: a very slow widening over the first
+  ~1 km (about 0.2% a second), never back in, no push-in at CLOSE!. Measured: 0 swings.

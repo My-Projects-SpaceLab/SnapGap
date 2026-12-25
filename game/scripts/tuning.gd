@@ -778,7 +778,7 @@ const MUSIC_FADE_QUICK_S := 3.5  # D160 owner: Play again / Home: the same slow 
 # like Subway Surfers. false = the music goes on from where it was (dev key I switches, to compare)
 const GAPPI_SOUNDS := true       # D177 owner yes: Gappi's own hit, dizzy and fall sounds (Gapster / Gaplord: the deeper ones)
 # D166: camera: 0 whole pixels (D151), 1 smooth, 2 even steps. The owner picks after a test on laptop + phone (F9)
-const CAM_MODE := 2               # D181 owner: even steps
+const CAM_MODE := 0               # D183 owner: no even steps (its small zoom in and out was visible)
 # D167 owner idea (preview, off): [from m, extra view] e.g. [[1500.0, 0.05], [2500.0, 0.05]] = +5% at 1,500 m, +5% more at 2,500 m
 const ZOOM_STEPS := []
 const ZOOM_STEP_M := 100.0

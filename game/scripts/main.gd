@@ -6071,13 +6071,14 @@ func _process(delta: float) -> void:
 	if blur_rect != null:
 		blur_rect.visible = blur_on()
 		blur_rect.size = get_viewport_rect().size
-	# D86 smart zoom: closer when slow, further out at speed (smooth)
-	var zk := clampf((speed - 9.0) / 7.0, 0.0, 1.0)
+	# D183 owner: a plain camera, never in and out. The view only gets wider, very slowly, as the run gets faster (by distance:
+	# it used to follow the speed itself, so every breather, shield or speed boost zoomed in and out 2-7%)
+	var zk := clampf((maxf(Tuning.speed_at(run_m()), Tuning.speed_at(0.0)) - 9.0) / 7.0, 0.0, 1.0)
 	var zw := lerpf(Tuning.ZOOM_NEAR_H, Tuning.ZOOM_FAR_H, zk) * zoom_by_distance()
 	if not calm_on or absf(zw - zoom_goal) > 0.3 or zoom_goal > zw + 0.01 or zk >= 1.0:
 		zoom_goal = zw                     # D163: the zoom rests, then takes one soft step (it used to creep every frame)
 	view_h = move_toward(view_h, zoom_goal, Tuning.ZOOM_RATE * delta * (clampf(absf(zoom_goal - view_h) / 0.12, 0.15, 1.0) if calm_on else 1.0))
-	zoom_kick = move_toward(zoom_kick, Tuning.NEAR_MISS_ZOOM if slowmo_t > 0.0 else 0.0, delta * (0.4 if slowmo_t > 0.0 else 0.2))
+	zoom_kick = 0.0                       # D183: no push-in at CLOSE! either
 	kick = kick.move_toward(Vector2.ZERO, delta * 60.0)
 	var keep_fx: Array = []
 	for f in fx:
