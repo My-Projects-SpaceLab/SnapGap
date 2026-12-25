@@ -1,5 +1,32 @@
 # To do / remind the owner
 
+## START HERE FIRST: handoff, 2026-12-25 (end of chat D161-D172). Newer than everything below.
+Branch: `claude/stoic-faraday-88w6qu`. Commit name and rules: next section. Details of every step: `docs/DECISIONS.md` D161-D172.
+
+**How the owner wants it (learned in this chat):**
+- Short, simple English. Do exactly what is asked, nothing extra, no extra polishing. Preview first, then put it in after a yes.
+- When unsure what is meant, ask ONE short question with a picture; do not make many versions.
+- Do not touch the wall foot / planting, Gapster's holes, or the small holes: they are OK now.
+
+**In the game and OK with the owner:** Gappi: soft ring hole on small walls; wide wall = two holes joined by plain black space.
+Gapster / Gaplord: snapped hole, straight bottom (air holes too). No grass strip on pillar bases. Sharp ground (calm ground is off).
+Ground line fixed on screen while zooming. Power-ups never at a wall. New clear glass wall. Soft song change. Replay plays its own
+sounds and song.
+
+**SOUNDS: NOT OK. The owner is not happy with any of the 4 tries (all OFF for players, `NEW_SOUNDS = false`, editor key V = try 3):**
+1 + 2 code-made voice, 3 short code-made sounds, 4 real CC0 recordings (`docs/previews_d172/`, `tools/make_sounds_d172.py`,
+`art_source/sounds_cc0/`). Wanted: premium, short, fits the play, a unique surprise-badge sound, soft for Gappi. Ask first WHICH
+sound is wrong and why, and for one example of a sound the owner likes. Claude can measure sound but not hear it.
+Known: Perfect + New Best together go over the limit (peak 1.22, small crackle): a limiter on the master bus fixes it (not asked yet).
+
+**Waiting for the owner's yes / no:** camera way (editor key F9: now / smooth / even; even suggested), zoom out +5% at 1,500 m and
++5% at 2,500 m (`ZOOM_STEPS`, off), Perfect trail on / off for release.
+**Speed / blur, answered:** the pictures are sharp; the blur is walls moving ~25 px a frame on a 60 Hz screen. Top speed is 16 m/s
+(15 at 3,000 m). The background stays slow (the owner slowed it on purpose).
+
+**Next work:** sounds; share the replay as a real video with sound + link (Android first, needs the owner's phone); more glass looks
+(must look clearly different); uneven coin rows (7%, where two pieces meet); clean-up into `archive/`; then "BEFORE LIVE" below.
+
 ## START HERE (new chat, 2026-12-17; updated end of chat D149)
 **How we work (owner rules):** simple short English. Change only what is asked; ask first when unsure.
 Never remove things without asking; keep originals (make new files). Check every change with screenshots
