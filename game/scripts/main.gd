@@ -7499,7 +7499,7 @@ func draw_hole_cut(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mo
 		var rough := 0.022 * sin(f * 23.0 + seed_v) + 0.016 * sin(f * 41.0 + seed_v * 2.0)
 		var x := lerpf(xl, xr, f)
 		top.append(Vector2(x, yt - arch * u * u * absf(u) + rough))
-		bot.append(Vector2(x, yb + (arch * u * u * absf(u) - rough if yb > 0.05 else 0.0)))
+		bot.append(Vector2(x, yb))        # D171 owner: always a straight floor (air holes too): he runs on it inside the wall
 	var t := Time.get_ticks_msec() / 1000.0
 	var mid := (yb + yt) * 0.5
 	var vio := Color(0.62, 0.36, 1.0) * mod
@@ -7508,7 +7508,7 @@ func draw_hole_cut(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mo
 	var rows := [0.0, 0.05, 0.16, 0.45, 1.0]            # from a lip to the middle
 	var cols := [hot, vio, Color(0.25, 0.14, 0.62) * mod, dark.lerp(Color(0.10, 0.06, 0.28) * mod, 0.6), dark]
 	for side in [top, bot]:
-		if side == bot and yb <= 0.05:
+		if side == bot:
 			cols = [Color(0.34, 0.22, 0.75) * mod, Color(0.22, 0.14, 0.55) * mod, Color(0.12, 0.08, 0.32) * mod, dark, dark]
 		var P := PackedVector2Array()
 		var C := PackedColorArray()
@@ -7546,11 +7546,6 @@ func draw_hole_cut(v: Dictionary, xl: float, xr: float, yb: float, yt: float, mo
 	for e in top: ls.append(w2s(v, e.x, e.y))
 	draw_polyline(ls, Color(vio.r, vio.g, vio.b, 0.45), 0.05 * float(v["ppm"]), true)
 	draw_polyline(ls, hot, 0.018 * float(v["ppm"]), true)
-	if yb > 0.05:
-		ls.clear()
-		for e in bot: ls.append(w2s(v, e.x, e.y))
-		draw_polyline(ls, Color(vio.r, vio.g, vio.b, 0.45), 0.05 * float(v["ppm"]), true)
-		draw_polyline(ls, hot, 0.018 * float(v["ppm"]), true)
 
 
 func draw_hole(v: Dictionary, o: Dictionary, w: float, base: float) -> void:

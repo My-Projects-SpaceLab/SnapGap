@@ -956,3 +956,7 @@ Master    from  7000 m  [29, 53, 77, 94]
   middle. Code: `draw_one_hole` in `preview_code.patch` (`pv_c` 21..23). Not in the game yet.
 - **D170 final (owner, in the game):** Gappi's wide wall = two holes, each fitted to its end of the wall, joined by plain black space.
   The violet light / lines from D169 are removed. No glow, no box, no single stretched hole. Gapster unchanged.
+
+## D171 (2026-12-25): Gapster's air holes have a straight bottom
+- Owner: he runs inside the wall, so the floor of the hole is straight with the soft glow, in the air too (it was a broken edge).
+  Small and wide walls. Top edge, size and Gappi's holes unchanged. Gaplord uses the same look.
