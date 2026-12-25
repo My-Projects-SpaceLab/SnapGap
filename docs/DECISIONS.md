@@ -865,3 +865,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 - Perk words (owner's own headings and lines): `SKIN_PERK_LINES` / `FORM_POWER_LINES` are [heading, line]; the store
   card shows a gold heading and the line under it; the picture gets smaller when the lines need the room (Gaplord 4).
   One word fix: Plum "2 out of every 3" -> "a 2 in 3 chance" (it is a chance per orb, not a fixed count).
+- Gappi voice previews (NOT in the game yet, owner listens first): version 1 `tools/make_gappi_voice.py`
+  (`docs/sound_previews/`), version 2 `tools/make_gappi_voice_v2.py` (`docs/sound_previews/v2/`): softer, breathy, real
+  overtones, no own thump / stars. Measured against the game's sounds: hit v1 fought `bonk` 58%, happy v1 fought
+  `new_best` 32%; v2 0%. If the owner says yes, the moments are: hit 0.07 s after `bonk`; dizzy 1.65 s after the crash
+  (after the game-over line's ticks); fall 0.02 s, with `fall` 4 dB softer so the two do not crackle; surprise 0.34 s
+  after `pass` (CLOSE!); happy 0.56 s after `new_best`, same key (G). Volumes: `VOICE_DB` in the tool.
