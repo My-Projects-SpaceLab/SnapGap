@@ -1000,3 +1000,9 @@ Master    from  7000 m  [29, 53, 77, 94]
 - `tools/make_badges_d175.py` -> `docs/sound_previews/v5/`: the same old files and tunes; big chord as the badge has popped in (~0.44 s), soft deep
   body + sparkle on it, stereo width, small room, shorter tail. Rare gets a small climb first, Funny ends on a tiny second "boing". Same loudness.
 - Video, old then better: `docs/previews_d175/`. Waiting for the owner.
+
+## D176 (2026-12-25): completely new surprise badge sounds (preview only, not in the game)
+- `tools/make_badges_d176.py` -> `docs/sound_previews/v6/`: bells, harp, soft choir, soft deep drum, big hall, in C. A rise while the badge pops in, the
+  big chord exactly when it is there (0.44 s), then a small tune of its own. Rare: harp ripple, two bells answer. Epic: fast harp glide, climbing
+  bells. Legendary: three hero steps (A flat, B flat, C), bells rain down. Funny: tip-toe, slide up, pop, giggle. Same loudness as the old ones.
+- Video, old / better (D175) / new: `docs/previews_d176/`. Waiting for the owner: 1 old, 2 better or 3 new (can differ per badge).
