@@ -1085,3 +1085,7 @@ Master    from  7000 m  [29, 53, 77, 94]
   0.08 s before the wall. The whole tutorial: ~35 s. Tested: all right, every 2nd piece missed, two buttons with the air snap missed. New itch zip.
 - Zoom history (owner asked): D86 (2026-12-01, "everything looks small") made things bigger AND added an automatic zoom out with speed, against the owner's own "no camera zoom"
   rule. It is in every build since. D183 took the in and out away; left: a very slow widening (8.0 to ~9.6 m of view over a run). Waiting: lock it completely?
+
+## D186 (2026-12-25): Android version for the closed test
+- Code 5 (1.0.3) was uploaded on 2026-12-18, so now code 6, name 1.0.4. Ads stay on "test" for the closed test. The share-video add-on goes in by itself, but has never been
+  built into an Android app yet: the owner tries it on the phone before uploading.
