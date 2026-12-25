@@ -60,7 +60,7 @@ movement (no stutter), walls side by side (snap, snap), SO CLOSE replay + replay
 
 **New (D163, 2026-12-25):**
 - [x] D163: new sounds: done (D177). Calm ground: off (D164).
-- [ ] **Share video (D179): built, tested on the PC; owner tests on the phone:** export as always, install, crash, press Share, send to WhatsApp and
+- [ ] **Share video (D179, new card D180): built, tested on the PC; owner tests on the phone:** export as always, install, crash, press Share, send to WhatsApp and
   Instagram. Check: how long "Making your video" takes, picture, sound, text with the link. The link opens only when the game is live on Play.
 - [ ] Share video on the web (itch; check what CrazyGames / Poki allow) and iPhone (with the iPhone build).
 - [ ] 120 Hz on phones that have it (needs the owner's phone to test).

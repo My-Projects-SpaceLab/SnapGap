@@ -234,6 +234,7 @@ const REPLAY_AFTER_S := 1.2           # D151 owner: keep recording after the hit
 const REPLAY_SLOW_AFTER_S := 0.35     # D151: slow motion runs a little past the hit, then normal speed again
 const REPLAY_ZOOM_S := 2.0            # D151 owner: the camera pushes in only for the last 2 s of the video
 const REPLAY_AUTO := true
+const SHARE_ZOOM := 0.72              # D180: the shared video shows this part of the replay window (smaller = closer to Gappi)
 const REPLAY_EVERY := 2              # keep one copy every 2nd physics tick (60 a second)
 const POWER_ABOVE_COINS := 0.25
 const POWER_R := 0.35

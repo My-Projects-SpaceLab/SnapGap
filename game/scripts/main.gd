@@ -464,9 +464,14 @@ func video_test(dir: String) -> void:
 	for b in OS.get_cmdline_user_args():
 		if b.begins_with("--start-m="):
 			at = float(b.substr(10))
+		elif b.begins_with("--wear="):
+			form_sel = skin_form(b.substr(7))
+			crystals_ever = 200
+			wear_skin(b.substr(7))
 		elif b.begins_with("--skill="):
 			bot_skill = int(b.substr(8))
 	video.raw_dir = "" if dir == "avi" else dir
+	video.all_cards = OS.get_cmdline_user_args().has("--cards")      # pictures of every heading instead of the video
 	while state == "loading":
 		await get_tree().process_frame
 	start_at_m(at)
@@ -876,6 +881,7 @@ func load_save(text := "") -> void:
 	sound_on = cf.get_value("p", "sound_on", true)
 	tough_talk = cf.get_value("p", "tough_talk", true)
 	music_vol = cf.get_value("p", "music_vol", 0.7)
+	share_last = cf.get_value("p", "share_last", "")
 	vib_on = cf.get_value("p", "vib_on", true)
 	upgrades = cf.get_value("p", "upgrades", {})
 	form_sel = cf.get_value("p", "form_sel", -1)
@@ -925,6 +931,7 @@ func write_save() -> void:
 	cf.set_value("p", "sound_on", sound_on)
 	cf.set_value("p", "tough_talk", tough_talk)
 	cf.set_value("p", "music_vol", music_vol)
+	cf.set_value("p", "share_last", share_last)
 	cf.set_value("p", "vib_on", vib_on)
 	cf.set_value("p", "upgrades", upgrades)
 	cf.set_value("p", "form_sel", form_sel)
@@ -2909,12 +2916,12 @@ func grant_pack(pid: String, token := "") -> void:
 
 func share_score() -> void:
 	## D131 owner: share the run with a dare + the Play Store link (phone share menu: WhatsApp, Instagram...)
-	var m := maxi(int(run_m()), 0)
-	var line := "I ran %s m in SnapGap. Beat that. I dare you." % str(m)
-	if m >= int(best_m) and m > 0:
-		line = "New best: %s m in SnapGap. You can't touch this." % str(m)
-	var text := "%s\n%s" % [line, Tuning.STORE_URL]
-	if video.share(text):                    # D179: the replay card as a real video, with the text and the link
+	## D180: as a video on the owner's share card; the message says the same dare
+	var w: Dictionary = Lines.share(maxi(int(run_m()), 0), int(best_m), new_best_run, replay_gap > 0.0, share_last)
+	share_last = w["head"]
+	write_save()
+	var text := "%s %s\n%s: %s in SnapGap\n%s" % [w["head"] + ("" if String(w["head"]).ends_with("?") else "."), w["line"], String(w["label"]).capitalize(), w["num"], Tuning.STORE_URL]
+	if video.share(text, w):                 # D179
 		return
 	share_text(text)
 
@@ -5226,6 +5233,7 @@ const REPLAY_VARS := ["px", "ry", "vy", "on_ground", "leg_t", "squash", "run_tim
 	"orb_fx", "orb_t", "flash_t", "shake", "kick", "speed", "power_t"]
 
 
+var share_last := ""             # D180: the last heading shared (saved: never the same twice in a row)
 var video                        # D179: scripts/share_video.gd: makes the video to share
 var replay_song: Array = []      # D179: [song, where it was at the crash]: the video plays the run's own song
 var replay_snd: Array = []       # D163: [sound, pitch, db] played since the last snapshot
@@ -5393,7 +5401,8 @@ func draw_replay() -> void:
 	fx = keep_fx
 	for k in REPLAY_VARS:
 		set(k, keep[k])
-	draw_replay_card(get_viewport_rect().size)    # D150 (the old cinema bars: draw_replay_overlay)
+	if not video.busy:                            # D180: the share video has its own card (share_card.gd)
+		draw_replay_card(get_viewport_rect().size)    # D150 (the old cinema bars: draw_replay_overlay)
 
 
 func draw_replay_overlay(size: Vector2) -> void:
@@ -5441,7 +5450,7 @@ func replay_video_xf(v: Dictionary) -> Transform2D:
 	## D150 owner: in the slow-motion part the camera pushes in on Gappi (the moment, big and clear)
 	var size: Vector2 = v["size"]
 	var hole := replay_fr(size, REPLAY_HOLE)
-	var side := size.y * 0.8
+	var side := size.y * 0.8 * (Tuning.SHARE_ZOOM if video.busy else 1.0)      # D180 owner: closer in the shared video
 	var fall := minf(maxf(0.0, -ry) * float(v["ppm"]), side * 0.4)     # a fall into a pit stays in the picture
 	var src := Rect2(Vector2(Tuning.RUNNER_FRAC * size.x - side * 0.2, float(v["gy"]) - side * 0.68 + fall), Vector2(side, side * hole.size.y / hole.size.x))
 	var zoom_at := maxf(replay_duration() - Tuning.REPLAY_HOLD_S - Tuning.REPLAY_ZOOM_S, 0.0)
@@ -5451,7 +5460,7 @@ func replay_video_xf(v: Dictionary) -> Transform2D:
 		var a := w2s(v, px + Tuning.HITBOX_W * 0.5, ry + 0.5)          # Gappi
 		var fa := (a - src.position) / src.size
 		fa = Vector2(clampf(fa.x, 0.25, 0.6), clampf(fa.y, 0.35, 0.7))
-		var sz := src.size * lerpf(1.0, 0.62, z)
+		var sz := src.size * lerpf(1.0, 0.75 if video.busy else 0.62, z)     # (the shared video is closer already)
 		src = Rect2(a - fa * sz, sz)
 	src.position.y = minf(src.position.y, size.y - src.size.y)     # D179: never below the drawn world (a grey strip showed in a fall)
 	var k := hole.size.x / src.size.x
@@ -5502,7 +5511,7 @@ func draw_replay_card(size: Vector2) -> void:
 	draw_rect(Rect2(hole.end.x, hole.position.y, size.x - hole.end.x, hole.size.y), dark)
 	# in the window: the logo (bottom right), SLOW MOTION, the time bar
 	var slow := replay_is_slow()                       # D151: slow around the crash only
-	var done: bool = replay_t >= replay_duration() - 0.01 and not video.busy
+	var done := replay_t >= replay_duration() - 0.01
 	if replay_logo_tex != null:
 		var lw := hole.size.x * 0.30
 		var lh := lw * float(replay_logo_tex.get_height()) / float(replay_logo_tex.get_width())
@@ -5556,11 +5565,10 @@ func draw_replay_card(size: Vector2) -> void:
 	draw_string(font, Vector2(tx, cr.position.y + 1030.0 * k), line1, HORIZONTAL_ALIGNMENT_LEFT, -1, l1, Color.WHITE)
 	var line2 := "Best %s m  ·  Coins %d" % [str(int(best_m)), coins_run]
 	draw_string(font, Vector2(tx, cr.position.y + 1068.0 * k), line2, HORIZONTAL_ALIGNMENT_LEFT, -1, replay_fit(line2, int(24 * k), tw), Color(0.82, 0.78, 0.95))
-	# the three buttons (pictures in the frame; words here). In the shared video they cannot be pressed: they say the dare
-	var words := ["BACK", "PLAY AGAIN", "SHARE"] if not video.busy else ["CAN YOU", "BEAT ME?", "PLAY FREE"]
-	replay_txt(words[0], cr.position + Vector2(166, 1163) * k, replay_fit(words[0], int(30 * k), 150 * k), Color.WHITE, 4)
-	replay_txt(words[1], cr.position + Vector2(377, 1163) * k, replay_fit(words[1], int(30 * k), 165 * k), Color.WHITE, 4)
-	replay_txt(words[2], cr.position + Vector2(592, 1163) * k, replay_fit(words[2], int(30 * k), 150 * k), Color.WHITE, 4)
+	# the three buttons (pictures in the frame; words here)
+	replay_txt("BACK", cr.position + Vector2(166, 1163) * k, replay_fit("BACK", int(30 * k), 150 * k), Color.WHITE, 4)
+	replay_txt("PLAY AGAIN", cr.position + Vector2(377, 1163) * k, replay_fit("PLAY AGAIN", int(30 * k), 165 * k), Color.WHITE, 4)
+	replay_txt("SHARE", cr.position + Vector2(592, 1163) * k, replay_fit("SHARE", int(30 * k), 150 * k), Color.WHITE, 4)
 	# D150 owner: premium life, not more words: the gems twinkle in turn, a light runs around the
 	# video window, gold dust drifts up the sides
 	var now := float(clock_ms()) / 1000.0
@@ -5591,8 +5599,6 @@ func draw_replay_card(size: Vector2) -> void:
 		draw_circle(Vector2(fx, cr.end.y - fy), 1.8, Color(1.0, 0.85, 0.45, fa2))
 	# the fire bar at the bottom
 	var foot := "Tap the video to watch again" if done else "Tap outside the card to skip"
-	if video.busy:
-		foot = "SnapGap: Galaxy Bunny Run  ·  Google Play"
 	replay_txt(foot, cr.position + Vector2(390, 1248) * k, replay_fit(foot, int(22 * k), 420 * k), Color(1, 1, 1, 0.75), 3)
 
 
@@ -6644,6 +6650,13 @@ func draw_world_and_hud() -> void:
 		var qp := w2s(v, px + float(q["dx"]), q["y"])
 		if q.get("punch", false):
 			psz *= 1.0 + 0.6 * clampf(1.0 - q["t"] / 0.12, 0.0, 1.0)   # step 2: pops in big, settles
+		if video.busy:
+			# D180: in the shared video the word stays whole inside the window, under the REC label
+			psz *= 0.8
+			var see: Rect2 = replay_xf.affine_inverse() * replay_fr(size, REPLAY_HOLE)
+			var half := font.get_string_size(q["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, int(psz)).x * 0.5 + see.size.x * 0.09
+			qp.x = clampf(qp.x, see.position.x + half, maxf(see.end.x - half, see.position.x + half))
+			qp.y = maxf(qp.y, see.position.y + see.size.y * 0.19)
 		text(q["text"], qp + Vector2(2, 3), int(psz), Color(0.05, 0.02, 0.12, pc.a * 0.7))
 		text(q["text"], qp, int(psz), pc)
 	if state == "dead" and dead_t < 0.9:

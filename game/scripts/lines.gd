@@ -132,3 +132,47 @@ static func group(id: String) -> Dictionary:
 		if g["id"] == id:
 			return g
 	return GROUPS[-1]
+
+
+# D180 owner: the share video: [heading on the ribbon, line under it]. {m} = the big number on the card.
+# Rules: you talk to a friend; at most ~16 letters on the ribbon; never say what the game cannot know about the friend.
+const SHARE := {
+	"normal": [["TALK IS CHEAP", "Beat {m} m. Then talk."], ["BEAT THAT", "Go on. Prove me wrong."]],
+	"best": [["TOP THIS", "I raised the bar. Your turn."], ["TAKE MY CROWN", "If you've got what it takes."], ["COME TAKE IT", "My new best is waiting."],
+		["RAISED THE BAR", "Now show me your best."], ["RECORD BROKEN", "Think you can do better?"]],
+	"close": [["SO CLOSE", "Even I couldn't beat my best. Can you?"]],
+	"long": [["CATCH ME", "I went far. Now it's your turn."], ["CAN YOU KEEP UP?", "I went further. Your turn."]],
+	"short": [["BEAT MY BEST", "I dare you."]],
+	"any": [["DON'T BACK DOWN", "Accept the challenge."], ["YOU VS ME", "Let's settle this."], ["PROVE YOURSELF", "There's only one way to find out."]],
+}
+const SHARE_LONG_M := 1000       # a long run
+const SHARE_SHORT := 0.35        # under this part of the best distance: the card shows the best instead
+
+
+static func num(n: int) -> String:
+	var s := str(n)
+	return s if s.length() < 4 else s.substr(0, s.length() - 3) + "," + s.substr(s.length() - 3)
+
+
+static func share(m: int, best: int, new_best: bool, close: bool, last: String) -> Dictionary:
+	## what the share card says about this run. Only one number: the run, or (weak run) the best
+	var kind := "normal"
+	if new_best or m >= best:
+		kind = "best"
+	elif close:
+		kind = "close"
+	elif m >= SHARE_LONG_M:
+		kind = "long"
+	elif m < best * SHARE_SHORT:
+		kind = "short"
+	var pool: Array = SHARE[kind] + SHARE["any"]
+	pool = pool.filter(func(l): return l[0] != last)      # never the same heading twice in a row
+	var own: Array = pool.filter(func(l): return l in SHARE[kind])
+	var l: Array = own.pick_random() if not own.is_empty() and randf() < 0.75 else pool.pick_random()
+	return share_words(l, kind, m, best)
+
+
+static func share_words(l: Array, kind: String, m: int, best: int) -> Dictionary:
+	var n := num(best if kind == "short" else m)
+	return {"kind": kind, "head": l[0], "line": String(l[1]).replace("{m}", n), "num": n + " m",
+		"label": {"short": "MY BEST", "best": "NEW BEST"}.get(kind, "MY RUN")}

@@ -1,10 +1,12 @@
 extends Node
-## D179: the replay as a real video to share (WhatsApp, Instagram, ...): the owner's Instant Replay card with the replay playing in
-## its window, with sound. The game draws the card frame by frame (not from the screen, so always 720 x 1280 and smooth), mixes the
+## D179 / D180: the replay as a real video to share (WhatsApp, Instagram, ...): the owner's share card (share_card.gd) with the
+## replay playing in its window, with sound. The game draws the card frame by frame (not from the screen, so always 720 x 1280 and smooth), mixes the
 ## sound itself, and the phone's own encoder makes the mp4 (Android part: addons/snapgap_video, source in tools/android_video).
 ## On the PC in the Godot editor: the same video as an .avi file, to look at the card and the sound without a phone.
 
 const Tuning = preload("res://scripts/tuning.gd")
+const Card = preload("res://scripts/share_card.gd")
+const Lines = preload("res://scripts/lines.gd")
 const FPS := 30
 const END_S := 1.0               # the last picture stays this much longer than in the game (time to read)
 const MUSIC := 0.7               # the video always has its sound, also when the player has the music off
@@ -15,11 +17,14 @@ var stop := false
 var clock_ms := 0                # the time for everything that twinkles in the video
 var size := Vector2i(720, 1280)
 var card_vp: SubViewport         # the card, 720 x 1280
+var card: Node2D
 var yuv_vp: SubViewport          # the same picture packed the way a video encoder wants it (NV12)
 var layer: CanvasLayer
 var bar: ProgressBar
 var note: Label
 var no: Label
+var words := {}                  # what the card says
+var all_cards := false           # checking tool: a picture of every heading
 var raw_dir := ""                # checking tool: writes the exact encoder input to this folder
 
 const YUV := "shader_type canvas_item;
@@ -44,10 +49,11 @@ func ready_to_share() -> bool:
 	return raw_dir != "" or Engine.has_singleton("SnapGapVideo") or (OS.has_feature("editor") and OS.get_name() != "Web")
 
 
-func share(text: String) -> bool:
+func share(text: String, w: Dictionary) -> bool:
 	## makes the video of the last run and opens the phone's share menu. false = cannot here (then only the text is shared)
 	if busy or m.replay_buf.size() < 20 or not ready_to_share():
 		return busy
+	words = w
 	_run(text)
 	return true
 
@@ -84,6 +90,9 @@ func _run(text: String) -> void:
 		avi = Avi.new()
 		avi.open("user://snapgap_replay.avi", size, FPS, sound, rate)
 	_open_card()
+	if all_cards:
+		await _cards()
+		stop = true
 	var i := 0
 	while ok and not stop and i < n:
 		var t := float(i) / FPS
@@ -138,6 +147,23 @@ func _run(text: String) -> void:
 		m.share_text(text)                 # this phone could not make the video: the text and the link, as before
 
 
+func _cards() -> void:
+	var i := 0
+	for kind in Lines.SHARE:
+		for l in Lines.SHARE[kind]:
+			card.queue_free()
+			card = Card.new()
+			card.setup(m, Lines.share_words(l, kind, {"long": 2415, "short": 34, "best": 7078, "close": 6990}.get(kind, 850), 7078), float(size.x))
+			card_vp.get_child(0).add_child(card)
+			m.replay_t = [1.2, 5.0, 6.4, 8.0][i % 4]
+			clock_ms = i * 370
+			for f in 3:
+				m.queue_redraw()
+				await RenderingServer.frame_post_draw
+			card_vp.get_texture().get_image().save_png(raw_dir + "/card_%02d.png" % i)
+			i += 1
+
+
 func _open_card() -> void:
 	## a second view on the game's own drawing: only the card, exactly 720 x 1280
 	yuv_vp = SubViewport.new()
@@ -148,9 +174,17 @@ func _open_card() -> void:
 	card_vp.size = size
 	card_vp.disable_3d = true
 	card_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	var cr: Rect2 = m.replay_card_rect(m.get_viewport_rect().size)
-	var k := float(size.y) / cr.size.y
+	# the replay is drawn for the game's own card window: move and size it so that it fills this card's window
+	var from: Rect2 = m.replay_fr(m.get_viewport_rect().size, m.REPLAY_HOLE)
+	var z := float(size.x) / Card.CARD.x
+	var to := Rect2(Card.WINDOW.position * z, Card.WINDOW.size * z)
+	var k := maxf(to.size.x / from.size.x, to.size.y / from.size.y)
 	yuv_vp.add_child(card_vp)              # a child is drawn first: both show the same moment
+	var over := CanvasLayer.new()          # the card itself, over the replay
+	card_vp.add_child(over)
+	card = Card.new()
+	card.setup(m, words, float(size.x))
+	over.add_child(card)
 	var pack := ColorRect.new()
 	pack.size = Vector2(yuv_vp.size)
 	var mat := ShaderMaterial.new()
@@ -162,7 +196,7 @@ func _open_card() -> void:
 	yuv_vp.add_child(pack)
 	card_vp.world_2d = m.get_viewport().world_2d     # the same drawing as on the screen
 	add_child(yuv_vp)
-	card_vp.canvas_transform = Transform2D(0.0, Vector2(k, k), 0.0, -cr.position * k)   # (only works once it is in the tree)
+	card_vp.canvas_transform = Transform2D(0.0, Vector2(k, k), 0.0, to.get_center() - from.get_center() * k)   # (only works once it is in the tree)
 
 
 func _open_screen() -> void:

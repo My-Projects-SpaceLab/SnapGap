@@ -1029,3 +1029,15 @@ Master    from  7000 m  [29, 53, 77, 94]
 - PC in the Godot editor: Share makes the same video as an .avi and opens its folder (test only). Web builds: still the text (next step).
 - Replay window: never shows below the drawn world (a grey strip showed when Gappi fell).
 - Test: `-- --videotest=FOLDER [--start-m=1850]`. Example: `docs/previews_d179/`. NOT yet tested on a real phone.
+
+## D180 (2026-12-25): the shared video has its own card (owner's new template + 14 dares)
+- The owner's template (`art_source/share_card/`, small grey star removed, window cut open: `tools/make_share_card.py` -> `art/ui/share_card.png`). Only for
+  sharing: the Instant Replay card in the game is unchanged. Drawn by `scripts/share_card.gd` at the video's own size, so the text is sharp.
+- Ribbon = the heading, under it the dare. 14 pairs in `scripts/lines.gd` (`SHARE`), chosen by the run (new best, almost, long from 1,000 m, short, normal, any),
+  never the same twice in a row. Rules: you talk to a friend, at most ~16 letters, nothing the game cannot know about the friend.
+- One number only (owner: no personal best line): the run; a weak run (under 35% of the best) shows MY BEST instead. YOUR TURN stamp; gold plate CAN YOU BEAT IT?
+- The round frame shows the player's own character and skin from our big pictures, all inside the circle: cheering (new best), running (long), dizzy (almost / short), else
+  standing. The video is closer to Gappi (`SHARE_ZOOM`); PERFECT / CLOSE words stay whole inside the window. No play sign (the apps add their own).
+- Text style (owner: the round font looked bad): Cinzel in polished gold with a passing shine (heading, number), dark engraved letters on the gold plate,
+  Montserrat in ivory for the lines. Both fonts OFL (`fonts/OFL.txt`).
+- The message sent along says the same dare, the distance and the Play link. Test: `--videotest=FOLDER [--cards] [--wear=gapster_plum]`. Previews: `docs/previews_d180/`.
